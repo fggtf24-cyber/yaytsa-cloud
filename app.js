@@ -804,7 +804,9 @@ document.addEventListener('click', async e => {
   const l = e.target.closest('[data-tg-link]');
   if (l && !l.disabled) {
     l.disabled = true;
-    const win = window.open('', '_blank');
+    // В приложениях Яйца Cloud (WebView) нового окна нет: window.open('') затирал сайт пустой страницей — чёрный экран.
+    // Там просто переходим по ссылке, а приложение само отдаёт t.me в Telegram.
+    const win = host ? null : window.open('', '_blank');
     try {
       const r = await pushApi('/tg-link');
       if (!r?.url) throw new Error(r?.error || 'no url');
@@ -822,7 +824,9 @@ document.addEventListener('click', async e => {
   if (s && !s.disabled) {
     s.disabled = true;
     // Окно открываем сразу по клику, иначе браузер посчитает его всплывающим и не пустит.
-    const win = window.open('', '_blank');
+    // В приложениях Яйца Cloud (WebView) нового окна нет: window.open('') затирал сайт пустой страницей — чёрный экран.
+    // Там просто переходим по ссылке, а приложение само отдаёт t.me в Telegram.
+    const win = host ? null : window.open('', '_blank');
     try {
       const r = await pushApi('/pay-stars', { plan: s.dataset.starsBuy, ...(s.dataset.to ? { to: s.dataset.to } : {}) });
       if (!r?.url) throw new Error(r?.error || 'no url');
