@@ -845,6 +845,14 @@ export const EN = {
   'или сразу счётом:': 'or straight to an invoice:',
   'В Telegram нажмите «Запустить» — бот привяжет аккаунт и покажет цены.': 'In Telegram tap Start: the bot links your account and shows prices.',
   'Не получилось открыть бота. Попробуйте ещё раз.': 'Could not open the bot. Try again.',
+  'Нет российской карты?': 'No Russian card?',
+  'Оплатите звёздами Telegram': 'Pay with Telegram Stars',
+  'Подарить Premium другу': 'Gift Premium to a friend',
+  'в месяц': 'a month',
+  'Подписка: продлевается сама, отменить можно в Telegram': 'Subscription: renews by itself, cancel any time in Telegram',
+  'Подписка на месяц': 'Monthly subscription',
+  'Цена фиксированная, НДС не облагается. Оплата в рублях — разовая, без автопродления.': 'Fixed price, no VAT. Ruble payments are one-off, no auto-renewal.',
+  'Чтобы купить, войдите в аккаунт: Premium привязывается к нему. Цена фиксированная, оплата в рублях — без автопродления.': 'Sign in to buy: Premium is tied to your account. Fixed price, ruble payments do not auto-renew.',
 };
 
 

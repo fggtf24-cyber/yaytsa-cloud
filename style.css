@@ -1502,7 +1502,6 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 @media (prefers-reduced-motion: reduce) { .prem-hero-egg i { animation: none; opacity: .7; } }
 .prem-page .prem-buy { max-width: none; margin: 0; }
 .prem-small { color: var(--sub); font-size: 13px; text-align: center; }
-.prem-giftbtn { align-self: center; }
 .prem-h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--sub); margin-top: 6px; }
 .perks { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card2); }
 .perks li + li { border-top: 1px solid var(--line); }
@@ -1580,13 +1579,23 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .r-react-who .r-ava + .r-ava { margin-left: -6px; }
 .r-react-who .r-ava::before { display: none; }
 
-/* Звёзды Telegram */
-.prem-stars { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--sub); font-size: 13px; text-align: center; }
-.prem-stars > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.prem-stars .btn { display: inline-flex; align-items: center; gap: 6px; }
-.prem-stars .btn small { color: var(--sub); font-weight: 400; }
-.gift-box .prem-stars { margin: 4px 0; }
 
-.tg-btn { display: inline-flex; align-items: center; gap: 8px; background: #2AABEE; border-color: #2AABEE; color: #fff; font-weight: 600; }
-.tg-btn:hover { background: #229ED9; border-color: #229ED9; color: #fff; }
-.prem-stars small { color: var(--faint); }
+
+/* Звёзды Telegram: карточка в стиле тарифов */
+.prem-stars { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card2); }
+.prem-stars-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.prem-stars-head > span { display: flex; flex-direction: column; gap: 1px; }
+.prem-stars-head small { color: var(--sub); font-size: 13px; }
+.prem-plan.mini { padding: 9px 8px; background: var(--panel); color: inherit; }
+.prem-plan.mini b { font-size: 16px; display: inline-flex; align-items: center; gap: 4px; }
+.prem-plan.mini .star { font-size: 14px; font-style: normal; }
+.prem-plan.mini small { font-size: 12px; }
+.tg-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: #2AABEE; border: 0; color: #fff; font-weight: 600; }
+.tg-btn:hover { background: #229ED9; color: #fff; }
+.gift-box .prem-stars { margin: 4px 0; padding: 10px; }
+.prem-giftbtn { align-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--link); font-weight: 600; }
+.prem-giftbtn:hover { background: var(--pill); }
+
+.prem-plan.mini.sub { width: 100%; flex-direction: row; justify-content: space-between; gap: 12px; padding: 11px 14px; border-color: #2AABEE; text-align: left; }
+.prem-plan.mini.sub small { text-align: right; }
+@media (max-width: 520px) { .prem-plan.mini.sub { flex-direction: column; align-items: flex-start; } .prem-plan.mini.sub small { text-align: left; } }

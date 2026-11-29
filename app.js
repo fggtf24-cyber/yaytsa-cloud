@@ -1,4 +1,4 @@
-import { EN, TERMS } from './i18n.js?v=99';
+import { EN, TERMS } from './i18n.js?v=101';
 import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=75';
 import { openImage } from './viewer.js?v=1';
 
@@ -1621,7 +1621,7 @@ const noteHref = n => ({
   premium: '#account',
 }[n.type] || `#app/${esc(n.appId)}/${esc(n.commentId)}`);
 
-const PREM_TEXT = { month: 'На месяц', year: 'На год', y3: 'На 3 года', forever: 'Навсегда' };
+const PREM_TEXT = { month: 'На месяц', year: 'На год', y3: 'На 3 года', forever: 'Навсегда', sub: 'Подписка на месяц' };
 
 // Плашка «Вам выдали Premium»: висит, пока не закроют. Закрыли — уведомление прочитано.
 function drawPremBar() {
@@ -2199,16 +2199,27 @@ async function saveSeller(form) {
 const PLANS = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
 const TG_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3l-3.1 14.9c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-7.9c.4-.3-.1-.5-.6-.2L6.8 13.2 2.1 11.7c-1-.3-1-1 .2-1.5l18.3-7c.8-.3 1.6.2 1.3 1.1z"/></svg>';
 // Звёзды Telegram — для тех, у кого нет российской карты. Цены — те же, что в PLANS у сервера (stars).
-const STARS = { month: 75, year: 600, y3: 1500 };
-const starsRow = (bot = true) => `
-  <div class="prem-stars">
-    <span>${T('Нет российской карты? Оплатите звёздами Telegram:')}</span>
-    ${bot ? (user ? `<button type="button" class="btn tg-btn" data-tg-link>${TG_ICON}${T('Купить в Telegram')}</button>`
-      : `<a class="btn tg-btn" href="#account">${TG_ICON}${T('Войти и купить в Telegram')}</a>`) : ''}
-    ${bot ? `<small>${T('или сразу счётом:')}</small>` : ''}
-    <div>${PLANS.map(([id, , label]) => (user ? `<button type="button" class="btn" data-stars-buy="${id}">${STARS[id]} ⭐ <small>${T(label)}</small></button>`
-      : `<a class="btn" href="#account">${STARS[id]} ⭐ <small>${T(label)}</small></a>`)).join('')}</div>
-  </div>`;
+const STARS = { month: 75, year: 600, y3: 1500, sub: 75 };
+// Карточка звёзд в том же стиле, что тарифы: заголовок с кнопкой бота и три мини-карточки цен той же сеткой.
+const starsRow = (bot = true) => {
+  const cell = ([id, , label]) => {
+    const inner = `<b>${STARS[id]} <i class="star" aria-hidden="true">⭐</i></b><small>${T(label)}</small>`;
+    return user ? `<button type="button" class="prem-plan mini" data-stars-buy="${id}" aria-label="${STARS[id]} ⭐ ${T(label)}">${inner}</button>`
+      : `<a class="prem-plan mini" href="#account">${inner}</a>`;
+  };
+  // Подписка: Telegram сам списывает 75 ⭐ каждые 30 дней. Дарить её нельзя, поэтому в окне подарка её нет.
+  const subInner = `<b>🔁 ${STARS.sub} <i class="star" aria-hidden="true">⭐</i> ${T('в месяц')}</b><small>${T('Подписка: продлевается сама, отменить можно в Telegram')}</small>`;
+  return `
+  <section class="prem-stars">
+    <div class="prem-stars-head">
+      <span><b>${T('Нет российской карты?')}</b><small>${T('Оплатите звёздами Telegram')}</small></span>
+      ${bot ? (user ? `<button type="button" class="btn tg-btn" data-tg-link>${TG_ICON}${T('Купить в Telegram')}</button>`
+        : `<a class="btn tg-btn" href="#account">${TG_ICON}${T('Войти')}</a>`) : ''}
+    </div>
+    ${bot ? (user ? `<button type="button" class="prem-plan mini sub" data-stars-buy="sub">${subInner}</button>` : `<a class="prem-plan mini sub" href="#account">${subInner}</a>`) : ''}
+    <div class="prem-buy">${PLANS.map(cell).join('')}</div>
+  </section>`;
+};
 const sellerLines = () => [
   ['Исполнитель', SELLER.name && `${esc(SELLER.name)}, самозанятый (плательщик налога на профессиональный доход)`],
   ['ИНН', esc(SELLER.inn)],
@@ -2314,9 +2325,9 @@ function renderPremium() {
         <p>${T('Больше возможностей и оформление, которое видно всем. Все программы в каталоге остаются бесплатными.')}</p>
       </header>
       <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
-      <p class="prem-small">${T(user ? 'Цена фиксированная, НДС не облагается. Автопродления нет: деньги списываются один раз за выбранный срок.' : 'Чтобы купить, войдите в аккаунт: Premium привязывается к нему. Цена фиксированная, автопродления нет.')}</p>
+      <p class="prem-small">${T(user ? 'Цена фиксированная, НДС не облагается. Оплата в рублях — разовая, без автопродления.' : 'Чтобы купить, войдите в аккаунт: Premium привязывается к нему. Цена фиксированная, оплата в рублях — без автопродления.')}</p>
       ${starsRow()}
-      ${user ? `<button type="button" class="btn prem-giftbtn" data-gift="">🎁 ${T('Подарить другу')}</button>` : ''}
+      ${user ? `<button type="button" class="prem-giftbtn" data-gift="">🎁 <span>${T('Подарить Premium другу')}</span></button>` : ''}
       <h2 class="prem-h2">${T('Что входит')}</h2>
       <ul class="perks">${list.map(([id, title, desc], i) => `
         <li><button type="button" class="perk" data-perk="${i}">
@@ -2403,8 +2414,9 @@ function renderOffer() {
       ${s('3. Стоимость и оплата',
         `Стоимость: ${prices}. Цена фиксированная, НДС не облагается в связи с применением налога на профессиональный доход.`,
         'Оплата проходит через сервис ЮKassa банковской картой или через СБП. Данные карты обрабатывает ЮKassa, Исполнитель их не получает. Чек формируется в приложении «Мой налог».',
-        `Также можно оплатить внутренней валютой Telegram — звёздами (Telegram Stars) через бота Яйца Cloud: ${PLANS.map(([id, , label]) => `${label} — ${STARS[id]} звёзд`).join('; ')}. Оплата звёздами проходит по правилам Telegram, возврат — звёздами в течение 14 дней по запросу на почту Исполнителя.`,
-        'Автоматического продления и повторных списаний нет: каждый срок оплачивается отдельно.')}
+        `Также можно оплатить внутренней валютой Telegram — звёздами (Telegram Stars) через бота Яйца Cloud: разово — ${PLANS.map(([id, , label]) => `${label} — ${STARS[id]} звёзд`).join('; ')}, или подпиской — ${STARS.sub} звёзд за каждые 30 дней. Оплата звёздами проходит по правилам Telegram, возврат — звёздами в течение 14 дней по запросу на почту Исполнителя.`,
+        'Оплата в рублях и разовая оплата звёздами не продлеваются автоматически: каждый срок оплачивается отдельно.',
+        `Подписка в звёздах продлевается автоматически: Telegram списывает ${STARS.sub} звёзд каждые 30 дней, и Premium продлевается на 30 дней, пока Заказчик не отменит подписку. Отменить можно в любой момент в настройках Telegram (Мои звёзды → Подписки); уже оплаченный период сохраняется, следующее списание не происходит.`)}
       ${s('4. Порядок оказания услуги',
         'Услуга оказывается в электронном виде. Premium подключается автоматически к аккаунту, из которого оформлена оплата, сразу после подтверждения платежа, обычно в течение нескольких минут. Заказчик получает уведомление на сайте.',
         'Срок отсчитывается с момента подключения. Если у Заказчика уже действует Premium, новый срок добавляется к оставшемуся.',
