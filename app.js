@@ -394,6 +394,7 @@ const APPS = [
     name: 'Яйца Суфлёр',
     nameEn: 'Яйца Суфлёр', // название всегда кириллицей, и в английской версии сайта
     icon: 'assets/prompter.png',
+    authorUid: 'qfbepVMklyO9EB81yuOG0iP5gaK2', // илья вебжаба (@webja), из authors
     desc: 'Суфлёр для записи лекций и видеоуроков, который слушает вас и сам плавно листает текст. Открывается в браузере телефона или компьютера, ставить ничего не нужно.',
     descEn: 'A teleprompter for lectures and video lessons that listens to you and smoothly scrolls the text by itself. Opens in the browser on a phone or a computer, nothing to install.',
     cat: 'Видео',
