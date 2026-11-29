@@ -1587,6 +1587,8 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .prem-stars-head > span { display: flex; flex-direction: column; gap: 1px; }
 .prem-stars-head small { color: var(--sub); font-size: 13px; }
 .prem-plan.mini { padding: 9px 8px; background: var(--panel); color: inherit; }
+.prem-plan.mini:hover { background: var(--fill); }
+.prem-plan.mini.sub:hover { background: rgba(42, 171, 238, .12); }
 .prem-plan.mini b { font-size: 16px; display: inline-flex; align-items: center; gap: 4px; }
 .prem-plan.mini .star { font-size: 14px; font-style: normal; }
 .prem-plan.mini small { font-size: 12px; }
