@@ -1446,3 +1446,103 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .prem-demo small { color: var(--sub); }
 .prem-list { margin: 0; padding-left: 20px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
 .seller-form { max-width: 520px; }
+
+/* Ник и статус рядом, без лишнего зазора */
+.r-deco { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; max-width: 100%; }
+.r-deco .r-status { margin-left: 0; }
+.prem-sw.custom { position: relative; overflow: hidden; cursor: pointer; background: conic-gradient(#FF0A0A, #FFCF12, #3EE04E, #2E86FF, #A04CFF, #FF0A0A); }
+.prem-sw.custom.on { background: var(--sw); }
+.prem-sw.custom.on, .prem-sw.custom[aria-pressed=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+.prem-sw.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+
+/* Плашка «Нужно больше? Есть Premium» */
+.up-bar { z-index: 61; }
+
+/* Реакции на сообщения */
+.r-reacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.r-react { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font-size: 14px; line-height: 20px; }
+.r-react img { width: 18px; height: 18px; object-fit: contain; }
+.r-react span { font-size: 12px; font-weight: 600; color: var(--sub); }
+.r-react.on { border-color: var(--accent); background: rgba(20, 115, 230, .16); }
+.r-react.on span { color: var(--link); }
+.r-react-pick { position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px var(--shadow); max-width: min(360px, calc(100vw - 16px)); }
+.r-react-row { display: flex; flex-wrap: wrap; gap: 2px; }
+.r-react-row button { width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; font-size: 22px; padding: 3px; display: inline-flex; align-items: center; justify-content: center; }
+.r-react-row button:hover { background: var(--pill); }
+.r-react-row img { width: 100%; height: 100%; object-fit: contain; }
+.r-react-row.locked { opacity: .45; }
+.r-react-lock { color: var(--sub); font-size: 12px; padding: 0 4px; }
+
+.gift-box { max-width: 460px; }
+.gift-box .prem-buy { margin: 10px 0 4px; }
+
+/* Отложенные */
+.r-sched { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.r-sched li { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.r-sched li > span { display: flex; flex-direction: column; min-width: 0; }
+.r-sched small { color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-sched-bar { margin: 0 12px 6px; padding: 8px 12px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); font-size: 13px; }
+.r-sched-bar summary { cursor: pointer; color: var(--sub); }
+.r-sched-bar .r-sched { margin-top: 8px; }
+.r-submit-bar [data-s-later-post] { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Витрина Premium в духе Telegram */
+.prem-page { max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
+.prem-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 12px 0 4px; }
+.prem-hero h1 { font-size: 26px; font-weight: 800; }
+.prem-hero p { color: var(--sub); max-width: 440px; }
+.prem-hero-egg { position: relative; width: 84px; height: 104px; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  background: radial-gradient(circle at 34% 28%, #fff 0 12%, transparent 13%), linear-gradient(160deg, #FFF6E4, #EAD9B8 55%, #C9AE7E);
+  box-shadow: 0 0 0 3px rgba(234, 217, 184, .25), 0 10px 40px rgba(234, 217, 184, .25); }
+.prem-hero-egg i { position: absolute; width: 8px; height: 8px; background: #FFE9B8; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: prem-twinkle 2.4s ease-in-out infinite; }
+.prem-hero-egg i:nth-child(1) { top: 4px; right: -14px; }
+.prem-hero-egg i:nth-child(2) { bottom: 14px; left: -16px; width: 6px; height: 6px; animation-delay: .8s; }
+.prem-hero-egg i:nth-child(3) { top: 34px; left: -22px; width: 5px; height: 5px; animation-delay: 1.6s; }
+@keyframes prem-twinkle { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .prem-hero-egg i { animation: none; opacity: .7; } }
+.prem-page .prem-buy { max-width: none; margin: 0; }
+.prem-small { color: var(--sub); font-size: 13px; text-align: center; }
+.prem-giftbtn { align-self: center; }
+.prem-h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--sub); margin-top: 6px; }
+.perks { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card2); }
+.perks li + li { border-top: 1px solid var(--line); }
+.perk { width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 0; background: none; text-align: left; color: var(--text); }
+.perk:hover { background: var(--fill); }
+.perk-ico { flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--c); display: inline-flex; align-items: center; justify-content: center; }
+.perk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.perk-text small { color: var(--sub); font-size: 13px; line-height: 1.35; }
+.perk-chev { color: var(--faint); font-size: 22px; line-height: 1; }
+.prem-legal { margin-top: 10px; }
+
+.perk-dlg { width: min(440px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); color: var(--text); overflow: hidden; }
+.perk-dlg::backdrop { background: rgba(0, 0, 0, .6); }
+.perk-stage { height: 230px; display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--c) 45%, transparent), transparent 70%), var(--card2); }
+.perk-body { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.perk-body h2 { font-size: 19px; font-weight: 800; }
+.perk-body p { color: var(--sub); min-height: 42px; }
+.perk-dots { display: flex; justify-content: center; gap: 6px; margin: 4px 0; }
+.perk-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: var(--line); }
+.perk-dots button[aria-current] { background: var(--text); }
+.perk-nav { display: flex; gap: 8px; }
+.perk-nav .btn.primary { flex: 1; }
+.perk-x { position: absolute; top: 10px; right: 10px; border: 0; background: rgba(0, 0, 0, .35); color: #fff; width: 30px; height: 30px; border-radius: 50%; }
+.perk-names { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 18px; }
+.perk-row { display: flex; align-items: center; gap: 16px; font-size: 17px; }
+.perk-row .r-ava { --s: 64px !important; font-size: 28px; }
+.perk-arrow { color: var(--sub); font-size: 22px; }
+.perk-col { display: flex; flex-direction: column; gap: 10px; font-size: 18px; }
+.perk-bubble { padding: 8px 14px; border-radius: 16px; background: var(--accent); color: #fff; font-size: 15px; }
+.perk-stage .r-reacts, .perk-note { margin-top: 6px; }
+.perk-stage:has(.perk-bubble) { flex-direction: column; }
+.perk-note { color: var(--sub); }
+.perk-limits { width: 100%; display: flex; flex-direction: column; gap: 9px; font-size: 12px; }
+.perk-limits > div { display: grid; grid-template-columns: 96px 1fr 1fr; align-items: center; gap: 6px; }
+.perk-limits span { color: var(--sub); text-align: left; }
+.perk-limits i { position: relative; height: 20px; border-radius: 6px; background: var(--fill); font-style: normal; }
+.perk-limits i::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--w, 100%); border-radius: 6px; background: var(--line); }
+.perk-limits i.p::before { background: linear-gradient(90deg, #A04CFF, #FF6A4C); }
+.perk-limits em { position: relative; font-style: normal; font-weight: 700; padding: 0 6px; line-height: 20px; }
+.perk-gift { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 34px; padding: 14px 18px; border-radius: 14px; background: var(--panel); border: 2px solid #EAD9B8; }
+.perk-gift b { font-size: 15px; }
+.perk-gift small { font-size: 12px; color: var(--sub); }

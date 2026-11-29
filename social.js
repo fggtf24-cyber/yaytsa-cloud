@@ -41,6 +41,7 @@ const OLD_STICKERS = ['happy', 'laugh', 'love', 'cool', 'wink', 'party', 'think'
 // Яйца Premium: цвета ника (те же, что у яиц-аватарок) и рамки аватарки. id совпадают со списками в firestore.rules.
 const NAME_COLORS = [['blue', '#6FA8FF'], ['orange', '#FFB347'], ['violet', '#A58BFF'], ['pink', '#FF6F91'], ['mint', '#6BE3B4'], ['sky', '#5ED0F0'], ['coral', '#FF8A5B'], ['gold', '#FFC531'], ['rainbow', '']];
 const FRAMES = ['shell'];
+const HEX = /^#[0-9a-fA-F]{6}$/;
 const stickerSrc = id => (STICKERS.includes(id) ? `assets/stickers/${id}.webp` : OLD_STICKERS.includes(id) ? `assets/stickers/${id}.svg` : '');
 
 // Соцсеть узнаём по самой ссылке.
@@ -53,6 +54,8 @@ const TAG_RE = /(^|[\s(])#([\p{L}\p{N}_-]{1,60})/gu;
 const EGG_COLORS = ['#6FA8FF', '#FFB347', '#A58BFF', '#FF6F91', '#6BE3B4', '#5ED0F0', '#FF8A5B', '#FFC531'];
 
 const ICON = {
+  clock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  smile: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0M9 9.5h.01M15 9.5h.01"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   ul: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="18" r="1" fill="currentColor"/></svg>',
   ol: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 4.5l1.5-1V8M3.8 14.2c.3-.7 2.2-1 2.2.3 0 1-2.2 1.8-2.2 2.9H6"/></svg>',
@@ -178,11 +181,39 @@ export function setupSocial(ctx) {
     const src = stickerSrc(st);
     return src ? `<img class="r-status" src="${src}" alt="" title="${T('Статус')}">` : `<span class="r-status" title="${T('Статус')}">${esc(st)}</span>`;
   }
-  // Имя с цветом ника и статусом. text уже экранирован.
+  // Имя с цветом ника и статусом. text уже экранирован. Цвет — из палитры или свой (#RRGGBB, проверен здесь и в правилах).
   function deco(uid, text) {
-    const c = premOf(uid) ? people.get(uid)?.nameColor : '';
-    const named = NAME_COLORS.some(([id]) => id === c) ? `<span class="r-nm n-${c}">${text}</span>` : text;
-    return named + statusHtml(uid);
+    const c = premOf(uid) ? String(people.get(uid)?.nameColor || '') : '';
+    const named = NAME_COLORS.some(([id]) => id === c) ? `<span class="r-nm n-${c}">${text}</span>`
+      : HEX.test(c) ? `<span class="r-nm" style="color:${c}">${text}</span>` : text;
+    const st = statusHtml(uid);
+    return st ? `<span class="r-deco">${named}${st}</span>` : named;
+  }
+  const isPrem = () => !!premOf(me());
+  const textLimit = () => (isPrem() ? 4000 : 2000);
+  // Фото: без према до 1280 px, с премом HD до 2560 px. Документ в базе — до 1 МиБ, поэтому строка до 780 КБ.
+  let photoNoted = false;
+  const photoOpts = () => (isPrem() ? { max: 2560, limit: 780000 } : {
+    shrunk: () => { if (!photoNoted) { photoNoted = true; upsell(T('Фото сжато до 1280 px. С Premium фото уходят в HD — до 2560 px.')); } },
+  });
+
+  // Плашка «С Premium больше»: внизу экрана, с кнопкой на витрину. Премиуму не показываем.
+  function upsell(text) {
+    if (isPrem()) return ctx.toast(text);
+    document.getElementById('up-bar')?.remove();
+    const bar = document.createElement('div');
+    bar.id = 'up-bar';
+    bar.className = 'prem-bar up-bar';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML = `
+      <span class="prem-bar-egg" aria-hidden="true"><img src="assets/stickers/egg07.webp" alt=""></span>
+      <span class="prem-bar-text"><b>${T('Нужно больше? Есть Premium')}</b><small>${esc(text)}</small></span>
+      <a class="btn primary" href="#premium" data-up-x>${T('Подробнее')}</a>
+      <button type="button" class="prem-bar-x" data-up-x aria-label="${T('Закрыть')}">✕</button>`;
+    bar.addEventListener('click', e => { if (e.target.closest('[data-up-x]')) bar.remove(); });
+    document.body.append(bar);
+    clearTimeout(upsell.timer);
+    upsell.timer = setTimeout(() => bar.remove(), 12000);
   }
   const nm = uid => deco(uid, esc(shownName(uid)));
   const premTag = uid => (premOf(uid) ? ` <span class="r-tag prem" title="${premOf(uid).until ? T('Premium до {date}', { date: day(premOf(uid).until) }) : T('Premium навсегда')}">Premium</span>` : '');
@@ -464,7 +495,8 @@ export function setupSocial(ctx) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
-  const MAX_IMAGES = 10; // фото в одном посте
+  const MAX_IMAGES = 20; // фото в одном посте: столько показываем; загрузить без према можно 10, с премом 20
+  const imgLimit = () => (isPrem() ? 20 : 10);
   const attachBar = (stickers = false, multi = false) => `
     <div class="attach"${multi ? ' data-multi' : ''}>
       ${emojiBtn()}
@@ -493,16 +525,19 @@ export function setupSocial(ctx) {
     const box = input.closest('.attach');
     if (box.dataset.multi !== undefined) {
       const list = box.querySelector('.attach-list');
-      const room = MAX_IMAGES - list.children.length;
-      if (files.length > room) ctx.toast(T('В посте можно до {n} фото.', { n: MAX_IMAGES }));
+      const room = imgLimit() - list.children.length;
+      if (files.length > room) {
+        if (isPrem()) ctx.toast(T('В посте можно до {n} фото.', { n: imgLimit() }));
+        else upsell(T('Без Premium в посте до 10 фото. С Premium — до 20.'));
+      }
       for (const f of files.slice(0, Math.max(room, 0))) {
-        try { list.insertAdjacentHTML('beforeend', attachItem(await fileToImage(f))); }
+        try { list.insertAdjacentHTML('beforeend', attachItem(await fileToImage(f, photoOpts()))); }
         catch (e) { attachFailed(e); }
       }
       return;
     }
     try {
-      const url = await fileToImage(files[0]);
+      const url = await fileToImage(files[0], photoOpts());
       box.querySelector('[name=image]').value = url;
       box.querySelector('.attach-preview img').src = url;
       box.querySelector('.attach-preview').hidden = false;
@@ -1085,7 +1120,7 @@ export function setupSocial(ctx) {
       await F().updateDoc(ref('posts', post.id), { body: text, editedAt: F().serverTimestamp(), ...flag });
       return Object.assign(post, { body: text, editedAt: true });
     }
-    const images = [...form.querySelectorAll('[name=image]')].map(i => i.value).filter(Boolean).slice(0, MAX_IMAGES);
+    const images = [...form.querySelectorAll('[name=image]')].map(i => i.value).filter(Boolean).slice(0, imgLimit());
     const had = post.imageRatio ? Math.min(MAX_IMAGES, post.images || 1) : 0;
     const size = images.length && await imageSize(images[0]);
     const ratio = images.length ? +(size.width / size.height).toFixed(3) : 0;
@@ -1331,7 +1366,7 @@ export function setupSocial(ctx) {
         <div class="r-phead-actions">
           ${isMe
             ? `<a class="r-pill ghost" href="#account">${T('Изменить профиль')}</a>`
-            : `${followBtn(uid)}${writeBtn(uid, p)}${modMenu(uid)}`}
+            : `${followBtn(uid)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Premium')}" aria-label="${T('Подарить Premium')}">🎁</button>${modMenu(uid)}`}
           <span class="r-sub">${T('Подписчики')}: <b>${fmt(ins.length)}</b> · ${T('Подписки')}: <b>${fmt(outs.length)}</b></span>
         </div>
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
@@ -1401,6 +1436,7 @@ export function setupSocial(ctx) {
         ${ctx.isAdmin ? `<p class="r-hint">${T('@everyone отметит всех: пост придёт в уведомления.')} ${T('@devs — всех авторов и соавторов программ.')}</p>` : ''}
         <div class="r-submit-bar">
           <button type="button" class="r-pill ghost" data-s-back>${T('Отмена')}</button>
+          <button type="button" class="r-pill ghost" data-s-later-post>${ICON.clock}<span>${T('Позже')}</span></button>
           <button class="r-pill primary">${T('Опубликовать')}</button>
         </div>
       </form>`;
@@ -1416,7 +1452,7 @@ export function setupSocial(ctx) {
           <li>${T('Будьте вежливы. Админы могут удалить грубость.')}</li>
         </ol>
       </section>`;
-    view.innerHTML = page(main, aside);
+    view.innerHTML = page(main, `${scheduledPostsCard()}${aside}`);
     const form = view.querySelector('.r-submit');
     const d = openDraft && postDrafts().find(x => x.id === openDraft);
     draftId = d ? d.id : Date.now().toString(36); // новый пост — новый черновик, появится в списке с первой буквы
@@ -1433,7 +1469,7 @@ export function setupSocial(ctx) {
   async function addPost(form) {
     if (needAccount()) return;
     const { title, body, tag } = Object.fromEntries(new FormData(form));
-    const images = [...form.querySelectorAll('[name=image]')].map(i => i.value).filter(Boolean).slice(0, MAX_IMAGES);
+    const images = [...form.querySelectorAll('[name=image]')].map(i => i.value).filter(Boolean).slice(0, imgLimit());
     if (!title.trim()) return;
     const text = `${title}\n${body}`;
     const tagName = tag.trim().replace(/^#/, '');
@@ -1668,9 +1704,10 @@ export function setupSocial(ctx) {
       <label class="r-iconbtn r-chat-photo" title="${T('Отправить фото')}">${ICON.image}<span class="sr">${T('Отправить фото')}</span>
         <input class="sr" type="file" accept="image/*,.heic,.heif" data-chat-photo></label>
       <span class="r-chat-staged" hidden></span>
-      <textarea name="text" rows="1" maxlength="2000" aria-label="${T('Сообщение')}" placeholder="${T('Сообщение')}"></textarea>
+      <textarea name="text" rows="1" maxlength="4000" aria-label="${T('Сообщение')}" placeholder="${T('Сообщение')}"></textarea>
       <span class="r-rec"><i></i><b data-rec-time>0:00</b><button type="button" class="link linkbtn" data-rec-cancel>${T('Отмена')}</button></span>
       <button type="button" class="r-iconbtn r-mic" data-rec-start title="${T('Записать голосовое')}" aria-label="${T('Записать голосовое')}">${ICON.mic}</button>
+      <button type="button" class="r-iconbtn r-later" data-s-later title="${T('Отправить позже')}" aria-label="${T('Отправить позже')}">${ICON.clock}</button>
       <button class="r-send" aria-label="${T('Отправить')}">${ICON.send}</button>
     </form>` : `<a class="r-composer-stub" href="#account">${T('Выберите @имя в профиле, чтобы писать сообщения')}</a>`);
 
@@ -2074,7 +2111,7 @@ export function setupSocial(ctx) {
 
   // Запись. Сначала mp4: его понимают и iPhone, и компьютеры. Chrome пишет его только на 96 кбит/с,
   // поэтому 2 минуты не влезают в один документ базы и сохраняются частями.
-  const VOICE_LIMIT = 120;
+  const voiceLimit = () => (isPrem() ? 600 : 120); // секунды: 2 минуты, с премом 10
   const VOICE_MAX = 3000000;
   const VOICE_PART = 750000;
   let recorder = null; // { rec, stream, started, timer, send, form }
@@ -2116,7 +2153,10 @@ export function setupSocial(ctx) {
     r.timer = setInterval(() => {
       const secs = (Date.now() - r.started) / 1000;
       form.querySelector('[data-rec-time]').textContent = clock(secs);
-      if (secs >= VOICE_LIMIT) finishRecording(true);
+      if (secs >= voiceLimit()) {
+        finishRecording(true);
+        if (!isPrem()) upsell(T('Голосовое без Premium — до 2 минут. С Premium — до 10.'));
+      }
     }, 250);
     recorder = r;
     form.querySelector('[data-rec-time]').textContent = '0:00';
@@ -2136,7 +2176,7 @@ export function setupSocial(ctx) {
     input.value = '';
     if (!file) return;
     try {
-      const data = await fileToImage(file);
+      const data = await fileToImage(file, photoOpts());
       const { width, height } = await imageSize(data);
       (form.photos ||= []).push({ kind: 'image', data, ratio: +(width / height).toFixed(3) });
       drawStaged(form);
@@ -2173,10 +2213,11 @@ export function setupSocial(ctx) {
         <div class="r-msg${grouped ? ' grouped' : ''}${m.from === me() ? ' mine' : ''}">
           ${grouped ? '<span class="r-msg-gap"></span>' : `<a href="${profileHref(m.from)}" tabindex="-1">${ava(m.from, 32)}</a>`}
           <div class="r-msg-main">
-            ${m.from === me() ? `<span class="r-msg-acts">
-              ${m.text ? `<button type="button" class="r-iconbtn" data-s-msg-edit="${esc(m.id)}" title="${T('Изменить')}" aria-label="${T('Изменить')}">${ICON.edit}</button>` : ''}
-              <button type="button" class="r-iconbtn" data-s-msg-del="${esc(m.id)}" title="${T('Удалить')}" aria-label="${T('Удалить')}">${ICON.trash}</button>
-            </span>` : ''}
+            <span class="r-msg-acts">
+              <button type="button" class="r-iconbtn" data-s-react="${esc(m.id)}" title="${T('Реакция')}" aria-label="${T('Реакция')}">${ICON.smile}</button>
+              ${m.from === me() && m.text ? `<button type="button" class="r-iconbtn" data-s-msg-edit="${esc(m.id)}" title="${T('Изменить')}" aria-label="${T('Изменить')}">${ICON.edit}</button>` : ''}
+              ${m.from === me() ? `<button type="button" class="r-iconbtn" data-s-msg-del="${esc(m.id)}" title="${T('Удалить')}" aria-label="${T('Удалить')}">${ICON.trash}</button>` : ''}
+            </span>
             ${roomGroup && !grouped && m.from !== me() ? `<div class="r-meta"><a class="r-user strong" href="${profileHref(m.from)}">${nm(m.from)}</a></div>` : ''}
             <div class="r-bubble${(m.text && !big(m)) || m.media === 'voice' ? '' : ' sticker'}${big(m) ? ` emoji e${big(m)}` : ''}">
               ${m.media === 'image' ? `<div class="r-media" data-media="${esc(m.id)}" data-chat="${esc(roomId)}" style="aspect-ratio:${Math.min(3, Math.max(0.4, +m.ratio || 1))}"></div>` : ''}
@@ -2185,6 +2226,7 @@ export function setupSocial(ctx) {
               ${m.media === 'voice' ? voiceTag(m) : ''}
               <span class="r-msg-info">${m.edited ? `${T('изменено')} ` : ''}${new Date(t).toLocaleTimeString(ctx.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })}${m.from === me() ? ticks(ms(m.createdAt) && ms(m.createdAt) <= peerSeen) : ''}</span>
             </div>
+            ${reactionsHtml(m)}
           </div>
         </div>`;
       prev = m;
@@ -2192,6 +2234,163 @@ export function setupSocial(ctx) {
     box.innerHTML = html || `<div class="r-room-hello">${roomGroup ? groupAva(roomGroup, 64) : ava(roomPeer, 64)}<b>${roomGroup ? esc(roomGroup.name) : nm(roomPeer)}</b><p class="empty">${T('Это начало вашей переписки.')}</p></div>`;
     if (stick || !roomMsgs.length) box.scrollTop = box.scrollHeight;
   }
+
+  /* ---------- Отложенные сообщения и посты (Premium) ---------- */
+
+  // Свои запланированные лежат в scheduled/<id>; публикует их сервер, когда подходит время.
+  let scheduled = [];
+  let stopScheduled = null;
+  function watchScheduled() {
+    stopScheduled?.();
+    scheduled = [];
+    if (!ctx.user) return;
+    stopScheduled = F().onSnapshot(F().query(col('scheduled'), F().where('uid', '==', me())), snap => {
+      scheduled = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => ms(a.at) - ms(b.at));
+      drawScheduled();
+    }, console.error);
+  }
+  const whenText = ts => new Date(ms(ts)).toLocaleString(ctx.lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const schedRow = s => `<li><span><b>${whenText(s.at)}</b><small>${esc((s.kind === 'post' ? s.title : s.text).slice(0, 120))}</small></span><button type="button" class="link linkbtn" data-s-unschedule="${esc(s.id)}">${T('Отменить')}</button></li>`;
+  const scheduledPostsCard = () => {
+    const list = scheduled.filter(s => s.kind === 'post');
+    return list.length ? `<section class="r-card r-sched-card" id="sched-posts"><h3 class="r-card-title small">⏰ ${T('Запланированные посты')}</h3><ul class="r-sched">${list.map(schedRow).join('')}</ul></section>` : '<div id="sched-posts"></div>';
+  };
+  function drawScheduled() {
+    const posts = document.getElementById('sched-posts');
+    if (posts) posts.outerHTML = scheduledPostsCard();
+    const form = view.querySelector('.r-chat-form');
+    if (!form) return;
+    view.querySelector('.r-sched-bar')?.remove();
+    const list = scheduled.filter(s => s.kind === 'msg' && s.chatId === roomId);
+    if (list.length) form.insertAdjacentHTML('beforebegin', `<details class="r-sched-bar"><summary>⏰ ${T('Запланировано: {n}', { n: list.length })}</summary><ul class="r-sched">${list.map(schedRow).join('')}</ul></details>`);
+  }
+
+  // Когда отправить: пара быстрых вариантов и своё время, как «Отправить позже» в Telegram.
+  function askWhen() {
+    return new Promise(resolve => {
+      const pad = n => String(n).padStart(2, '0');
+      const local = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      const hour = new Date(Date.now() + 3600e3);
+      const morning = new Date(); morning.setDate(morning.getDate() + 1); morning.setHours(9, 0, 0, 0);
+      const evening = new Date(); evening.setHours(20, 0, 0, 0); if (evening < Date.now() + 60e3) evening.setDate(evening.getDate() + 1);
+      const dlg = document.createElement('dialog');
+      dlg.className = 'r-crop r-ask';
+      dlg.innerHTML = `
+        <form method="dialog" class="r-crop-box">
+          <h2>⏰ ${T('Когда отправить?')}</h2>
+          <div class="mod-acts">
+            <button type="button" class="btn" data-at="${+hour}">${T('Через час')}</button>
+            <button type="button" class="btn" data-at="${+evening}">${T('В 20:00')}</button>
+            <button type="button" class="btn" data-at="${+morning}">${T('Завтра в 9:00')}</button>
+          </div>
+          <label class="field">${T('Или своё время')}<input type="datetime-local" name="at" min="${local(new Date(Date.now() + 60e3))}" max="${local(new Date(Date.now() + 30 * 864e5))}" value="${local(hour)}"></label>
+          <div class="r-crop-bar"><button class="btn" value="cancel">${T('Отмена')}</button><button type="button" class="btn primary" data-own>${T('Запланировать')}</button></div>
+        </form>`;
+      let at = null;
+      dlg.addEventListener('click', e => {
+        const b = e.target.closest('[data-at], [data-own]');
+        if (!b) return;
+        at = b.dataset.at ? new Date(+b.dataset.at) : new Date(dlg.querySelector('[name=at]').value);
+        if (Number.isNaN(+at) || at < Date.now() + 30e3) { ctx.toast(T('Выберите время в будущем.')); at = null; return; }
+        if (at > Date.now() + 30 * 864e5) { ctx.toast(T('Запланировать можно не дальше чем на 30 дней.')); at = null; return; }
+        dlg.close();
+      });
+      dlg.addEventListener('close', () => { dlg.remove(); resolve(at); });
+      view.append(dlg);
+      dlg.showModal();
+    });
+  }
+
+  async function scheduleChat(form) {
+    if (needAccount() || !roomId) return;
+    if (!isPrem()) return upsell(T('Отложенные сообщения — с Premium: напишите сейчас, а уйдёт в нужное время.'));
+    const input = form.elements.text;
+    const text = input.value.trim();
+    if (!text) return ctx.toast(T('Сначала напишите сообщение.'));
+    if (form.photos?.length) return ctx.toast(T('Отложить можно только текст, фото пока нельзя.'));
+    if (!chats.some(c => c.id === roomId)) return ctx.toast(T('Сначала отправьте в этот чат хотя бы одно сообщение.'));
+    const at = await askWhen();
+    if (!at) return;
+    try {
+      await F().addDoc(col('scheduled'), { uid: me(), kind: 'msg', chatId: roomId, text, at: F().Timestamp.fromDate(at), createdAt: F().serverTimestamp() });
+      input.value = ''; setDraft(`chat:${roomId}`, null);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      ctx.toast(T('Сообщение уйдёт {when}.', { when: whenText({ toMillis: () => +at }) }));
+    } catch (e) { fail(e); }
+  }
+
+  async function schedulePost(form) {
+    if (needAccount()) return;
+    if (!isPrem()) return upsell(T('Отложенные посты — с Premium: выйдут в ленту в нужное время.'));
+    const { title, body, tag } = Object.fromEntries(new FormData(form));
+    if (!title.trim()) return ctx.toast(T('Напишите заголовок.'));
+    if (form.querySelector('[name=image]')?.value) return ctx.toast(T('Отложить можно только пост без фото.'));
+    const tagName = tag.trim().replace(/^#/, '');
+    const tagged = tagName ? appByTag(appTag(tagName)) : null;
+    if (tagName && !tagged) return ctx.toast(T('Такой программы нет. Выберите её из списка.'));
+    const at = await askWhen();
+    if (!at) return;
+    try {
+      await F().addDoc(col('scheduled'), { uid: me(), kind: 'post', title: title.trim(), body: body.trim(), appId: tagged?.id || '', at: F().Timestamp.fromDate(at), createdAt: F().serverTimestamp() });
+      putPostDraft(draftId, null);
+      form.reset();
+      ctx.toast(T('Пост выйдет {when}.', { when: whenText({ toMillis: () => +at }) }));
+    } catch (e) { fail(e); }
+  }
+
+  /* ---------- Реакции на сообщения, как в Telegram ---------- */
+
+  // reactions: { uid: эмодзи или id стикера-яйца }. Одна реакция на человека. Стикеры-яйца — только с Premium.
+  const REACTIONS = ['👍', '❤️', '🔥', '😂', '😮', '😢', '🎉', '🥚'];
+  const PREM_REACTIONS = STICKERS.slice(0, 16);
+  const reactIcon = v => (stickerSrc(v) ? `<img src="${stickerSrc(v)}" alt="">` : esc(v));
+  function reactionsHtml(m) {
+    const list = Object.entries(m.reactions || {}).filter(([, v]) => typeof v === 'string' && v);
+    if (!list.length) return '';
+    const groups = new Map();
+    for (const [uid, v] of list) groups.set(v, [...(groups.get(v) || []), uid]);
+    return `<div class="r-reacts">${[...groups].map(([v, uids]) => `
+      <button type="button" class="r-react${uids.includes(me()) ? ' on' : ''}" data-s-react-pick="${esc(v)}" data-mid="${esc(m.id)}"
+        title="${esc(uids.map(u => shownName(u)).join(', '))}" aria-pressed="${uids.includes(me())}">${reactIcon(v)}<span>${uids.length}</span></button>`).join('')}</div>`;
+  }
+
+  function openReactPicker(btn, mid) {
+    document.getElementById('react-pick')?.remove();
+    const pick = document.createElement('div');
+    pick.id = 'react-pick';
+    pick.className = 'r-react-pick';
+    pick.setAttribute('role', 'menu');
+    pick.innerHTML = `
+      <div class="r-react-row">${REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}">${v}</button>`).join('')}</div>
+      <div class="r-react-row eggs${isPrem() ? '' : ' locked'}">${PREM_REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}"><img src="${stickerSrc(v)}" alt="" loading="lazy"></button>`).join('')}</div>
+      ${isPrem() ? '' : `<small class="r-react-lock">${T('Реакции стикерами-яйцами — с Premium')}</small>`}`;
+    view.append(pick);
+    const r = btn.getBoundingClientRect();
+    pick.style.top = `${Math.max(8, r.top - pick.offsetHeight - 6)}px`;
+    pick.style.left = `${Math.min(innerWidth - pick.offsetWidth - 8, Math.max(8, r.left - pick.offsetWidth / 2))}px`;
+  }
+
+  async function react(mid, v) {
+    document.getElementById('react-pick')?.remove();
+    const m = roomMsgs.find(x => x.id === mid);
+    if (!m || needAccount()) return;
+    if (stickerSrc(v) && !isPrem()) return upsell(T('Реакции стикерами-яйцами — только с Premium.'));
+    const same = m.reactions?.[me()] === v;
+    m.reactions = { ...(m.reactions || {}) };
+    if (same) delete m.reactions[me()]; else m.reactions[me()] = v;
+    drawMsgs();
+    try { await F().updateDoc(ref('chats', roomId, 'msgs', mid), { [`reactions.${me()}`]: same ? F().deleteField() : v }); }
+    catch (e) { fail(e); }
+  }
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#react-pick, [data-s-react]')) document.getElementById('react-pick')?.remove();
+  });
+  // Двойной клик по сообщению — 👍, как быстрая реакция в Telegram.
+  view.addEventListener('dblclick', e => {
+    const msg = e.target.closest('.r-msg');
+    const mid = msg?.querySelector('[data-s-react]')?.dataset.sReact;
+    if (mid && e.target.closest('.r-bubble')) { getSelection()?.removeAllRanges(); react(mid, '👍'); }
+  });
 
   const markedSeen = new Map(); // чат -> время сообщения, которое уже отметили прочитанным
 
@@ -2226,6 +2425,7 @@ export function setupSocial(ctx) {
     const caption = !sticker && media?.kind !== 'voice'; // текст из строки ввода уходит с сообщением или как подпись к фото
     const text = caption ? input.value.trim() : '';
     if (!text && !extra) return;
+    if (text.length > textLimit()) return upsell(T('Сообщение без Premium — до 2000 символов, у вас {n}. С Premium — до 4000.', { n: text.length }));
     if (caption) { input.value = ''; setDraft(`chat:${roomId}`, null); sendTyping(''); }
     try {
       const batch = F().writeBatch(ctx.db);
@@ -2286,6 +2486,7 @@ export function setupSocial(ctx) {
     const m = roomMsgs.find(x => x.id === id);
     if (!m || !text) return;
     if (text === m.text) return stopMsgEdit();
+    if (text.length > textLimit()) return upsell(T('Сообщение без Premium — до 2000 символов, у вас {n}. С Premium — до 4000.', { n: text.length }));
     try {
       const batch = F().writeBatch(ctx.db);
       batch.update(ref('chats', roomId, 'msgs', id), { text, edited: F().serverTimestamp() });
@@ -2612,6 +2813,9 @@ export function setupSocial(ctx) {
             <div class="prem-row" role="group" aria-label="${T('Цвет ника')}">
               <button type="button" class="prem-sw none" data-s-pset="nameColor" data-v="" aria-pressed="${!cur('nameColor')}" title="${T('Обычный')}"></button>
               ${NAME_COLORS.map(([id, c]) => `<button type="button" class="prem-sw n-${id}" data-s-pset="nameColor" data-v="${id}" aria-pressed="${cur('nameColor') === id}" style="${c ? `--sw:${c}` : ''}" title="${id}"></button>`).join('')}
+              <label class="prem-sw custom${HEX.test(cur('nameColor')) ? ' on' : ''}" title="${T('Свой цвет')}" style="${HEX.test(cur('nameColor')) ? `--sw:${cur('nameColor')}` : ''}" aria-pressed="${HEX.test(cur('nameColor'))}">
+                <input type="color" data-s-pcolor value="${HEX.test(cur('nameColor')) ? cur('nameColor') : '#ff8a5b'}" aria-label="${T('Свой цвет')}">
+              </label>
             </div>
           </div>
           <div class="field"><span>${T('Рамка аватарки')}</span>
@@ -2628,7 +2832,7 @@ export function setupSocial(ctx) {
             </div>
             <label class="prem-own">${T('Или своё эмодзи')}<input data-s-pown maxlength="24" value="${!stickerSrc(status) ? esc(status) : ''}" placeholder="🥚"></label>
           </div>
-          <p class="prem-preview">${T('Так видят другие:')} ${ava(me(), 28)} ${nm(me())}</p>
+          <p class="prem-preview">${T('Так видят другие:')} ${ava(me(), 28)} <b>${nm(me())}</b></p>
           ${buy ? `<div class="field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
         </div>
       </section>`;
@@ -2844,6 +3048,7 @@ export function setupSocial(ctx) {
     }
     watchChats();
     watchDrafts();
+    watchScheduled();
     beat(true);
   }
 
@@ -2924,6 +3129,11 @@ export function setupSocial(ctx) {
     else if (d.sMod) { t.closest('details')?.removeAttribute('open'); toggleMod(d.sMod); }
     else if (d.sPset) setPremiumLook(d.sPset, d.v);
     else if (d.sPrem) { t.closest('details')?.removeAttribute('open'); premiumChooser(d.sPrem); }
+    else if (d.sLater !== undefined) scheduleChat(t.closest('form'));
+    else if (d.sLaterPost !== undefined) schedulePost(t.closest('form'));
+    else if (d.sUnschedule) F().deleteDoc(ref('scheduled', d.sUnschedule)).then(() => ctx.toast(T('Отменено.'))).catch(fail);
+    else if (d.sReact) openReactPicker(t, d.sReact);
+    else if (d.sReactPick) react(d.mid, d.sReactPick);
     else if (d.sMsgEdit) startMsgEdit(d.sMsgEdit);
     else if (d.sMsgDel) deleteMsg(d.sMsgDel);
     else if (d.sMsgCancel !== undefined) stopMsgEdit();
@@ -2974,6 +3184,7 @@ export function setupSocial(ctx) {
     if (e.target.closest('.r-submit')) { syncUpdateCheck(e.target.closest('form')); savePostDraft(e.target.closest('form')); } // тег, выбранный из подсказки
     if (e.target.matches('[data-s-privacy]')) setPrivacy(e.target.dataset.sPrivacy, e.target.value);
     if (e.target.matches('[data-s-pown]')) setPremiumLook('status', e.target.value);
+    if (e.target.matches('[data-s-pcolor]') && HEX.test(e.target.value)) setPremiumLook('nameColor', e.target.value.toLowerCase());
     if (e.target.matches('[data-s-bday]')) setBirthdayPublic(e.target);
     if (e.target.matches('[data-s-sort]')) { commentSort = e.target.value; drawPost(true); }
     if (e.target.matches('[data-attach]')) attach(e.target);
@@ -3132,6 +3343,7 @@ export function setupSocial(ctx) {
     imageTag,
     clearAttach,
     loadPeople,
+    uidByName,
     likeBox: (appId, n) => voteBox('a', appId, n),
     uidsByNames,
     handleOf: handle,
@@ -3251,7 +3463,7 @@ function imageSize(url) {
   return img.decode().then(() => img);
 }
 
-export async function fileToImage(file, { max = 1280, limit = 400000 } = {}) {
+export async function fileToImage(file, { max = 1280, limit = 400000, shrunk = null } = {}) {
   if (file.type === 'image/gif') {
     if (file.size > GIF_LIMIT) throw new Error('big-gif');
     return new Promise((resolve, reject) => {
@@ -3263,6 +3475,7 @@ export async function fileToImage(file, { max = 1280, limit = 400000 } = {}) {
   }
   const bitmap = await readImage(file);
   const k = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  if (k < 1) shrunk?.();
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * k);
   canvas.height = Math.round(bitmap.height * k);

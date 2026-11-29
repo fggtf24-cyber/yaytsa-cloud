@@ -444,6 +444,31 @@ await no('не админ не меняет реквизиты', setDoc(doc(alic
 await no('ИНН не из 12 цифр', setDoc(doc(admin, 'site', 'seller'), { name: 'x', inn: '1234', email: '', phone: '' }));
 await no('лишнее поле', setDoc(doc(admin, 'site', 'seller'), { name: 'x', inn: '', email: '', phone: '', bank: '1' }));
 await no('другой документ site', setDoc(doc(admin, 'site', 'other'), { name: 'x' }));
+// Отложенное: только с премом, в будущем и не дальше месяца, сообщение — только в свой чат
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'chats', 'alice_bob'), { members: ['alice', 'bob'], lastText: '', lastFrom: 'alice', lastAt: new Date(), seen: {} }));
+const later = (db, uid, extra, at = new Date(Date.now() + 3600e3)) => setDoc(doc(db, 'scheduled', `s${n}`), { uid, at, createdAt: serverTimestamp(), ...extra });
+await prem(admin, 'bob');
+await ok('отложенное сообщение с премом', later(bob, 'bob', { kind: 'msg', chatId: 'alice_bob', text: 'утром' }));
+await ok('отложенный пост с премом', later(bob, 'bob', { kind: 'post', title: 'Пост', body: '', appId: '' }));
+await no('без према нельзя', later(alice, 'alice', { kind: 'msg', chatId: 'alice_bob', text: 'x' }));
+await no('в прошлое нельзя', later(bob, 'bob', { kind: 'msg', chatId: 'alice_bob', text: 'x' }, new Date(Date.now() - 1000)));
+await no('дальше месяца нельзя', later(bob, 'bob', { kind: 'msg', chatId: 'alice_bob', text: 'x' }, new Date(Date.now() + 40 * 864e5)));
+await no('в чужой чат нельзя', later(bob, 'bob', { kind: 'msg', chatId: 'alice_carol', text: 'x' }));
+await no('от чужого имени нельзя', later(bob, 'alice', { kind: 'post', title: 'x', body: '', appId: '' }));
+await ok('свои отложенные видно', getDocs(query(collection(bob, 'scheduled'), where('uid', '==', 'bob'))));
+await no('чужие не видно', getDocs(query(collection(alice, 'scheduled'), where('uid', '==', 'bob'))));
+// Реакции и лимиты
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'chats', 'alice_bob', 'msgs', 'm1'), { from: 'alice', text: 'hi', createdAt: new Date() }));
+await ok('реакция на сообщение', updateDoc(doc(alice, 'chats', 'alice_bob', 'msgs', 'm1'), { 'reactions.alice': '🔥' }));
+await no('реакция за другого', updateDoc(doc(alice, 'chats', 'alice_bob', 'msgs', 'm1'), { 'reactions.bob': '🔥' }));
+await no('стикер-яйцо без према', updateDoc(doc(alice, 'chats', 'alice_bob', 'msgs', 'm1'), { 'reactions.alice': 'egg05' }));
+await ok('стикер-яйцо с премом', updateDoc(doc(bob, 'chats', 'alice_bob', 'msgs', 'm1'), { 'reactions.bob': 'egg05' }));
+await ok('снять реакцию', updateDoc(doc(alice, 'chats', 'alice_bob', 'msgs', 'm1'), { 'reactions.alice': deleteField() }));
+const msg = (db, uid, text) => setDoc(doc(db, 'chats', 'alice_bob', 'msgs', `t${n}`), { from: uid, text, createdAt: serverTimestamp() });
+await no('3000 символов без према', msg(alice, 'alice', 'я'.repeat(3000)));
+await ok('3000 символов с премом', msg(bob, 'bob', 'я'.repeat(3000)));
+await updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: '#12abEF' });
+await no('цвет ника не hex', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: 'red; x' }));
 await no('с истёкшим премом рамку нельзя', updateDoc(doc(alice, 'profiles', 'alice'), { frame: 'shell' }));
 
 await env.cleanup();

@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=96';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=73';
+import { EN, TERMS } from './i18n.js?v=97';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=74';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -799,11 +799,13 @@ async function pushApi(path, data) {
 // Покупка Premium: сервер (yaytsa-cloud-push) создаёт платёж в ЮKassa, ведём на её страницу оплаты.
 // После оплаты ЮKassa вернёт на #account, а прем поставит вебхук — придёт плашка «Оплата прошла».
 document.addEventListener('click', async e => {
+  const g = e.target.closest('[data-gift]');
+  if (g) return giftDialog(g.dataset.gift);
   const b = e.target.closest('[data-prem-buy]');
   if (!b || b.disabled) return;
   b.disabled = true;
   try {
-    const r = await pushApi('/pay', { plan: b.dataset.premBuy });
+    const r = await pushApi('/pay', { plan: b.dataset.premBuy, ...(b.dataset.to ? { to: b.dataset.to } : {}) });
     if (!r?.url) throw new Error(r?.error || 'no url');
     location.href = r.url;
   } catch (err) {
@@ -2174,35 +2176,165 @@ const planBtn = ([id, rub, label]) => {
   return user ? `<button type="button" class="${cls}" data-prem-buy="${id}">${inner}</button>` : `<a class="${cls}" href="#account">${inner}</a>`;
 };
 
-function renderPremium() {
-  const name = myName() || T('Ваше имя');
-  view.innerHTML = `
-    <section class="section panel terms prem-page">
-      <h1>${T('Яйца Premium')}</h1>
-      <p class="empty">${T('Оформление профиля на сайте Яйца Cloud и в его приложениях. Все программы в каталоге остаются бесплатными, Premium только украшает ваш аккаунт.')}</p>
-      <div class="prem-demo">
-        <span class="r-ava f-shell" style="--s:56px;--c:#FFB347" aria-hidden="true">${esc(name[0].toUpperCase())}</span>
-        <div><b><span class="r-nm n-gold">${esc(name)}</span><img class="r-status" src="assets/stickers/egg07.webp" alt=""></b><small>${T('Так вас увидят в постах, комментариях и чатах')}</small></div>
-      </div>
-      <h2>${T('Что входит')}</h2>
-      <ul class="prem-list">
-        <li>${T('Цвет ника: 8 цветов или радужный, видно везде, где показывается ваше имя')}</li>
-        <li>${T('Рамка аватарки «Скорлупа»')}</li>
-        <li>${T('Статус рядом с именем: эмодзи или один из 51 стикера с яйцами')}</li>
-        <li>${T('Значок Premium в профиле')}</li>
-      </ul>
-      <h2>${T('Цены')}</h2>
+// Подарить Premium другу: ищем его по @имени, дальше та же оплата, только прем уходит ему.
+function giftDialog(name = '') {
+  if (!user) { location.hash = 'account'; return; }
+  const dlg = document.createElement('dialog');
+  dlg.className = 'r-crop r-ask';
+  dlg.innerHTML = `
+    <form method="dialog" class="r-crop-box gift-box">
+      <h2>🎁 ${T('Подарить Premium')}</h2>
+      <label class="field">${T('Кому')}<input name="who" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" required></label>
+      <p class="r-hint" data-gift-who></p>
       <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
-      <p>${T(user ? 'Цена фиксированная, НДС не облагается. Автопродления нет: деньги списываются один раз за выбранный срок.' : 'Чтобы купить, войдите в аккаунт: Premium привязывается к нему. Цена фиксированная, автопродления нет.')}</p>
-      <h2>${T('Как получить')}</h2>
-      <p>${T('Нажмите на срок и оплатите картой или через СБП на странице ЮKassa. Premium включится в вашем аккаунте сразу после оплаты, обычно за минуту, и придёт уведомление. Цвет, рамку и статус настраивают в «Редактировании профиля». Если Premium не включился в течение часа, напишите нам: включим вручную или вернём деньги.')}</p>
-      <h2>${T('Возврат')}</h2>
-      <p>${T('В течение 14 дней после оплаты вернём деньги полностью, без объяснения причин: напишите на почту ниже.')}</p>
-      <h2>${T('Контакты и реквизиты')}</h2>
-      <ul class="prem-list">${sellerLines()}</ul>
-      <p><a class="link" href="#offer">${T('Публичная оферта')}</a> · <a class="link" href="#terms">${T('Пользовательское соглашение')}</a></p>
+      <p class="r-hint">${T('Другу придёт уведомление и плашка, что Premium от вас. Оплата картой или через СБП в ЮKassa.')}</p>
+      <div class="r-crop-bar"><button class="btn">${T('Отмена')}</button></div>
+    </form>`;
+  const who = dlg.querySelector('[name=who]');
+  const hint = dlg.querySelector('[data-gift-who]');
+  const btns = [...dlg.querySelectorAll('[data-prem-buy]')];
+  let n = 0;
+  const check = async () => {
+    const my = ++n;
+    const handle = who.value.trim().replace(/^@/, '').toLowerCase();
+    btns.forEach(b => { b.disabled = true; delete b.dataset.to; });
+    hint.textContent = '';
+    if (!handle) return;
+    const uid = await social.uidByName(handle).catch(() => null);
+    if (my !== n) return;
+    if (!uid) { hint.textContent = T('Нет такого @имени.'); return; }
+    if (uid === user.uid) { hint.textContent = T('Себе — через обычную покупку выше.'); return; }
+    await social.loadPeople([uid]);
+    hint.textContent = T('Получит: {name}', { name: social.nameOf(uid) || `@${handle}` });
+    btns.forEach(b => { b.disabled = false; b.dataset.to = uid; });
+  };
+  who.addEventListener('input', () => { clearTimeout(check.t); check.t = setTimeout(check, 350); });
+  dlg.addEventListener('close', () => dlg.remove());
+  view.append(dlg);
+  dlg.showModal();
+  check();
+}
+
+// Витрина как в Telegram: шапка, выбор срока, список преимуществ с цветными значками.
+// Нажали на преимущество — окно-листалка с живым примером и кнопкой покупки.
+const PERK_COLORS = ['#A04CFF', '#C24CE0', '#E04CB4', '#F0517E', '#FF6A4C', '#FF8A2E', '#F5A623', '#E8B820'];
+const PERK_ICON = {
+  color: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1 .2-2.2 1.4-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
+  frame: '<path d="M12 3c-3.9 0-7 5.2-7 10a7 7 0 0 0 14 0c0-4.8-3.1-10-7-10z"/><path d="M9 9.5c.6-1.2 1.6-2 2.5-2"/>',
+  status: '<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.2-5.4 3.2 1.3-6-4.5-4 6-.6z"/>',
+  react: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  later: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  limits: '<path d="M4 20V12M10 20V6M16 20V9M21 20H3"/>',
+  gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8c-2-3.5-6-3-5 0M12 8c2-3.5 6-3 5 0"/>',
+  badge: '<path d="M12 3l2.4 2.1 3.2-.3.7 3.1 2.7 1.7-1.4 2.9 1.4 2.9-2.7 1.7-.7 3.1-3.2-.3L12 21l-2.4-2.1-3.2.3-.7-3.1L3 14.4l1.4-2.9L3 8.6l2.7-1.7.7-3.1 3.2.3z"/><path d="M9 12l2 2 4-4"/>',
+};
+const LIMITS = [
+  ['Фото в посте', 10, 20, ''], ['Голосовое', 2, 10, ' мин'], ['Сообщение', 2000, 4000, ' симв.'], ['Качество фото', 1280, 2560, ' px'],
+];
+function perks() {
+  const name = esc(myName() === 'Пользователь' ? T('Ваше имя') : myName());
+  const letter = esc(name[0].toUpperCase());
+  const egg = (c, f = ' f-shell') => `<span class="r-ava${f}" style="--s:44px;--c:${c}" aria-hidden="true">${letter}</span>`;
+  const bubble = (inner, extra = '') => `<div class="perk-bubble">${inner}</div>${extra}`;
+  return [
+    ['color', 'Цвет ника', 'Любой цвет из палитры, радужный или свой — через пипетку RGB. Видно везде, где показывается ваше имя.',
+      `<div class="perk-names">${['#6FA8FF', '#FF6F91', '#6BE3B4', '#FFC531', '#A58BFF'].map(c => `<b style="color:${c}">${name}</b>`).join('')}<b class="r-nm n-rainbow">${name}</b></div>`],
+    ['frame', 'Рамка «Скорлупа»', 'Аватарка в рамке-скорлупе с бликом — в ленте, комментариях, чатах и профиле.',
+      `<div class="perk-row">${egg('#FFB347', '')}<span class="perk-arrow">→</span>${egg('#FFB347')}</div>`],
+    ['status', 'Статус рядом с именем', 'Эмодзи или один из 51 стикера с яйцами — показывает, чем вы сейчас заняты.',
+      `<div class="perk-col">${['egg07', 'egg12', 'egg23'].map((st, i) => `<b class="r-deco"><span class="r-nm" style="color:${['#FFC531', '#6FA8FF', '#FF6F91'][i]}">${name}</span><img class="r-status" src="assets/stickers/${st}.webp" alt=""></b>`).join('')}</div>`],
+    ['react', 'Реакции стикерами', 'Ставьте на сообщения не только обычные эмодзи, а 16 стикеров-яиц.',
+      bubble(T('Завтра в 9 созвон?'), `<div class="r-reacts">${['egg03', 'egg15', 'egg31'].map((st, i) => `<span class="r-react${i ? '' : ' on'}"><img src="assets/stickers/${st}.webp" alt=""><span>${[3, 2, 1][i]}</span></span>`).join('')}</div>`)],
+    ['later', 'Отложенные сообщения и посты', 'Напишите сейчас — уйдёт в нужное время: через час, вечером или завтра утром.',
+      bubble(T('С днём рождения! 🎉'), `<small class="perk-note">⏰ ${T('уйдёт завтра в 9:00')}</small>`)],
+    ['limits', 'Удвоенные лимиты', 'Больше фото в посте, длиннее голосовые и сообщения, фото в HD.',
+      `<div class="perk-limits">${LIMITS.map(([k, a, b, u]) => `<div><span>${T(k)}</span><i style="--w:${a / b * 100}%"><em>${a}${T(u)}</em></i><i class="p"><em>${b}${T(u)}</em></i></div>`).join('')}</div>`],
+    ['gift', 'Подарить другу', 'Купите Premium другу — ему придёт плашка, что подарок от вас.',
+      `<div class="perk-gift">🎁<b>${T('Вам подарили Яйца Premium!')}</b><small>${T('{name} выдал(а) Premium: на год', { name })}</small></div>`],
+    ['badge', 'Значок Premium', 'Отметка Premium в профиле рядом с именем.',
+      `<div class="perk-row">${egg('#6FA8FF')}<b>${name} <span class="r-tag prem">Premium</span></b></div>`],
+  ];
+}
+
+function renderPremium() {
+  const list = perks();
+  view.innerHTML = `
+    <section class="section panel prem-page">
+      <header class="prem-hero">
+        <span class="prem-hero-egg" aria-hidden="true"><i></i><i></i><i></i></span>
+        <h1>${T('Яйца Premium')}</h1>
+        <p>${T('Больше возможностей и оформление, которое видно всем. Все программы в каталоге остаются бесплатными.')}</p>
+      </header>
+      <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
+      <p class="prem-small">${T(user ? 'Цена фиксированная, НДС не облагается. Автопродления нет: деньги списываются один раз за выбранный срок.' : 'Чтобы купить, войдите в аккаунт: Premium привязывается к нему. Цена фиксированная, автопродления нет.')}</p>
+      ${user ? `<button type="button" class="btn prem-giftbtn" data-gift="">🎁 ${T('Подарить другу')}</button>` : ''}
+      <h2 class="prem-h2">${T('Что входит')}</h2>
+      <ul class="perks">${list.map(([id, title, desc], i) => `
+        <li><button type="button" class="perk" data-perk="${i}">
+          <span class="perk-ico" style="--c:${PERK_COLORS[i % PERK_COLORS.length]}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PERK_ICON[id]}</svg></span>
+          <span class="perk-text"><b>${T(title)}</b><small>${T(desc)}</small></span>
+          <span class="perk-chev" aria-hidden="true">›</span>
+        </button></li>`).join('')}
+      </ul>
+      <div class="terms prem-legal">
+        <h2>${T('Как получить')}</h2>
+        <p>${T('Нажмите на срок и оплатите картой или через СБП на странице ЮKassa. Premium включится в вашем аккаунте сразу после оплаты, обычно за минуту, и придёт уведомление. Цвет, рамку и статус настраивают в «Редактировании профиля». Если Premium не включился в течение часа, напишите нам: включим вручную или вернём деньги.')}</p>
+        <h2>${T('Возврат')}</h2>
+        <p>${T('В течение 14 дней после оплаты вернём деньги полностью, без объяснения причин: напишите на почту ниже.')}</p>
+        <h2>${T('Контакты и реквизиты')}</h2>
+        <ul class="prem-list">${sellerLines()}</ul>
+        <p><a class="link" href="#offer">${T('Публичная оферта')}</a> · <a class="link" href="#terms">${T('Пользовательское соглашение')}</a></p>
+      </div>
     </section>`;
 }
+
+// Окно-листалка: живой пример преимущества, точки внизу, стрелки и свайп, покупка сразу отсюда.
+function openPerk(i) {
+  const list = perks();
+  const dlg = document.createElement('dialog');
+  dlg.className = 'perk-dlg';
+  const draw = () => {
+    const [id, title, desc, demo] = list[i];
+    dlg.innerHTML = `
+      <div class="perk-stage" style="--c:${PERK_COLORS[i % PERK_COLORS.length]}">${demo}</div>
+      <div class="perk-body">
+        <h2>${T(title)}</h2>
+        <p>${T(desc)}</p>
+        <div class="perk-dots">${list.map((_, k) => `<button type="button" data-go="${k}" aria-label="${k + 1}"${k === i ? ' aria-current="true"' : ''}></button>`).join('')}</div>
+        <div class="perk-nav">
+          <button type="button" class="btn" data-go="${(i + list.length - 1) % list.length}" aria-label="${T('Назад')}">‹</button>
+          ${user ? `<button type="button" class="btn primary" data-prem-buy="year">${T('Купить на год за 790 ₽')}</button>` : `<a class="btn primary" href="#account">${T('Войти и купить')}</a>`}
+          <button type="button" class="btn" data-go="${(i + 1) % list.length}" aria-label="${T('Дальше')}">›</button>
+        </div>
+      </div>
+      <button type="button" class="perk-x" data-close aria-label="${T('Закрыть')}">✕</button>`;
+    dlg.dataset.perk = id;
+  };
+  draw();
+  dlg.addEventListener('click', e => {
+    const go = e.target.closest('[data-go]');
+    if (go) { i = +go.dataset.go; draw(); return; }
+    if (e.target.closest('[data-close], a') || e.target === dlg) dlg.close();
+  });
+  let x0 = null;
+  dlg.addEventListener('pointerdown', e => { x0 = e.clientX; });
+  dlg.addEventListener('pointerup', e => {
+    if (x0 === null || Math.abs(e.clientX - x0) < 50) return;
+    i = (i + (e.clientX < x0 ? 1 : list.length - 1)) % list.length;
+    x0 = null;
+    draw();
+  });
+  dlg.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { i = (i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length; draw(); }
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  view.append(dlg);
+  dlg.showModal();
+}
+document.addEventListener('click', e => {
+  const p = e.target.closest('[data-perk]');
+  if (p && route().name === 'premium') openPerk(+p.dataset.perk);
+});
 
 // Оферта — юридический документ, только по-русски.
 function renderOffer() {
