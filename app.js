@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=92';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=71';
+import { EN, TERMS } from './i18n.js?v=95';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=73';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -350,7 +350,9 @@ const APPS = [
       'XML для Premiere Pro и DaVinci Resolve: видео, звук микрофона, звук камеры, дорожки экрана и их звук — даже отдельная дорожка звука компьютера из OBS',
       'Учится на ваших правках: сравнивает свою нарезку с вашим финалом из Premiere и подстраивает разбор дублей под ваш стиль',
       '«Проанализировать заново»: выделите участок монтажа — нейросеть заново разберёт дубли и пересчитает склейки только там, остальной монтаж не изменится',
-      'Стиль нарезки по образцу: загрузите свой готовый монтаж — XML или проект Premiere — и Яйцерез выставит такую же паузу на склейках и так же поступит со вдохами',
+      'Стиль нарезки по образцу: загрузите свой готовый монтаж — XML или проект Premiere — и Яйцерез выставит такую же паузу на склейках, так же поступит со вдохами и повторит ваши J/L-cut',
+      'J- и L-cut в XML: картинка на склейке меняется чуть позже или чуть раньше звука — сколько и на какой доле склеек, выбираете сами',
+      'Сообщество стилей: применяйте стили нарезки других монтажёров в один клик и делитесь своим — прямо в программе',
       'Обновляется сам: новая версия ставится в один клик прямо из программы',
       'Распознавание речи на вашем компьютере, русский и английский',
     ],
@@ -374,7 +376,9 @@ const APPS = [
       'XML for Premiere Pro and DaVinci Resolve: video, microphone audio, camera audio, screen tracks and their audio — even a separate OBS desktop-audio track',
       'Learns from your edits: compares its cut with your Premiere final and tunes take detection to your style',
       '"Re-analyze": select part of the edit and the neural network re-checks the takes and recomputes the cuts only there, the rest of the edit stays as it is',
-      'Cutting style from a sample: load a finished edit of yours — XML or a Premiere project — and Яйцерез sets the same pause at cuts and treats breaths the same way',
+      'Cutting style from a sample: load a finished edit of yours — XML or a Premiere project — and Яйцерез sets the same pause at cuts, treats breaths the same way and repeats your J/L-cuts',
+      'J- and L-cuts in XML: at a cut the picture changes a bit after or before the sound — you choose how much and on what share of cuts',
+      'Style community: apply other editors\' cutting styles in one click and share your own — right in the program',
       'Updates itself: a new version installs with one click right from the program',
       'Speech recognition runs on your computer, Russian and English',
     ],
@@ -788,7 +792,25 @@ async function pushApi(path, data) {
   if (!user) return;
   const r = await fetch(PUSH + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: await user.getIdToken(), ...data }) });
   if (!r.ok) throw new Error('push ' + r.status);
+  return r.json();
 }
+
+// Покупка Premium: сервер (yaytsa-cloud-push) создаёт платёж в ЮKassa, ведём на её страницу оплаты.
+// После оплаты ЮKassa вернёт на #account, а прем поставит вебхук — придёт плашка «Оплата прошла».
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-prem-buy]');
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  try {
+    const r = await pushApi('/pay', { plan: b.dataset.premBuy });
+    if (!r?.url) throw new Error(r?.error || 'no url');
+    location.href = r.url;
+  } catch (err) {
+    console.error(err);
+    toast(T('Не получилось открыть оплату. Попробуйте ещё раз.'));
+    b.disabled = false;
+  }
+});
 // Отправитель зовёт сервер после записи в базу: уведомление дойдёт, даже если у адресата всё закрыто.
 const pushSend = (kind, id) => { pushApi('/send', { kind, id }).catch(() => {}); };
 const pushSub = async () => (webPush ? (await navigator.serviceWorker.ready).pushManager.getSubscription() : null);
@@ -1218,6 +1240,7 @@ function renderApp(a) {
           </div>` : (demo ? `<div class="use">${demo}</div>` : '')}
         ${review(a)}
         ${needs.length ? `<h2>${T('Системные требования')}</h2><div class="use"><div class="use-text">${list(needs)}</div></div>` : ''}
+        ${a.id === 'yaitserez' ? `<h2>${T('Стили нарезки')}</h2><div id="cut-styles" class="cut-styles"><p class="empty">${T('Загрузка…')}</p></div>` : ''}
         <h2>${T('Обсуждения')}</h2>
         <div id="app-threads" class="app-threads" data-app="${esc(a.id)}"><p class="empty">${T('Загрузка…')}</p></div>
         <p id="msg" class="msg" role="alert"></p>
@@ -1237,9 +1260,104 @@ function renderApp(a) {
     if (!shot.closest('.demo-box')) shot.classList.toggle('wide', (shot.videoWidth || shot.naturalWidth) > (shot.videoHeight || shot.naturalHeight));
   });
   social.fillAppThreads(a.id);
+  if (a.id === 'yaitserez') fillCutStyles();
   if (a.community) loadAuthorSelfie(a.id);
   if (a.demo === 'file') loadDemo(a.id);
 }
+
+// Стили нарезки Яйцереза (коллекция cutstyles): публикуют и применяют в самом Яйцерезе, во вкладке «Сообщество».
+// Здесь их видно на странице программы: лайк, код для вставки в Яйцерез, удаление своего.
+let cutStyles = [];
+const cutSec = v => `${String(Math.round(v * 100) / 100).replace('.', lang === 'en' ? '.' : ',')} ${T('с')}`;
+const STRICT = { soft: 'мягко', medium: 'средне', strict: 'строго' };
+function cutChips(st = {}) {
+  const out = [];
+  if (st.remove_silence === false) out.push(T('паузы не трогает'));
+  else {
+    if (typeof st.pause === 'number') out.push(Math.abs(st.pause) < 0.005 ? T('встык') : st.pause < 0 ? T('наезд {v}', { v: cutSec(-st.pause) }) : T('пауза {v}', { v: cutSec(st.pause) }));
+    if (typeof st.cut_breaths === 'boolean') out.push(T(st.cut_breaths ? 'вдохи режет' : 'вдохи оставляет'));
+  }
+  if (st.split_edits) {
+    if (st.jcut > 0 && st.jcut_share > 0) out.push(`J-cut ${cutSec(st.jcut)} · ${Math.round(st.jcut_share * 100)}%`);
+    if (st.lcut > 0 && st.lcut_share > 0) out.push(`L-cut ${cutSec(st.lcut)} · ${Math.round(st.lcut_share * 100)}%`);
+  }
+  if (st.drop_bad_takes === false) out.push(T('дубли не трогает'));
+  else if (STRICT[st.takes_strictness]) out.push(T('дубли: {x}', { x: T(STRICT[st.takes_strictness]) }));
+  if (st.cut_fillers) out.push(T('режет «э-э»'));
+  if (st.cut_profanity) out.push(T('режет мат'));
+  if (Array.isArray(st.cut_words) && st.cut_words.length) out.push(T('свои слова: {n}', { n: st.cut_words.length }));
+  if (typeof st.zoom_b === 'number' && Math.round(st.zoom_b) !== 100) out.push(T('зум {n}%', { n: Math.round(st.zoom_b) }));
+  return out.map(x => `<span class="cs-chip">${esc(x)}</span>`).join('');
+}
+
+async function fillCutStyles() {
+  const el = document.getElementById('cut-styles');
+  if (!el || !fs) return;
+  try {
+    const snap = await fs.getDocs(fs.collection(db, 'cutstyles'));
+    cutStyles = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    drawCutStyles();
+  } catch (e) {
+    console.error(e);
+    if (document.getElementById('cut-styles')) document.getElementById('cut-styles').innerHTML = `<p class="empty">${T('Стили сейчас недоступны.')}</p>`;
+  }
+}
+
+function drawCutStyles() {
+  const el = document.getElementById('cut-styles');
+  if (!el) return;
+  const likes = s => (Array.isArray(s.likedBy) ? s.likedBy.length : 0);
+  const list = [...cutStyles].sort((a, b) => likes(b) - likes(a) || (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)).slice(0, 30);
+  el.innerHTML = `
+    <p class="empty">${T('Опубликовать свой стиль и применить чужой в один клик можно в самом Яйцерезе, во вкладке «Сообщество». Отсюда стиль можно скопировать кодом и вставить в Яйцерез.')}</p>
+    ${list.map(s => {
+      const liked = !!user && (s.likedBy || []).includes(user.uid);
+      const del = !!user && (s.uid === user.uid || isAdmin || isMod);
+      return `
+      <article class="cs-card">
+        <div class="cs-top"><b>${esc(s.title)}</b>
+          <button type="button" class="cs-like${liked ? ' on' : ''}" data-cs-like="${esc(s.id)}" aria-pressed="${liked}" aria-label="${T('Нравится')}">♥ ${likes(s)}</button></div>
+        <p class="cs-meta">${[esc(s.name), when(s.createdAt)].filter(Boolean).join(' · ')}</p>
+        ${s.desc ? `<p class="cs-desc">${esc(s.desc)}</p>` : ''}
+        <div class="cs-chips">${cutChips(s.style)}</div>
+        <div class="cs-actions">
+          <button type="button" class="btn" data-cs-copy="${esc(s.id)}">${T('Скопировать код')}</button>
+          ${del ? `<button type="button" class="link linkbtn" data-cs-del="${esc(s.id)}">${T('Удалить')}</button>` : ''}
+        </div>
+      </article>`;
+    }).join('') || `<p class="empty">${T('Стилей пока нет.')}</p>`}`;
+}
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-cs-like], [data-cs-copy], [data-cs-del]');
+  if (!btn) return;
+  const s = cutStyles.find(x => x.id === (btn.dataset.csLike || btn.dataset.csCopy || btn.dataset.csDel));
+  if (!s) return;
+  if (btn.dataset.csCopy) {
+    // тот же формат, что «Скопировать код» в Яйцерезе
+    const code = JSON.stringify({ yaitserez_style: 1, title: s.title || '', style: s.style || {} });
+    try { await navigator.clipboard.writeText(code); toast(T('Код скопирован. Вставьте его в Яйцерезе: «Сообщество» → «Код стиля».')); }
+    catch { toast(T('Не получилось скопировать.')); }
+    return;
+  }
+  if (!user) { toast(T('Войдите, чтобы ставить лайки.')); return; }
+  const ref = fs.doc(db, 'cutstyles', s.id);
+  try {
+    if (btn.dataset.csLike) {
+      const on = !(s.likedBy || []).includes(user.uid);
+      await fs.updateDoc(ref, { likedBy: on ? fs.arrayUnion(user.uid) : fs.arrayRemove(user.uid) });
+      s.likedBy = on ? [...(s.likedBy || []), user.uid] : (s.likedBy || []).filter(u => u !== user.uid);
+    } else {
+      if (!await askDialog(T, { title: T('Удалить стиль «{name}»?', { name: s.title }), ok: 'Удалить', danger: true })) return;
+      await fs.deleteDoc(ref);
+      cutStyles = cutStyles.filter(x => x !== s);
+    }
+    drawCutStyles();
+  } catch (err) {
+    console.error(err);
+    toast(T('Не получилось. Попробуйте ещё раз.'));
+  }
+});
 
 async function loadDemo(id) {
   if (!fs) return;
@@ -1271,15 +1389,22 @@ addEventListener('pointerdown', () => {
   audio.resume();
 });
 
-function soundOn() {
-  try { return !localStorage.getItem('muted'); } catch { return true; }
+// Громкость уведомлений 0–100, своя в каждом браузере и приложении. Старое «Выключить звук» (muted) = 0.
+function notifyVolume() {
+  try {
+    const v = localStorage.getItem('notifyVolume');
+    if (v !== null) return Math.max(0, Math.min(100, +v || 0));
+    return localStorage.getItem('muted') ? 0 : 80;
+  } catch { return 80; }
 }
+const soundOn = () => notifyVolume() > 0;
 
 // Звук уведомления — assets/notify.wav. Не сыграл (ещё не было нажатия на странице) — запасные две ноты.
 let notifySound = null;
 function ping() {
   if (!soundOn()) return;
   notifySound ||= new Audio('assets/notify.wav?v=1');
+  notifySound.volume = notifyVolume() / 100;
   notifySound.currentTime = 0;
   notifySound.play().catch(beep);
 }
@@ -1293,7 +1418,7 @@ function beep() {
     const volume = audio.createGain();
     tone.frequency.value = freq;
     volume.gain.setValueAtTime(0, start);
-    volume.gain.linearRampToValueAtTime(0.08, start + 0.015);
+    volume.gain.linearRampToValueAtTime(0.1 * notifyVolume() / 100, start + 0.015);
     volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
     tone.connect(volume).connect(audio.destination);
     tone.start(start);
@@ -1352,6 +1477,7 @@ function watchNotifications(u) {
         snap => {
           notifications = snap.docs.map(d => ({ id: d.id, ...d.data() }));
           drawBell();
+          drawPremBar();
           drawInboxCount();
         },
         console.error,
@@ -1367,6 +1493,7 @@ function watchNotifications(u) {
     ];
   }
   drawBell();
+  drawPremBar();
 }
 
 // @everyone: один документ на всех, поэтому время «прочитал всё до этого» хранится у человека в users/<uid>.
@@ -1437,6 +1564,7 @@ const noteTitle = n => {
     bday: 'Завтра день рождения у {name}',
     mention: 'Упоминание от {name}',
     mod: n.appId ? 'Админ одобрил вашу программу' : 'Админ отклонил вашу программу',
+    premium: n.from === 'yookassa' ? 'Оплата прошла: Яйца Premium' : '{name} подарил(а) вам Яйца Premium',
   }[n.type] || 'Ответ от {name}';
   if (count === 1) return T(single, { name: names[0] });
   const [a, b] = names;
@@ -1452,12 +1580,45 @@ const noteHref = n => ({
   everyone: `#post/${esc(n.appId)}`,
   mention: n.commentId ? `#post/${esc(n.appId)}/${esc(n.commentId)}` : `#post/${esc(n.appId)}`,
   mod: n.appId ? `#app/${esc(n.appId)}` : '#publish',
+  premium: '#account',
 }[n.type] || `#app/${esc(n.appId)}/${esc(n.commentId)}`);
+
+const PREM_TEXT = { month: 'На месяц', year: 'На год', y3: 'На 3 года', forever: 'Навсегда' };
+
+// Плашка «Вам выдали Premium»: висит, пока не закроют. Закрыли — уведомление прочитано.
+function drawPremBar() {
+  const n = notifications.find(x => x.type === 'premium' && !x.read);
+  let bar = document.getElementById('prem-bar');
+  if (!n) { bar?.remove(); return; }
+  if (bar?.dataset.id === n.id) return;
+  bar?.remove();
+  bar = document.createElement('div');
+  bar.id = 'prem-bar';
+  bar.className = 'prem-bar';
+  bar.dataset.id = n.id;
+  social.reloadMe().catch(console.error); // прем только что выдали: свежий профиль, чтобы оформление открылось сразу
+  bar.setAttribute('role', 'status');
+  const bought = n.from === 'yookassa';
+  const term = T(PREM_TEXT[n.text] || '').toLowerCase();
+  bar.innerHTML = `
+    <span class="prem-bar-egg" aria-hidden="true"><img src="assets/stickers/egg07.webp" alt=""></span>
+    <span class="prem-bar-text"><b>${T(bought ? 'Спасибо! Яйца Premium ваш' : 'Вам подарили Яйца Premium!')}</b>
+      <small>${bought ? T('Оплата прошла, Premium {term}. Цвет ника, рамка аватарки и статус уже доступны.', { term })
+        : T('{name} выдал(а) Premium: {term}. Цвет ника, рамка аватарки и статус уже доступны.', { name: esc(n.fromName), term })}</small></span>
+    <a class="btn primary" href="#account" data-prem-ok>${T('Настроить')}</a>
+    <button type="button" class="prem-bar-x" data-prem-ok aria-label="${T('Закрыть')}">✕</button>`;
+  bar.addEventListener('click', e => {
+    if (!e.target.closest('[data-prem-ok]')) return;
+    fs.updateDoc(fs.doc(db, 'notifications', n.id), { read: true }).catch(console.error);
+    bar.remove();
+  });
+  document.body.append(bar);
+}
 
 const noteItem = n => `
   <a class="note${n.read ? '' : ' unread'}" href="${noteHref(n)}">
     <span>${noteTitle(n)}</span>
-    ${n.text ? `<span class="note-text">${esc(n.text)}</span>` : ''}
+    ${n.text ? `<span class="note-text">${esc(n.type === 'premium' ? T(PREM_TEXT[n.text] || '') : n.text)}</span>` : ''}
     <span class="note-time">${when(n.createdAt)}</span>
   </a>`;
 
@@ -1970,6 +2131,94 @@ function renderTerms() {
     </section>`;
 }
 
+/* ---------- Яйца Premium: витрина и оферта (их требует ЮKassa) ---------- */
+
+// Реквизиты самозанятого для оферты и страницы Premium. ЮKassa проверяет их на сайте перед включением платежей.
+const SELLER = {
+  name: '',  // ФИО полностью
+  inn: '',   // ИНН самозанятого
+  email: '', // почта для вопросов и возвратов
+  phone: '', // телефон
+};
+const PLANS = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
+const sellerLines = () => [
+  ['Исполнитель', SELLER.name && `${esc(SELLER.name)}, самозанятый (плательщик налога на профессиональный доход)`],
+  ['ИНН', esc(SELLER.inn)],
+  ['Почта', SELLER.email && `<a class="link" href="mailto:${esc(SELLER.email)}">${esc(SELLER.email)}</a>`],
+  ['Телефон', esc(SELLER.phone)],
+  ['Сайт', 'yaytsacloud.art'],
+].map(([k, v]) => `<li><b>${T(k)}:</b> ${v || '…'}</li>`).join('');
+
+const planBtn = ([id, rub, label]) => {
+  const inner = `<b>${rub} ₽</b><small>${T(label)}</small>${id === 'year' ? `<span>${T('выгодно')}</span>` : ''}`;
+  const cls = `prem-plan${id === 'year' ? ' best' : ''}`;
+  return user ? `<button type="button" class="${cls}" data-prem-buy="${id}">${inner}</button>` : `<a class="${cls}" href="#account">${inner}</a>`;
+};
+
+function renderPremium() {
+  const name = myName() || T('Ваше имя');
+  view.innerHTML = `
+    <section class="section panel terms prem-page">
+      <h1>${T('Яйца Premium')}</h1>
+      <p class="empty">${T('Оформление профиля на сайте Яйца Cloud и в его приложениях. Все программы в каталоге остаются бесплатными, Premium только украшает ваш аккаунт.')}</p>
+      <div class="prem-demo">
+        <span class="r-ava f-shell" style="--s:56px;--c:#FFB347" aria-hidden="true">${esc(name[0].toUpperCase())}</span>
+        <div><b><span class="r-nm n-gold">${esc(name)}</span><img class="r-status" src="assets/stickers/egg07.webp" alt=""></b><small>${T('Так вас увидят в постах, комментариях и чатах')}</small></div>
+      </div>
+      <h2>${T('Что входит')}</h2>
+      <ul class="prem-list">
+        <li>${T('Цвет ника: 8 цветов или радужный, видно везде, где показывается ваше имя')}</li>
+        <li>${T('Рамка аватарки «Скорлупа»')}</li>
+        <li>${T('Статус рядом с именем: эмодзи или один из 51 стикера с яйцами')}</li>
+        <li>${T('Значок Premium в профиле')}</li>
+      </ul>
+      <h2>${T('Цены')}</h2>
+      <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
+      <p>${T(user ? 'Цена фиксированная, НДС не облагается. Автопродления нет: деньги списываются один раз за выбранный срок.' : 'Чтобы купить, войдите в аккаунт: Premium привязывается к нему. Цена фиксированная, автопродления нет.')}</p>
+      <h2>${T('Как получить')}</h2>
+      <p>${T('Нажмите на срок и оплатите картой или через СБП на странице ЮKassa. Premium включится в вашем аккаунте сразу после оплаты, обычно за минуту, и придёт уведомление. Цвет, рамку и статус настраивают в «Редактировании профиля». Если Premium не включился в течение часа, напишите нам: включим вручную или вернём деньги.')}</p>
+      <h2>${T('Возврат')}</h2>
+      <p>${T('В течение 14 дней после оплаты вернём деньги полностью, без объяснения причин: напишите на почту ниже.')}</p>
+      <h2>${T('Контакты и реквизиты')}</h2>
+      <ul class="prem-list">${sellerLines()}</ul>
+      <p><a class="link" href="#offer">${T('Публичная оферта')}</a> · <a class="link" href="#terms">${T('Пользовательское соглашение')}</a></p>
+    </section>`;
+}
+
+// Оферта — юридический документ, только по-русски.
+function renderOffer() {
+  const s = (t, ...p) => `<h2>${t}</h2>${p.map(x => `<p>${x}</p>`).join('')}`;
+  const prices = PLANS.map(([, rub, label]) => `${label} — ${rub} ₽`).join('; ');
+  view.innerHTML = `
+    <section class="section panel terms">
+      <h1>Публичная оферта на оказание услуги «Яйца Premium»</h1>
+      <p class="empty">Действует с 29 ноября 2026 года.</p>
+      ${s('1. Общие положения',
+        `Исполнитель — ${esc(SELLER.name) || '…'}, плательщик налога на профессиональный доход (самозанятый), ИНН ${esc(SELLER.inn) || '…'}. Исполнитель предлагает любому пользователю сайта yaytsacloud.art (Заказчику) заключить договор на условиях этой оферты (ст. 437 Гражданского кодекса РФ).`,
+        'Оплата услуги означает полное и безоговорочное согласие Заказчика с офертой (акцепт, ст. 438 ГК РФ). Договор считается заключённым с момента поступления оплаты.')}
+      ${s('2. Услуга',
+        'Исполнитель предоставляет на оплаченный срок доступ к функциям оформления аккаунта «Яйца Premium» на сайте yaytsacloud.art и в приложениях Яйца Cloud: цвет имени, рамка аватарки, статус рядом с именем и значок Premium в профиле.',
+        'Premium не меняет доступ к программам каталога: они бесплатны для всех. Состав оформления может дополняться.')}
+      ${s('3. Стоимость и оплата',
+        `Стоимость: ${prices}. Цена фиксированная, НДС не облагается в связи с применением налога на профессиональный доход.`,
+        'Оплата проходит через сервис ЮKassa банковской картой или через СБП. Данные карты обрабатывает ЮKassa, Исполнитель их не получает. Чек формируется в приложении «Мой налог».',
+        'Автоматического продления и повторных списаний нет: каждый срок оплачивается отдельно.')}
+      ${s('4. Порядок оказания услуги',
+        'Услуга оказывается в электронном виде. Premium подключается автоматически к аккаунту, из которого оформлена оплата, сразу после подтверждения платежа, обычно в течение нескольких минут. Заказчик получает уведомление на сайте.',
+        'Срок отсчитывается с момента подключения. Если у Заказчика уже действует Premium, новый срок добавляется к оставшемуся.',
+        'Если Premium не подключился в течение часа после оплаты, Заказчик пишет Исполнителю, и Исполнитель подключает его вручную или возвращает деньги.')}
+      ${s('5. Возврат денег',
+        'В течение 14 дней с даты оплаты Заказчик может отказаться от услуги и получить полный возврат, написав Исполнителю на почту из раздела 7 и указав аккаунт и дату оплаты. Premium при этом отключается.',
+        'Деньги возвращаются тем же способом, которым была сделана оплата, в течение 10 рабочих дней после обращения. Срок зачисления зависит от банка.',
+        'После 14 дней оплата не возвращается, кроме случаев, когда услуга не была оказана по вине Исполнителя.')}
+      ${s('6. Ответственность',
+        'Исполнитель старается обеспечить бесперебойную работу сайта, но не отвечает за временную недоступность из-за технических работ и сбоев у хостинга, провайдеров и платёжных систем. При перерыве дольше 3 суток подряд срок Premium продлевается на время перерыва.',
+        'Premium не освобождает от соблюдения Пользовательского соглашения. Споры решаются переговорами, а если договориться не удалось, — в порядке, предусмотренном законодательством РФ, в том числе Законом «О защите прав потребителей».')}
+      ${s('7. Реквизиты и контакты')}
+      <ul class="prem-list">${sellerLines()}</ul>
+    </section>`;
+}
+
 function drawCookieBar() {
   try { cookieBar.hidden = !!localStorage.getItem('cookieOk'); } catch { cookieBar.hidden = false; }
 }
@@ -2152,6 +2401,7 @@ function renderAccount() {
             <button class="btn primary">${T('Сохранить')}</button>
           </div>
         </form>
+        ${social.premiumFields()}
         ${pushCard()}
         <section class="edit-card edit-account">
           <div class="edit-title"><h2>${T('Аккаунт')}</h2><p id="who"></p></div>
@@ -2489,7 +2739,10 @@ function toggleMeMenu(open) {
     <a role="menuitem" href="${esc(social.myHref())}">${T('Перейти на страницу')}</a>
     <a role="menuitem" href="#account">${T('Редактировать профиль')}</a>
     ${realAdmin ? `<button type="button" role="menuitem" id="view-mode">${T(isAdmin ? 'Вид пользователя' : 'Вид админа')}</button>` : ''}
-    <button type="button" role="menuitem" id="sound-mode">${T(soundOn() ? 'Выключить звук' : 'Включить звук')}</button>
+    <label class="me-volume" title="${T('Громкость уведомлений')}">
+      <span>${T('Громкость уведомлений')} <output id="sound-out">${notifyVolume()}%</output></span>
+      <input type="range" id="sound-volume" min="0" max="100" step="5" value="${notifyVolume()}" aria-label="${T('Громкость уведомлений')}">
+    </label>
     <button type="button" role="menuitem" id="me-logout">${T('Выйти')}</button>`;
 }
 
@@ -2756,6 +3009,7 @@ async function initFirebase() {
       android?.postMessage({ type: 'auth', uid: u?.uid || '', refresh: u?.refreshToken || '' });
       if (u && webPush) pushRelink().catch(() => {});
       if (realAdmin) await syncAuthor().catch(console.error);
+      if (realAdmin) await social.ensureAdminPremium().catch(console.error);
       if (u) {
         syncAccount(u).catch(console.error);
       }
@@ -2782,7 +3036,7 @@ function route() {
   const s = social.route(parts);
   if (s) return s;
   const [name, a, b] = parts;
-  if (['account', 'stats', 'inbox', 'publish', 'terms', 'settings', 'donate'].includes(name)) return { name };
+  if (['account', 'stats', 'inbox', 'publish', 'terms', 'settings', 'donate', 'premium', 'offer'].includes(name)) return { name };
   if (name === 'admin') return { name, tab: a };
   if (name === 'report') return { name, appId: a };
   if (name === 'timer-login' || name === 'app-login') return { name, target: a, state: b };
@@ -2791,7 +3045,7 @@ function route() {
   return app ? { name: 'app', app } : { name: 'apps' };
 }
 
-const RAIL = { 'timer-login': 'account', 'app-login': 'account', feed: 'feed', post: 'feed', submit: 'feed', u: 'account', uid: 'account', chat: 'inbox', inbox: 'inbox', account: 'account', stats: 'stats', report: 'report', admin: 'admin', settings: 'settings', donate: 'donate' };
+const RAIL = { 'timer-login': 'account', 'app-login': 'account', feed: 'feed', post: 'feed', submit: 'feed', u: 'account', uid: 'account', chat: 'inbox', inbox: 'inbox', account: 'account', stats: 'stats', report: 'report', admin: 'admin', settings: 'settings', donate: 'donate', premium: 'premium', offer: 'premium' };
 
 function render() {
   const r = route();
@@ -2811,6 +3065,8 @@ function render() {
   else if (r.name === 'admin') renderAdmin(r.tab);
   else if (r.name === 'terms') renderTerms();
   else if (r.name === 'donate') renderDonate();
+  else if (r.name === 'premium') renderPremium();
+  else if (r.name === 'offer') renderOffer();
   else if (r.name === 'settings') renderSettings();
   else if (r.name === 'edit') renderEditor(r.kind, r.id);
   else if (r.name === 'app') renderApp(r.app);
@@ -3101,10 +3357,16 @@ avatar.addEventListener('click', e => {
 meMenu.addEventListener('click', e => {
   if (e.target.id === 'view-mode') setAdminView(!isAdmin);
   if (e.target.id === 'me-logout') fb.signOut(auth).catch(console.error);
-  if (e.target.id === 'sound-mode') {
-    try { localStorage.setItem('muted', soundOn() ? '1' : ''); } catch { /* приватный режим */ }
-  }
   if (e.target.closest('a, button')) toggleMeMenu(false);
+});
+// Ползунок двигают — цифра меняется сразу, отпустили — сохраняем и играем звук для проверки.
+meMenu.addEventListener('input', e => {
+  if (e.target.id === 'sound-volume') document.getElementById('sound-out').textContent = `${e.target.value}%`;
+});
+meMenu.addEventListener('change', e => {
+  if (e.target.id !== 'sound-volume') return;
+  try { localStorage.setItem('notifyVolume', e.target.value); localStorage.removeItem('muted'); } catch { /* приватный режим */ }
+  ping();
 });
 document.addEventListener('click', e => { if (!meMenu.hidden && !e.target.closest('#me-wrap')) toggleMeMenu(false); });
 document.addEventListener('keydown', e => {

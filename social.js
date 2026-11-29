@@ -38,6 +38,9 @@ const EMOJI = '😀 😂 🤣 😅 😊 😍 🥰 😘 😎 🤩 🤔 😏 🙄 
 // В выборе пак egg01..egg51 (.webp); старые .svg остаются, чтобы показывались уже отправленные.
 const STICKERS = Array.from({ length: 51 }, (_, i) => `egg${String(i + 1).padStart(2, '0')}`);
 const OLD_STICKERS = ['happy', 'laugh', 'love', 'cool', 'wink', 'party', 'think', 'shock', 'cry', 'angry', 'sleepy', 'dead'];
+// Яйца Premium: цвета ника (те же, что у яиц-аватарок) и рамки аватарки. id совпадают со списками в firestore.rules.
+const NAME_COLORS = [['blue', '#6FA8FF'], ['orange', '#FFB347'], ['violet', '#A58BFF'], ['pink', '#FF6F91'], ['mint', '#6BE3B4'], ['sky', '#5ED0F0'], ['coral', '#FF8A5B'], ['gold', '#FFC531'], ['rainbow', '']];
+const FRAMES = ['shell'];
 const stickerSrc = id => (STICKERS.includes(id) ? `assets/stickers/${id}.webp` : OLD_STICKERS.includes(id) ? `assets/stickers/${id}.svg` : '');
 
 // Соцсеть узнаём по самой ссылке.
@@ -154,8 +157,35 @@ export function setupSocial(ctx) {
   function ava(uid, size = 32) {
     const src = photoOf(uid);
     const letter = esc((shownName(uid).replace(/^@/, '')[0] || '?').toUpperCase());
-    return `<span class="r-ava" style="--s:${size}px;--c:${color(uid)}" aria-hidden="true">${src ? `<img src="${src}" alt="" referrerpolicy="no-referrer">` : letter}</span>`;
+    const frame = premOf(uid) && FRAMES.includes(people.get(uid)?.frame) ? ` f-${people.get(uid).frame}` : '';
+    return `<span class="r-ava${frame}" style="--s:${size}px;--c:${color(uid)}" aria-hidden="true">${src ? `<img src="${src}" alt="" referrerpolicy="no-referrer">` : letter}</span>`;
   }
+
+  /* ---------- Премиум ---------- */
+
+  // profiles/<uid>.premium = { until: Timestamp | null (навсегда) }. Ставит только админ, правила это проверяют.
+  // Оформление показываем, только пока прем действует: после конца оно просто пропадает.
+  function premOf(uid) {
+    const p = people.get(uid)?.premium;
+    if (!p) return null;
+    const until = p.until ? ms(p.until) : null;
+    return until === null || until > Date.now() ? { until } : null;
+  }
+  // Статус: id стикера с яйцом или своё эмодзи (до 24 символов, только через esc).
+  function statusHtml(uid) {
+    const st = premOf(uid) ? String(people.get(uid)?.status || '') : '';
+    if (!st) return '';
+    const src = stickerSrc(st);
+    return src ? `<img class="r-status" src="${src}" alt="" title="${T('Статус')}">` : `<span class="r-status" title="${T('Статус')}">${esc(st)}</span>`;
+  }
+  // Имя с цветом ника и статусом. text уже экранирован.
+  function deco(uid, text) {
+    const c = premOf(uid) ? people.get(uid)?.nameColor : '';
+    const named = NAME_COLORS.some(([id]) => id === c) ? `<span class="r-nm n-${c}">${text}</span>` : text;
+    return named + statusHtml(uid);
+  }
+  const nm = uid => deco(uid, esc(shownName(uid)));
+  const premTag = uid => (premOf(uid) ? ` <span class="r-tag prem" title="${premOf(uid).until ? T('Premium до {date}', { date: day(premOf(uid).until) }) : T('Premium навсегда')}">Premium</span>` : '');
 
   // Шапка профиля: своя картинка поверх цвета логотипа.
   function bannerStyle(uid) {
@@ -681,7 +711,7 @@ export function setupSocial(ctx) {
   }).observe(view, { childList: true, subtree: true });
 
   // Имя сверху, @логин под ним.
-  const names = uid => `<span class="r-names"><b>${esc(shownName(uid))}</b>${handle(uid) ? `<small>@${esc(handle(uid))}</small>` : ''}</span>`;
+  const names = uid => `<span class="r-names"><b>${nm(uid)}</b>${handle(uid) ? `<small>@${esc(handle(uid))}</small>` : ''}</span>`;
 
   const postCard = (p, { author = true } = {}) => `
     <article class="r-post${isUpdatePost(p) ? ' dev' : ''}" data-href="#post/${esc(p.id)}">
@@ -754,7 +784,7 @@ export function setupSocial(ctx) {
         <section class="r-card">
           <h3 class="r-card-title small">${T('Популярные авторы')}</h3>
           <ul class="r-people">${top.map(([uid]) => `
-            <li><a class="r-who" href="${profileHref(uid)}">${ava(uid, 32)}<span><b>${esc(shownName(uid))}</b><small>@${esc(handle(uid))}</small></span></a>${ctx.user ? followBtn(uid, 'small') : ''}</li>`).join('')}
+            <li><a class="r-who" href="${profileHref(uid)}">${ava(uid, 32)}<span><b>${nm(uid)}</b><small>@${esc(handle(uid))}</small></span></a>${ctx.user ? followBtn(uid, 'small') : ''}</li>`).join('')}
           </ul>
         </section>` : ''}`;
     view.innerHTML = feedShell(sort, list.length ? list.map(p => postCard(p)).join('') : `<p class="empty r-note">${empty}</p>`, aside);
@@ -858,7 +888,7 @@ export function setupSocial(ctx) {
           <button type="button" class="r-iconbtn r-backbtn" data-s-back aria-label="${T('Назад')}">${ICON.back}</button>
           <a href="${profileHref(post.uid)}">${ava(post.uid, 32)}</a>
           <div class="r-full-who">
-            <div class="r-meta"><a class="r-user strong" href="${profileHref(post.uid)}">${esc(shownName(post.uid))}</a><span class="r-dot">•</span>${time(post.createdAt)}${post.editedAt ? `<span class="r-dot">•</span><span>${T('изменено')}</span>` : ''}</div>
+            <div class="r-meta"><a class="r-user strong" href="${profileHref(post.uid)}">${nm(post.uid)}</a><span class="r-dot">•</span>${time(post.createdAt)}${post.editedAt ? `<span class="r-dot">•</span><span>${T('изменено')}</span>` : ''}</div>
             ${sub ? `<div class="r-sub">${sub}</div>` : ''}
           </div>
           ${menu}
@@ -945,7 +975,7 @@ export function setupSocial(ctx) {
             <button type="button" class="r-c-plus" data-s-collapse aria-label="${T('Развернуть ветку')}">${ICON.plus}</button>
           </div>
           <div class="r-c-head r-meta">
-            ${c.deleted ? `<span class="r-muted">${T('[удалено]')}</span>` : `<a class="r-user strong" href="${profileHref(c.uid)}">${userLabel(c.uid)}</a>`}
+            ${c.deleted ? `<span class="r-muted">${T('[удалено]')}</span>` : `<a class="r-user strong" href="${profileHref(c.uid)}">${deco(c.uid, userLabel(c.uid))}</a>`}
             ${!c.deleted && c.uid === post.uid ? `<span class="r-tag op" title="${T('Автор поста')}">${T('ОП')}</span>` : ''}
             <span class="r-dot">•</span>${time(c.createdAt)}
             ${c.editedAt && !c.deleted ? `<span class="r-dot">•</span><span>${T('изменено')}</span>` : ''}
@@ -1156,7 +1186,7 @@ export function setupSocial(ctx) {
         <div class="r-author-head">
           <a href="${profileHref(uid)}">${ava(uid, 56)}</a>
           <div>
-            <a class="r-author-name" href="${profileHref(uid)}">${esc(shownName(uid))}</a>
+            <a class="r-author-name" href="${profileHref(uid)}">${nm(uid)}</a>
             <div class="r-sub">@${esc(p.username)}</div>
           </div>
         </div>
@@ -1261,7 +1291,7 @@ export function setupSocial(ctx) {
       </article>`;
     const personRow = x => `
       <li class="r-person">
-        <a class="r-who" href="${profileHref(x)}">${ava(x, 40)}<span><b>${esc(shownName(x))}</b>${handle(x) ? `<small>@${esc(handle(x))}</small>` : ''}</span></a>
+        <a class="r-who" href="${profileHref(x)}">${ava(x, 40)}<span><b>${nm(x)}</b>${handle(x) ? `<small>@${esc(handle(x))}</small>` : ''}</span></a>
         ${ctx.user ? followBtn(x, 'small') : ''}
       </li>`;
 
@@ -1293,7 +1323,7 @@ export function setupSocial(ctx) {
             ${isOnline(lastSeen, isMe, seen.away) ? `<span class="r-online" role="img" title="${T('В сети')}" aria-label="${T('В сети')}"></span>` : ''}
           </div>
           <div class="r-phead-text">
-            <h1>${esc(p.name || p.username)}${roleTags(uid)}</h1>
+            <h1>${deco(uid, esc(p.name || p.username))}${roleTags(uid)}${premTag(uid)}</h1>
             <p class="r-sub">@${esc(p.username)}${!isOnline(lastSeen, isMe, seen.away) && ms(lastSeen) ? `<span class="r-dot">•</span><span>${T('Был(а) в сети {when}', { when: ago(lastSeen) })}</span>` : ''}${!isMe && followers.has(uid) ? ` <span class="r-tag">${T('подписан(а) на вас')}</span>` : ''}</p>
           </div>
           ${netLinks(uid)}
@@ -1463,7 +1493,7 @@ export function setupSocial(ctx) {
     return found;
   }
 
-  const personLine = (uid, name) => `${ava(uid, 28)}<span><b>${esc(shownName(uid))}</b><small>@${esc(name)}</small></span>`;
+  const personLine = (uid, name) => `${ava(uid, 28)}<span><b>${nm(uid)}</b><small>@${esc(name)}</small></span>`;
 
   let suggest = null; // открытый список: { box, input, start, items, active }
   let suggestSeq = 0;
@@ -1860,7 +1890,7 @@ export function setupSocial(ctx) {
           ${group === 'new' ? newGroupForm() : nextGroup ? groupRoom(nextGroup) : peer ? `
             <header class="r-room-head">
               <a class="r-iconbtn r-room-back" href="#chat" aria-label="${T('Все чаты')}">${ICON.back}</a>
-              <a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${esc(shownName(peer))}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
+              <a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
               ${muteBtn()}
             </header>
             <div class="r-msgs" id="chat-msgs" aria-live="polite"></div>
@@ -1894,7 +1924,7 @@ export function setupSocial(ctx) {
       <a class="r-chat-item" href="#chat/${esc(p.name)}">
         ${ava(p.uid, 40)}
         <span class="r-chat-text">
-          <span class="r-chat-line"><b>${esc(shownName(p.uid))}</b></span>
+          <span class="r-chat-line"><b>${nm(p.uid)}</b></span>
           <span class="r-chat-last">@${esc(p.name)}</span>
         </span>
       </a>`).join('');
@@ -1904,7 +1934,7 @@ export function setupSocial(ctx) {
         <a class="r-chat-item${c.id === roomId ? ' active' : ''}${unread(c) ? ' unread' : ''}${isMuted(c) ? ' muted' : ''}" href="${c.group ? `#group/${esc(c.id)}` : handle(peer) ? `#chat/${esc(handle(peer))}` : `#dm/${esc(peer)}`}">
           ${c.group ? groupAva(c, 40) : ava(peer, 40)}
           <span class="r-chat-text">
-            <span class="r-chat-line"><b>${esc(c.group ? c.name : shownName(peer))}${isMuted(c) ? `<span class="r-chat-muted" title="${T('Без звука')}">${ICON.muted}</span>` : ''}</b><small>${ms(c.lastAt) ? ago(c.lastAt) : ''}</small></span>
+            <span class="r-chat-line"><b>${c.group ? esc(c.name) : nm(peer)}${isMuted(c) ? `<span class="r-chat-muted" title="${T('Без звука')}">${ICON.muted}</span>` : ''}</b><small>${ms(c.lastAt) ? ago(c.lastAt) : ''}</small></span>
             <span class="r-chat-last">${c.lastFrom === me() ? `${T('Вы:')} ` : ''}${esc(c.lastText)}</span>
           </span>
         </a>`;
@@ -2147,7 +2177,7 @@ export function setupSocial(ctx) {
               ${m.text ? `<button type="button" class="r-iconbtn" data-s-msg-edit="${esc(m.id)}" title="${T('Изменить')}" aria-label="${T('Изменить')}">${ICON.edit}</button>` : ''}
               <button type="button" class="r-iconbtn" data-s-msg-del="${esc(m.id)}" title="${T('Удалить')}" aria-label="${T('Удалить')}">${ICON.trash}</button>
             </span>` : ''}
-            ${roomGroup && !grouped && m.from !== me() ? `<div class="r-meta"><a class="r-user strong" href="${profileHref(m.from)}">${esc(shownName(m.from))}</a></div>` : ''}
+            ${roomGroup && !grouped && m.from !== me() ? `<div class="r-meta"><a class="r-user strong" href="${profileHref(m.from)}">${nm(m.from)}</a></div>` : ''}
             <div class="r-bubble${(m.text && !big(m)) || m.media === 'voice' ? '' : ' sticker'}${big(m) ? ` emoji e${big(m)}` : ''}">
               ${m.media === 'image' ? `<div class="r-media" data-media="${esc(m.id)}" data-chat="${esc(roomId)}" style="aspect-ratio:${Math.min(3, Math.max(0.4, +m.ratio || 1))}"></div>` : ''}
               ${m.text ? `<span class="r-msg-text">${rich(m.text)}</span>` : ''}
@@ -2159,7 +2189,7 @@ export function setupSocial(ctx) {
         </div>`;
       prev = m;
     }
-    box.innerHTML = html || `<div class="r-room-hello">${roomGroup ? groupAva(roomGroup, 64) : ava(roomPeer, 64)}<b>${esc(roomGroup ? roomGroup.name : shownName(roomPeer))}</b><p class="empty">${T('Это начало вашей переписки.')}</p></div>`;
+    box.innerHTML = html || `<div class="r-room-hello">${roomGroup ? groupAva(roomGroup, 64) : ava(roomPeer, 64)}<b>${roomGroup ? esc(roomGroup.name) : nm(roomPeer)}</b><p class="empty">${T('Это начало вашей переписки.')}</p></div>`;
     if (stick || !roomMsgs.length) box.scrollTop = box.scrollHeight;
   }
 
@@ -2315,6 +2345,7 @@ export function setupSocial(ctx) {
         <div class="r-menu-list">
           ${!canRestrict(uid) ? '' : banOf(uid) ? `<button type="button" data-s-unrestrict="${esc(uid)}">${T('Снять ограничение')}</button>` : `<button type="button" class="r-menu-danger" data-s-restrict="${esc(uid)}">${T('Отстранить или забанить…')}</button>`}
           ${ctx.isAdmin ? `<button type="button" data-s-mod="${esc(uid)}">${T(isModUid(uid) ? 'Снять модератора' : 'Сделать модератором')}</button>` : ''}
+          ${ctx.isAdmin && people.get(uid) ? `<button type="button" data-s-prem="${esc(uid)}">${T(premOf(uid) ? 'Premium: продлить или забрать…' : 'Выдать Premium…')}</button>` : ''}
         </div>
       </details>`;
   }
@@ -2324,6 +2355,7 @@ export function setupSocial(ctx) {
     const acts = [
       ...(!canRestrict(uid) ? [] : banOf(uid) ? [['Снять ограничение', () => unrestrict(uid)]] : [['Отстранить или забанить…', () => restrict(uid)]]),
       ...(ctx.isAdmin && handle(uid) ? [[isModUid(uid) ? 'Снять модератора' : 'Сделать модератором', () => toggleMod(uid)]] : []),
+      ...(ctx.isAdmin && people.get(uid) ? [[premOf(uid) ? 'Premium: продлить или забрать…' : 'Выдать Premium…', () => premiumChooser(uid)]] : []),
     ];
     const dlg = document.createElement('dialog');
     dlg.className = 'r-crop r-ask';
@@ -2450,6 +2482,62 @@ export function setupSocial(ctx) {
     } catch (e) { fail(e); }
   }
 
+  // Админ выдаёт Premium на месяц, год или навсегда. Человеку приходит уведомление, сайт показывает ему плашку.
+  const PREM_TERMS = [['month', 'На месяц', 30 * 864e5], ['year', 'На год', 365 * 864e5], ['forever', 'Навсегда', 0]];
+  function premiumChooser(uid) {
+    const cur = premOf(uid);
+    const dlg = document.createElement('dialog');
+    dlg.className = 'r-crop r-ask';
+    dlg.innerHTML = `
+      <form method="dialog" class="r-crop-box">
+        <h2>${T('Premium для {who}', { who: userLabel(uid) })}</h2>
+        ${cur ? `<p class="empty">${cur.until ? T('Сейчас: до {date}', { date: day(cur.until) }) : T('Сейчас: навсегда')}</p>` : ''}
+        <div class="mod-acts">
+          ${PREM_TERMS.map(([id, label]) => `<button type="button" class="btn" data-term="${id}">${T(label)}</button>`).join('')}
+          ${cur ? `<button type="button" class="btn danger" data-term="off">${T('Забрать Premium')}</button>` : ''}
+        </div>
+        <div class="r-crop-bar"><button class="btn">${T('Отмена')}</button></div>
+      </form>`;
+    dlg.addEventListener('click', e => {
+      const b = e.target.closest('[data-term]');
+      if (!b) return;
+      dlg.close();
+      setPremium(uid, b.dataset.term).catch(fail);
+    });
+    dlg.addEventListener('close', () => dlg.remove());
+    document.getElementById('view').append(dlg);
+    dlg.showModal();
+  }
+
+  async function setPremium(uid, term) {
+    const t = PREM_TERMS.find(([id]) => id === term);
+    // Продление считаем от конца действующего срока, а не от сегодня.
+    const from = Math.max(Date.now(), premOf(uid)?.until || 0);
+    const value = !t ? F().deleteField() : { until: t[2] ? F().Timestamp.fromMillis(from + t[2]) : null, by: me(), at: F().serverTimestamp() };
+    await F().updateDoc(ref('profiles', uid), { premium: value });
+    const d = await F().getDoc(ref('profiles', uid));
+    remember(uid, d.exists() ? d.data() : null);
+    if (t && uid !== me()) ctx.notify('premium', '', uid, '', term);
+    ctx.toast(T(t ? 'Premium выдан.' : 'Premium забран.'));
+    ctx.render();
+  }
+
+  async function reloadMe() {
+    const d = await F().getDoc(ref('profiles', me()));
+    if (!d.exists()) return;
+    pub = d.data();
+    remember(me(), pub);
+    if (ctx.route().name === 'account') ctx.render();
+  }
+
+  // Админам Premium навсегда: при входе админ сам ставит его себе, если ещё нет.
+  async function ensureAdminPremium() {
+    if (!pub || pub.premium?.until === null) return;
+    await F().updateDoc(ref('profiles', me()), { premium: { until: null, by: me(), at: F().serverTimestamp() } });
+    pub = { ...pub, premium: { until: null } };
+    remember(me(), pub);
+  }
+
   async function toggleMod(uid) {
     const on = !isModUid(uid);
     if (!await askDialog(T, { title: T(on ? 'Сделать {who} модератором?' : 'Снять модератора с {who}?', { who: userLabel(uid) }), text: on ? T('Модератор сможет отстранять и банить людей, удалять посты и комментарии. В админку он не попадёт.') : '', ok: on ? 'Назначить' : 'Снять' })) return;
@@ -2497,6 +2585,67 @@ export function setupSocial(ctx) {
           </label>
         </div>
       </section>`;
+  }
+
+  // Яйца Premium в редактировании профиля: сохраняется сразу, как приватность.
+  const FRAME_NAMES = { shell: 'Скорлупа' };
+  const BUY = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
+  const STATUS_EMOJI = ['🥚', '🐣', '🍳', '🔥', '✨', '💯', '🚀', '🎧', '🎬', '💻', '🎮', '😴', '🤒', '🏖️', '❤️', '👑'];
+  function premiumFields() {
+    if (!pub) return '';
+    const prem = premOf(me());
+    const head = `<div class="edit-title"><h2>${T('Яйца Premium')}</h2><p>${prem ? (prem.until ? T('Действует до {date}. Сохраняется сразу.', { date: day(prem.until) }) : T('Навсегда. Сохраняется сразу.')) : T('Цвет ника, рамка аватарки и статус рядом с именем.')}</p></div>`;
+    // Купить или продлить: оплата через ЮKassa, прем ставит сервер после оплаты. Навсегда — продлевать нечего.
+    const buy = prem && !prem.until ? '' : `
+      <div class="prem-buy">
+        ${BUY.map(([id, rub, label]) => `<button type="button" class="prem-plan${id === 'year' ? ' best' : ''}" data-prem-buy="${id}"><b>${rub} ₽</b><small>${T(label)}</small>${id === 'year' ? `<span>${T('выгодно')}</span>` : ''}</button>`).join('')}
+      </div>
+      <p class="r-hint">${T(prem ? 'Новый срок добавится к текущему. Оплата картой или через СБП в ЮKassa.' : 'Оплата картой или через СБП в ЮKassa. Premium включится сразу после оплаты.')}</p>`;
+    if (!prem) return `<section class="edit-card prem-card">${head}<div class="edit-fields">${buy}</div></section>`;
+    const cur = (k) => pub[k] || '';
+    const status = cur('status');
+    return `
+      <section class="edit-card prem-card" id="prem-card">
+        ${head}
+        <div class="edit-fields">
+          <div class="field"><span>${T('Цвет ника')}</span>
+            <div class="prem-row" role="group" aria-label="${T('Цвет ника')}">
+              <button type="button" class="prem-sw none" data-s-pset="nameColor" data-v="" aria-pressed="${!cur('nameColor')}" title="${T('Обычный')}"></button>
+              ${NAME_COLORS.map(([id, c]) => `<button type="button" class="prem-sw n-${id}" data-s-pset="nameColor" data-v="${id}" aria-pressed="${cur('nameColor') === id}" style="${c ? `--sw:${c}` : ''}" title="${id}"></button>`).join('')}
+            </div>
+          </div>
+          <div class="field"><span>${T('Рамка аватарки')}</span>
+            <div class="prem-row frames" role="group" aria-label="${T('Рамка аватарки')}">
+              <button type="button" class="prem-fr" data-s-pset="frame" data-v="" aria-pressed="${!cur('frame')}"><span class="r-ava" style="--s:44px;--c:${color(me())}">${photoOf(me()) ? `<img src="${photoOf(me())}" alt="">` : ''}</span><small>${T('Без рамки')}</small></button>
+              ${FRAMES.map(f => `<button type="button" class="prem-fr" data-s-pset="frame" data-v="${f}" aria-pressed="${cur('frame') === f}"><span class="r-ava f-${f}" style="--s:44px;--c:${color(me())}">${photoOf(me()) ? `<img src="${photoOf(me())}" alt="">` : ''}</span><small>${T(FRAME_NAMES[f])}</small></button>`).join('')}
+            </div>
+          </div>
+          <div class="field"><span>${T('Статус')}</span>
+            <div class="prem-row status" role="group" aria-label="${T('Статус')}">
+              <button type="button" class="prem-st" data-s-pset="status" data-v="" aria-pressed="${!status}" title="${T('Без статуса')}">✕</button>
+              ${STATUS_EMOJI.map(x => `<button type="button" class="prem-st" data-s-pset="status" data-v="${x}" aria-pressed="${status === x}">${x}</button>`).join('')}
+              ${STICKERS.map(x => `<button type="button" class="prem-st" data-s-pset="status" data-v="${x}" aria-pressed="${status === x}"><img src="${stickerSrc(x)}" alt="" loading="lazy"></button>`).join('')}
+            </div>
+            <label class="prem-own">${T('Или своё эмодзи')}<input data-s-pown maxlength="24" value="${!stickerSrc(status) ? esc(status) : ''}" placeholder="🥚"></label>
+          </div>
+          <p class="prem-preview">${T('Так видят другие:')} ${ava(me(), 28)} ${nm(me())}</p>
+          ${buy ? `<div class="field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
+        </div>
+      </section>`;
+  }
+
+  async function setPremiumLook(field, value) {
+    if (!pub || !premOf(me()) || !['nameColor', 'frame', 'status'].includes(field)) return;
+    value = String(value).trim().slice(0, 24);
+    try {
+      await F().updateDoc(ref('profiles', me()), { [field]: value || F().deleteField() });
+      pub = { ...pub, [field]: value };
+      if (!value) delete pub[field];
+      remember(me(), pub);
+      const card = document.getElementById('prem-card');
+      if (card) card.outerHTML = premiumFields();
+      ctx.drawRail();
+    } catch (e) { fail(e); }
   }
 
   async function setPrivacy(field, value) {
@@ -2773,6 +2922,8 @@ export function setupSocial(ctx) {
     else if (d.sRestrict) { t.closest('details')?.removeAttribute('open'); restrict(d.sRestrict); }
     else if (d.sUnrestrict) { t.closest('details')?.removeAttribute('open'); unrestrict(d.sUnrestrict); }
     else if (d.sMod) { t.closest('details')?.removeAttribute('open'); toggleMod(d.sMod); }
+    else if (d.sPset) setPremiumLook(d.sPset, d.v);
+    else if (d.sPrem) { t.closest('details')?.removeAttribute('open'); premiumChooser(d.sPrem); }
     else if (d.sMsgEdit) startMsgEdit(d.sMsgEdit);
     else if (d.sMsgDel) deleteMsg(d.sMsgDel);
     else if (d.sMsgCancel !== undefined) stopMsgEdit();
@@ -2822,6 +2973,7 @@ export function setupSocial(ctx) {
   view.addEventListener('change', e => {
     if (e.target.closest('.r-submit')) { syncUpdateCheck(e.target.closest('form')); savePostDraft(e.target.closest('form')); } // тег, выбранный из подсказки
     if (e.target.matches('[data-s-privacy]')) setPrivacy(e.target.dataset.sPrivacy, e.target.value);
+    if (e.target.matches('[data-s-pown]')) setPremiumLook('status', e.target.value);
     if (e.target.matches('[data-s-bday]')) setBirthdayPublic(e.target);
     if (e.target.matches('[data-s-sort]')) { commentSort = e.target.value; drawPost(true); }
     if (e.target.matches('[data-attach]')) attach(e.target);
@@ -2956,6 +3108,10 @@ export function setupSocial(ctx) {
     onSubmit,
     fillAppThreads,
     accountFields,
+    premiumFields,
+    ensureAdminPremium,
+    reloadMe,
+    premOf,
     netFields,
     privacyFields,
     syncBirthday,

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, collection, query, where, serverTimestamp, deleteField, increment } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, collection, query, where, serverTimestamp, deleteField, increment, arrayUnion, arrayRemove } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-yaytsa',
@@ -396,6 +396,49 @@ await no('+1 со старой отметкой', setDoc(doc(bob, 'downloads', '
 await no('отметку не прочитать', getDoc(doc(bob, 'dlby', 'dlapp_bob')));
 await ok('админ выставляет число', setDoc(doc(admin, 'downloads', 'dlapp'), { n: 5 }));
 await env.withSecurityRulesDisabled(async c => assert.equal((await getDoc(doc(c.firestore(), 'downloads', 'dlapp'))).data().n, 5));
+
+// Стили нарезки Яйцереза
+const cstyle = (db, id, uid, extra = {}) => setDoc(doc(db, 'cutstyles', id), { uid, name: uid, title: 'Быстрый', desc: '', style: { pause: 0.1, cut_words: ['э'] }, likedBy: [uid], createdAt: serverTimestamp(), ...extra });
+await ok('стиль со своим лайком', cstyle(alice, 'cs1', 'alice'));
+await ok('стиль читает и гость', getDoc(doc(anon, 'cutstyles', 'cs1')));
+await ok('список стилей гостю', getDocs(collection(anon, 'cutstyles')));
+await no('стиль без входа', cstyle(anon, 'cs2', 'alice'));
+await no('стиль от чужого имени', cstyle(bob, 'cs3', 'alice'));
+await no('стиль без названия', cstyle(alice, 'cs4', 'alice', { title: '' }));
+await no('стиль с чужими лайками', cstyle(alice, 'cs5', 'alice', { likedBy: ['alice', 'bob'] }));
+await no('стиль с лишним полем', cstyle(alice, 'cs6', 'alice', { official: true }));
+await no('стиль не картой', cstyle(alice, 'cs7', 'alice', { style: 'pause=0' }));
+await no('стиль с датой из прошлого', cstyle(alice, 'cs8', 'alice', { createdAt: new Date(0) }));
+await no('слишком много слов', cstyle(alice, 'cs9', 'alice', { style: { cut_words: Array.from({ length: 101 }, (_, i) => `w${i}`) } }));
+await ok('лайк чужого стиля', updateDoc(doc(bob, 'cutstyles', 'cs1'), { likedBy: arrayUnion('bob') }));
+await no('лайк за другого', updateDoc(doc(bob, 'cutstyles', 'cs1'), { likedBy: arrayRemove('alice') }));
+await no('правка чужого стиля', updateDoc(doc(bob, 'cutstyles', 'cs1'), { title: 'мой' }));
+await ok('снять свой лайк', updateDoc(doc(bob, 'cutstyles', 'cs1'), { likedBy: arrayRemove('bob') }));
+await no('удалить чужой стиль', deleteDoc(doc(bob, 'cutstyles', 'cs1')));
+await ok('удалить свой стиль', deleteDoc(doc(alice, 'cutstyles', 'cs1')));
+await ok('ещё стиль', cstyle(alice, 'cs10', 'alice', { likedBy: [] }));
+await ok('админ удаляет любой стиль', deleteDoc(doc(admin, 'cutstyles', 'cs10')));
+
+// Премиум: выдаёт только админ, оформление — только с премом
+const prem = (db, uid, until = null) => updateDoc(doc(db, 'profiles', uid), { premium: { until, by: 'adm', at: serverTimestamp() } });
+await no('сам себе прем', updateDoc(doc(bob, 'profiles', 'bob'), { premium: { until: null, by: 'bob', at: serverTimestamp() } }));
+await no('без према цвет ника', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: 'gold' }));
+await no('без према рамка', updateDoc(doc(bob, 'profiles', 'bob'), { frame: 'shell' }));
+await ok('админ выдаёт прем навсегда', prem(admin, 'bob'));
+await no('админ не трогает остальное', updateDoc(doc(admin, 'profiles', 'bob'), { premium: { until: null, by: 'adm', at: serverTimestamp() }, bio: 'x' }));
+await no('прем от чужого имени', updateDoc(doc(admin, 'profiles', 'bob'), { premium: { until: null, by: 'alice', at: serverTimestamp() } }));
+await ok('с премом цвет, рамка и статус', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: 'gold', frame: 'shell', status: 'egg07' }));
+await no('неизвестная рамка', updateDoc(doc(bob, 'profiles', 'bob'), { frame: 'rainbow' }));
+await no('человек не снимает себе срок', updateDoc(doc(bob, 'profiles', 'bob'), { premium: deleteField() }));
+await ok('уведомление о преме от админа', setDoc(doc(admin, 'notifications', 'pr1'), { to: 'bob', from: 'adm', fromName: 'a', type: 'premium', appId: '', commentId: '', text: '', createdAt: serverTimestamp(), read: false }));
+await no('уведомление о преме не от админа', setDoc(doc(alice, 'notifications', 'pr2'), { to: 'bob', from: 'alice', fromName: 'a', type: 'premium', appId: '', commentId: '', text: '', createdAt: serverTimestamp(), read: false }));
+await ok('админ выдаёт на срок', prem(admin, 'bob', new Date(Date.now() + 864e5)));
+await ok('админ снимает прем', updateDoc(doc(admin, 'profiles', 'bob'), { premium: deleteField() }));
+await ok('после према профиль сохраняется', updateDoc(doc(bob, 'profiles', 'bob'), { bio: 'после' }));
+await no('после према новое оформление нельзя', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: 'mint' }));
+await ok('после према оформление можно убрать', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: '', frame: deleteField() }));
+await ok('прем истёк', prem(admin, 'alice', new Date(Date.now() - 1000)));
+await no('с истёкшим премом рамку нельзя', updateDoc(doc(alice, 'profiles', 'alice'), { frame: 'shell' }));
 
 await env.cleanup();
 assert.ok(n > 30);
