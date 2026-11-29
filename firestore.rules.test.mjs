@@ -438,6 +438,12 @@ await ok('после према профиль сохраняется', updateDo
 await no('после према новое оформление нельзя', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: 'mint' }));
 await ok('после према оформление можно убрать', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: '', frame: deleteField() }));
 await ok('прем истёк', prem(admin, 'alice', new Date(Date.now() - 1000)));
+await ok('админ вписывает реквизиты', setDoc(doc(admin, 'site', 'seller'), { name: 'Иванов Иван Иванович', inn: '123456789012', email: 'a@b.ru', phone: '+7 900 000-00-00' }));
+await ok('реквизиты видят все', getDoc(doc(anon, 'site', 'seller')));
+await no('не админ не меняет реквизиты', setDoc(doc(alice, 'site', 'seller'), { name: 'x', inn: '', email: '', phone: '' }));
+await no('ИНН не из 12 цифр', setDoc(doc(admin, 'site', 'seller'), { name: 'x', inn: '1234', email: '', phone: '' }));
+await no('лишнее поле', setDoc(doc(admin, 'site', 'seller'), { name: 'x', inn: '', email: '', phone: '', bank: '1' }));
+await no('другой документ site', setDoc(doc(admin, 'site', 'other'), { name: 'x' }));
 await no('с истёкшим премом рамку нельзя', updateDoc(doc(alice, 'profiles', 'alice'), { frame: 'shell' }));
 
 await env.cleanup();

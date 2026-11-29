@@ -1,4 +1,4 @@
-import { EN, TERMS } from './i18n.js?v=95';
+import { EN, TERMS } from './i18n.js?v=96';
 import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=73';
 import { openImage } from './viewer.js?v=1';
 
@@ -2014,12 +2014,13 @@ async function renderAdmin(tab) {
       <section class="section panel admin">
         <header class="admin-head">
           <h1>${T('Админка')}</h1>
-          <p class="empty">${T(tab === 'users' ? 'Все, кто заходил на сайт под своим аккаунтом.' : tab === 'deleted' ? 'Программы и проекты, удалённые с сайта. Их можно вернуть как были.' : 'Программы от пользователей. Одобренные появятся во вкладке «Сообщество».')}</p>
+          <p class="empty">${T(tab === 'users' ? 'Все, кто заходил на сайт под своим аккаунтом.' : tab === 'deleted' ? 'Программы и проекты, удалённые с сайта. Их можно вернуть как были.' : tab === 'seller' ? 'Реквизиты и контакты продавца Premium. Их видно всем на страницах Premium и публичной оферты — их проверяет ЮKassa.' : 'Программы от пользователей. Одобренные появятся во вкладке «Сообщество».')}</p>
         </header>
         <div class="tabs" role="group" aria-label="${T('Разделы')}">
-          <a class="tab" href="#admin" aria-current="${!['users', 'deleted'].includes(tab)}">${T('Программы на проверку')}</a>
+          <a class="tab" href="#admin" aria-current="${!['users', 'deleted', 'seller'].includes(tab)}">${T('Программы на проверку')}</a>
           <a class="tab" href="#admin/users" aria-current="${tab === 'users'}">${T('Пользователи')}</a>
           <a class="tab" href="#admin/deleted" aria-current="${tab === 'deleted'}">${T('Удалённые')}</a>
+          <a class="tab" href="#admin/seller" aria-current="${tab === 'seller'}">${T('Реквизиты')}</a>
         </div>
         ${html}
         <p id="msg" class="msg" role="alert"></p>
@@ -2030,6 +2031,18 @@ async function renderAdmin(tab) {
   if (!isAdmin) return empty(T('Этот раздел видят только админы, вошедшие через Google.'));
   empty(T('Загрузка…'));
   try {
+    if (tab === 'seller') {
+      const d = await fs.getDoc(fs.doc(db, 'site', 'seller'));
+      if (route().tab !== 'seller') return;
+      if (d.exists()) SELLER = { ...SELLER, ...d.data() };
+      shell(`
+        <form id="seller-form" class="edit-card edit-fields seller-form">
+          ${SELLER_FIELDS.map(([k, label, max, ac]) => `<label class="field">${T(label)}<input name="${k}" maxlength="${max}" autocomplete="${ac}"${k === 'inn' ? ' inputmode="numeric" pattern="\\d{12}"' : ''}${k === 'email' ? ' type="email"' : ''} value="${esc(SELLER[k])}"></label>`).join('')}
+          <p class="r-hint">${T('Видно всем на страницах')} <a class="link" href="#premium">Premium</a> ${T('и')} <a class="link" href="#offer">${T('оферты')}</a>.</p>
+          <div class="edit-bar"><button class="btn primary">${T('Сохранить')}</button></div>
+        </form>`);
+      return;
+    }
     if (tab === 'deleted') {
       // Удаление на сайте только ставит пометку deleted: запись и всё в ней остаётся, поэтому вернуть можно целиком.
       const kinds = [['apps', APPS, 'Программа'], ['projects', PROJECTS, 'Проект']];
@@ -2133,13 +2146,18 @@ function renderTerms() {
 
 /* ---------- Яйца Premium: витрина и оферта (их требует ЮKassa) ---------- */
 
-// Реквизиты самозанятого для оферты и страницы Premium. ЮKassa проверяет их на сайте перед включением платежей.
-const SELLER = {
-  name: '',  // ФИО полностью
-  inn: '',   // ИНН самозанятого
-  email: '', // почта для вопросов и возвратов
-  phone: '', // телефон
-};
+// Реквизиты самозанятого для оферты и страницы Premium: site/seller, вписывает админ в админке («Реквизиты»).
+// ЮKassa проверяет их на сайте перед включением платежей.
+let SELLER = { name: '', inn: '', email: '', phone: '' };
+const SELLER_FIELDS = [['name', 'ФИО полностью', 120, 'name'], ['inn', 'ИНН самозанятого (12 цифр)', 12, 'off'], ['email', 'Почта для вопросов и возвратов', 120, 'email'], ['phone', 'Телефон', 40, 'tel']];
+
+async function saveSeller(form) {
+  const data = Object.fromEntries(SELLER_FIELDS.map(([k, , max]) => [k, form.elements[k].value.trim().slice(0, max)]));
+  if (data.inn && !/^\d{12}$/.test(data.inn)) return say(T('ИНН самозанятого — 12 цифр.'));
+  await fs.setDoc(fs.doc(db, 'site', 'seller'), data);
+  SELLER = data;
+  say(T('Реквизиты сохранены. Они уже на страницах Premium и оферты.'), true);
+}
 const PLANS = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
 const sellerLines = () => [
   ['Исполнитель', SELLER.name && `${esc(SELLER.name)}, самозанятый (плательщик налога на профессиональный доход)`],
@@ -2239,6 +2257,7 @@ async function loadContent() {
   sendCatalog();
   projects = merge(PROJECTS, p);
   people.forEach(d => { authors[d.id] = d.data(); });
+  fs.getDoc(fs.doc(db, 'site', 'seller')).then(d => { if (d.exists()) { SELLER = { ...SELLER, ...d.data() }; if (['premium', 'offer'].includes(route().name)) render(); } }).catch(console.error);
   await Promise.all([social.loadPeople(apps.flatMap(authorUids)), loadDownloads(), loadLikes()]);
   contentState = 'ready';
 }
@@ -3316,6 +3335,7 @@ view.addEventListener('submit', e => {
   if (e.target.id === 'mic-form') return; // проверку микрофона запускает setupMicSettings
   if (e.target.id === 'root-form' || e.target.id === 'root-ask') return desktop?.postMessage({ type: 'set-root', path: e.target.querySelector('[data-root]').value });
   if (e.target.id === 'edit-form') return attempt(() => saveItem(e.target));
+  if (e.target.id === 'seller-form') return attempt(() => saveSeller(e.target));
   if (e.target.id === 'report-form') return attempt(() => sendReport(e.target));
   if (e.target.id === 'publish-form') return attempt(() => sendSubmission(e.target));
   if (e.target.classList.contains('message-reply')) return attempt(() => sendReply(e.target));

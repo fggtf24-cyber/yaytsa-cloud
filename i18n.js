@@ -753,6 +753,16 @@ export const EN = {
   'Исполнитель': 'Seller',
   'ИНН': 'Tax ID (INN)',
   'Телефон': 'Phone',
+  'Реквизиты': 'Seller details',
+  'Реквизиты и контакты продавца Premium. Их видно всем на страницах Premium и публичной оферты — их проверяет ЮKassa.': 'Premium seller details and contacts. Everyone sees them on the Premium and public offer pages, YooKassa checks them.',
+  'ФИО полностью': 'Full name',
+  'ИНН самозанятого (12 цифр)': 'Self-employed tax ID (12 digits)',
+  'Почта для вопросов и возвратов': 'Email for questions and refunds',
+  'Видно всем на страницах': 'Shown to everyone on the',
+  'и': 'and',
+  'оферты': 'offer pages',
+  'ИНН самозанятого — 12 цифр.': 'The self-employed tax ID is 12 digits.',
+  'Реквизиты сохранены. Они уже на страницах Premium и оферты.': 'Details saved. They are already on the Premium and offer pages.',
 };
 
 

@@ -1445,3 +1445,4 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .prem-demo b { font-size: 17px; }
 .prem-demo small { color: var(--sub); }
 .prem-list { margin: 0; padding-left: 20px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+.seller-form { max-width: 520px; }

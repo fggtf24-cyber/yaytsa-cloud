@@ -812,6 +812,17 @@ service cloud.firestore {
       allow delete: if canRestrict(uid);
     }
 
+    // Реквизиты продавца Premium (site/seller) для страниц #premium и #offer: видят все, меняет админ из админки.
+    match /site/{id} {
+      allow read: if true;
+      allow write: if isAdmin() && id == 'seller'
+        && request.resource.data.keys().hasOnly(['name', 'inn', 'email', 'phone'])
+        && str(request.resource.data.get('name', ''), 0, 120)
+        && request.resource.data.get('inn', '').matches('^([0-9]{12})?$')
+        && str(request.resource.data.get('email', ''), 0, 120)
+        && str(request.resource.data.get('phone', ''), 0, 40);
+    }
+
     // Админ = документ admins/<почта>. Список читать нельзя, только проверить себя. Меняется из консоли.
     match /admins/{email} {
       allow get: if isGoogle() && request.auth.token.email == email;
