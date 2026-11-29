@@ -218,7 +218,8 @@ export function setupSocial(ctx) {
     upsell.timer = setTimeout(() => bar.remove(), 12000);
   }
   const nm = uid => deco(uid, esc(shownName(uid)));
-  const premTag = uid => (premOf(uid) ? ` <span class="r-tag prem" title="${premOf(uid).until ? T('Premium до {date}', { date: day(premOf(uid).until) }) : T('Premium навсегда')}">Premium</span>` : '');
+  // У админов значка нет: рядом и так «Админ», а прем у них по умолчанию.
+  const premTag = uid => (premOf(uid) && !isAdminUid(uid) ? ` <span class="r-tag prem" title="${premOf(uid).until ? T('Premium до {date}', { date: day(premOf(uid).until) }) : T('Premium навсегда')}">Premium</span>` : '');
 
   // Шапка профиля: своя картинка поверх цвета логотипа.
   function bannerStyle(uid) {
