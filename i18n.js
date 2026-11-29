@@ -830,6 +830,21 @@ export const EN = {
   'Качество фото': 'Photo quality',
   ' мин': ' min',
   ' симв.': ' chars',
+  'Действия с сообщением': 'Message actions',
+  'Ещё реакции': 'More reactions',
+  'Копировать текст': 'Copy text',
+  'Текст скопирован.': 'Text copied.',
+  'Это сообщение уже не загружено.': 'That message is no longer loaded.',
+  'Нет российской карты? Оплатите звёздами Telegram:': 'No Russian card? Pay with Telegram Stars:',
+  'Счёт открыт в Telegram. После оплаты Premium включится сам.': 'The invoice opened in Telegram. Premium turns on by itself after payment.',
+  'Не получилось открыть оплату звёздами. Попробуйте ещё раз.': 'Could not open the Stars payment. Try again.',
+  'Другу придёт уведомление и плашка, что Premium от вас. Оплата картой или через СБП в ЮKassa либо звёздами Telegram.': 'Your friend gets a notification that Premium is from you. Pay by card or SBP via YooKassa, or with Telegram Stars.',
+  'Из другой страны можно оплатить звёздами Telegram: счёт откроется в Telegram, Premium включится так же сам. Возврат звёзд — тоже в течение 14 дней, через нашу почту.': 'From abroad you can pay with Telegram Stars: the invoice opens in Telegram and Premium turns on by itself. Stars refunds are also within 14 days, via our email.',
+  'Купить в Telegram': 'Buy in Telegram',
+  'Войти и купить в Telegram': 'Sign in and buy in Telegram',
+  'или сразу счётом:': 'or straight to an invoice:',
+  'В Telegram нажмите «Запустить» — бот привяжет аккаунт и покажет цены.': 'In Telegram tap Start: the bot links your account and shows prices.',
+  'Не получилось открыть бота. Попробуйте ещё раз.': 'Could not open the bot. Try again.',
 };
 
 

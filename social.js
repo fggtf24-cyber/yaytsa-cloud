@@ -54,6 +54,8 @@ const TAG_RE = /(^|[\s(])#([\p{L}\p{N}_-]{1,60})/gu;
 const EGG_COLORS = ['#6FA8FF', '#FFB347', '#A58BFF', '#FF6F91', '#6BE3B4', '#5ED0F0', '#FF8A5B', '#FFC531'];
 
 const ICON = {
+  reply: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/></svg>',
+  copy: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
   clock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   smile: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0M9 9.5h.01M15 9.5h.01"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -2013,6 +2015,7 @@ export function setupSocial(ctx) {
     stopLive = () => stops.forEach(stop => stop());
   }
   function closeRoomLive() {
+    replyTo = null;
     stopLive?.();
     clearTimeout(statusTimer);
     stopLive = liveRoom = peerPresence = null;
@@ -2210,23 +2213,22 @@ export function setupSocial(ctx) {
       }
       const grouped = prev && prev.from === m.from && t - (ms(prev.createdAt) || Date.now()) < 5 * 60e3;
       html += `
-        <div class="r-msg${grouped ? ' grouped' : ''}${m.from === me() ? ' mine' : ''}">
+        <div class="r-msg${grouped ? ' grouped' : ''}${m.from === me() ? ' mine' : ''}" id="msg-${esc(m.id)}" data-mid="${esc(m.id)}">
           ${grouped ? '<span class="r-msg-gap"></span>' : `<a href="${profileHref(m.from)}" tabindex="-1">${ava(m.from, 32)}</a>`}
           <div class="r-msg-main">
             <span class="r-msg-acts">
-              <button type="button" class="r-iconbtn" data-s-react="${esc(m.id)}" title="${T('Реакция')}" aria-label="${T('Реакция')}">${ICON.smile}</button>
-              ${m.from === me() && m.text ? `<button type="button" class="r-iconbtn" data-s-msg-edit="${esc(m.id)}" title="${T('Изменить')}" aria-label="${T('Изменить')}">${ICON.edit}</button>` : ''}
-              ${m.from === me() ? `<button type="button" class="r-iconbtn" data-s-msg-del="${esc(m.id)}" title="${T('Удалить')}" aria-label="${T('Удалить')}">${ICON.trash}</button>` : ''}
+              <button type="button" class="r-iconbtn" data-s-react="${esc(m.id)}" title="${T('Действия')}" aria-label="${T('Действия с сообщением')}">⋯</button>
             </span>
             ${roomGroup && !grouped && m.from !== me() ? `<div class="r-meta"><a class="r-user strong" href="${profileHref(m.from)}">${nm(m.from)}</a></div>` : ''}
             <div class="r-bubble${(m.text && !big(m)) || m.media === 'voice' ? '' : ' sticker'}${big(m) ? ` emoji e${big(m)}` : ''}">
+              ${replyQuote(m)}
               ${m.media === 'image' ? `<div class="r-media" data-media="${esc(m.id)}" data-chat="${esc(roomId)}" style="aspect-ratio:${Math.min(3, Math.max(0.4, +m.ratio || 1))}"></div>` : ''}
               ${m.text ? `<span class="r-msg-text">${rich(m.text)}</span>` : ''}
               ${stickerTag(m.sticker)}
               ${m.media === 'voice' ? voiceTag(m) : ''}
+              ${reactionsHtml(m)}
               <span class="r-msg-info">${m.edited ? `${T('изменено')} ` : ''}${new Date(t).toLocaleTimeString(ctx.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })}${m.from === me() ? ticks(ms(m.createdAt) && ms(m.createdAt) <= peerSeen) : ''}</span>
             </div>
-            ${reactionsHtml(m)}
           </div>
         </div>`;
       prev = m;
@@ -2284,7 +2286,7 @@ export function setupSocial(ctx) {
             <button type="button" class="btn" data-at="${+morning}">${T('Завтра в 9:00')}</button>
           </div>
           <label class="field">${T('Или своё время')}<input type="datetime-local" name="at" min="${local(new Date(Date.now() + 60e3))}" max="${local(new Date(Date.now() + 30 * 864e5))}" value="${local(hour)}"></label>
-          <div class="r-crop-bar"><button class="btn" value="cancel">${T('Отмена')}</button><button type="button" class="btn primary" data-own>${T('Запланировать')}</button></div>
+          <div class="r-crop-bar"><button class="btn" value="cancel" formnovalidate>${T('Отмена')}</button><button type="button" class="btn primary" data-own>${T('Запланировать')}</button></div>
         </form>`;
       let at = null;
       dlg.addEventListener('click', e => {
@@ -2347,27 +2349,68 @@ export function setupSocial(ctx) {
   function reactionsHtml(m) {
     const list = Object.entries(m.reactions || {}).filter(([, v]) => typeof v === 'string' && v);
     if (!list.length) return '';
+    const unknown = list.map(([u]) => u).filter(u => !people.has(u));
+    if (unknown.length) loadPeople(unknown).then(drawMsgs);
     const groups = new Map();
     for (const [uid, v] of list) groups.set(v, [...(groups.get(v) || []), uid]);
     return `<div class="r-reacts">${[...groups].map(([v, uids]) => `
       <button type="button" class="r-react${uids.includes(me()) ? ' on' : ''}" data-s-react-pick="${esc(v)}" data-mid="${esc(m.id)}"
-        title="${esc(uids.map(u => shownName(u)).join(', '))}" aria-pressed="${uids.includes(me())}">${reactIcon(v)}<span>${uids.length}</span></button>`).join('')}</div>`;
+        title="${esc(uids.map(u => shownName(u)).join(', '))}" aria-pressed="${uids.includes(me())}" aria-label="${esc(`${v}: ${uids.length}`)}">${reactIcon(v)}${list.length <= 3
+          ? `<span class="r-react-who">${uids.map(u => ava(u, 18)).join('')}</span>` : `<span>${uids.length}</span>`}</button>`).join('')}</div>`;
   }
 
-  function openReactPicker(btn, mid) {
+  // Меню сообщения, как в Telegram: правый клик (на телефоне — долгое нажатие). Сверху реакции, ниже действия.
+  function openReactPicker(at, mid) {
     document.getElementById('react-pick')?.remove();
+    const m = roomMsgs.find(x => x.id === mid);
+    if (!m) return;
+    const mine = m.from === me();
+    const item = (attr, icon, label, cls = '') => `<button type="button" role="menuitem" class="r-ctx-item${cls}" ${attr}="${esc(mid)}">${icon}<span>${T(label)}</span></button>`;
     const pick = document.createElement('div');
     pick.id = 'react-pick';
     pick.className = 'r-react-pick';
     pick.setAttribute('role', 'menu');
     pick.innerHTML = `
-      <div class="r-react-row">${REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}">${v}</button>`).join('')}</div>
-      <div class="r-react-row eggs${isPrem() ? '' : ' locked'}">${PREM_REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}"><img src="${stickerSrc(v)}" alt="" loading="lazy"></button>`).join('')}</div>
-      ${isPrem() ? '' : `<small class="r-react-lock">${T('Реакции стикерами-яйцами — с Premium')}</small>`}`;
+      <div class="r-react-bar">
+        <div class="r-react-row">${REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}"${m.reactions?.[me()] === v ? ' class="on"' : ''}>${v}</button>`).join('')}
+          <button type="button" class="r-react-more" data-s-react-more aria-label="${T('Ещё реакции')}">⌄</button></div>
+        <div class="r-react-row eggs${isPrem() ? '' : ' locked'}" hidden>${PREM_REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}"><img src="${stickerSrc(v)}" alt="" loading="lazy"></button>`).join('')}
+          ${isPrem() ? '' : `<small class="r-react-lock">${T('Реакции стикерами-яйцами — с Premium')}</small>`}</div>
+      </div>
+      <div class="r-ctx">
+        ${item('data-s-msg-reply', ICON.reply, 'Ответить')}
+        ${m.text ? item('data-s-msg-copy', ICON.copy, 'Копировать текст') : ''}
+        ${mine && m.text ? item('data-s-msg-edit', ICON.edit, 'Изменить') : ''}
+        ${mine || roomGroup?.owner === me() ? item('data-s-msg-del', ICON.trash, 'Удалить', ' danger') : ''}
+      </div>`;
     view.append(pick);
-    const r = btn.getBoundingClientRect();
-    pick.style.top = `${Math.max(8, r.top - pick.offsetHeight - 6)}px`;
-    pick.style.left = `${Math.min(innerWidth - pick.offsetWidth - 8, Math.max(8, r.left - pick.offsetWidth / 2))}px`;
+    const r = at.getBoundingClientRect ? at.getBoundingClientRect() : { left: at.x, top: at.y, right: at.x, bottom: at.y };
+    const x = at.getBoundingClientRect ? r.left : at.x, y = at.getBoundingClientRect ? r.bottom : at.y;
+    pick.style.left = `${Math.min(innerWidth - pick.offsetWidth - 8, Math.max(8, x))}px`;
+    pick.style.top = `${y + pick.offsetHeight + 8 > innerHeight ? Math.max(8, y - pick.offsetHeight) : y}px`;
+    pick.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  // Ответ на сообщение: полоска над полем ввода, в сообщении — цитата с именем, по клику прокрутка к исходному.
+  let replyTo = null;
+  function startReply(mid) {
+    const m = roomMsgs.find(x => x.id === mid);
+    const form = view.querySelector('.r-chat-form');
+    if (!m || !form) return;
+    if (editingMsg) stopMsgEdit();
+    replyTo = { id: m.id, from: m.from, text: summary(m).slice(0, 120) };
+    view.querySelector('.r-reply-bar')?.remove();
+    form.insertAdjacentHTML('beforebegin', `<div class="r-edit-bar r-reply-bar">${ICON.reply}<span><b>${nm(m.from)}</b> ${esc(replyTo.text)}</span><button type="button" class="r-iconbtn" data-s-reply-cancel aria-label="${T('Отмена')}">×</button></div>`);
+    form.elements.text.focus();
+  }
+  function stopReply() { replyTo = null; view.querySelector('.r-reply-bar')?.remove(); }
+  const replyQuote = m => (m.reply?.id ? `<button type="button" class="r-quote" data-s-goto="${esc(m.reply.id)}"><b>${esc(shownName(m.reply.from))}</b><span>${esc(String(m.reply.text || ''))}</span></button>` : '');
+  function gotoMsg(id) {
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) return ctx.toast(T('Это сообщение уже не загружено.'));
+    el.scrollIntoView({ block: 'center' });
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1200);
   }
 
   async function react(mid, v) {
@@ -2382,9 +2425,26 @@ export function setupSocial(ctx) {
     try { await F().updateDoc(ref('chats', roomId, 'msgs', mid), { [`reactions.${me()}`]: same ? F().deleteField() : v }); }
     catch (e) { fail(e); }
   }
-  document.addEventListener('click', e => {
-    if (!e.target.closest('#react-pick, [data-s-react]')) document.getElementById('react-pick')?.remove();
+  const closePick = () => document.getElementById('react-pick')?.remove();
+  document.addEventListener('click', e => { if (!e.target.closest('#react-pick, [data-s-react]')) closePick(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePick(); });
+  document.addEventListener('scroll', closePick, true);
+  // Правый клик по сообщению — меню вместо браузерного. По ссылке, картинке и выделенному тексту — обычное меню браузера.
+  view.addEventListener('contextmenu', e => {
+    const msg = e.target.closest('.r-msg[data-mid]');
+    if (!msg || e.target.closest('a, img, .r-media') || getSelection()?.toString()) return;
+    e.preventDefault();
+    openReactPicker({ x: e.clientX, y: e.clientY }, msg.dataset.mid);
   });
+  // Долгое нажатие на телефоне.
+  let press = null;
+  view.addEventListener('touchstart', e => {
+    const msg = e.target.closest('.r-msg[data-mid]');
+    if (!msg || e.touches.length > 1) return;
+    const t = e.touches[0];
+    press = setTimeout(() => { press = null; navigator.vibrate?.(10); openReactPicker({ x: t.clientX, y: t.clientY }, msg.dataset.mid); }, 450);
+  }, { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(ev => view.addEventListener(ev, () => { clearTimeout(press); press = null; }, { passive: true }));
   // Двойной клик по сообщению — 👍, как быстрая реакция в Telegram.
   view.addEventListener('dblclick', e => {
     const msg = e.target.closest('.r-msg');
@@ -2437,8 +2497,11 @@ export function setupSocial(ctx) {
       const chunks = [];
       if (media) for (let i = 0; i < media.data.length; i += media.kind === 'voice' ? VOICE_PART : media.data.length) chunks.push(media.data.slice(i, i + (media.kind === 'voice' ? VOICE_PART : media.data.length)));
       const parts = chunks.length;
+      const reply = replyTo && !sticker ? replyTo : null;
+      if (reply) stopReply();
       batch.set(mRef, {
         from: me(), text, createdAt: F().serverTimestamp(),
+        ...(reply ? { reply } : {}),
         ...(sticker ? { sticker } : {}),
         ...(media ? { media: media.kind, ...(media.kind === 'voice' ? { secs: media.secs, parts } : { ratio: media.ratio }) } : {}),
       });
@@ -2460,6 +2523,7 @@ export function setupSocial(ctx) {
     const m = roomMsgs.find(x => x.id === id);
     const form = view.querySelector('.r-chat-form');
     if (!m || !form) return;
+    stopReply();
     editingMsg = id;
     if (!view.querySelector('.r-edit-bar')) {
       form.insertAdjacentHTML('beforebegin', `<div class="r-edit-bar">${ICON.edit}<span>${T('Изменение сообщения')}</span><button type="button" class="r-iconbtn" data-s-msg-cancel aria-label="${T('Отмена')}">×</button></div>`);
@@ -2564,7 +2628,7 @@ export function setupSocial(ctx) {
       <form method="dialog" class="r-crop-box">
         <h2>${T('Модерация')}: ${userLabel(uid)}</h2>
         <div class="mod-acts">${acts.map(([label], n) => `<button type="button" class="btn" data-n="${n}">${T(label)}</button>`).join('')}</div>
-        <div class="r-crop-bar"><button class="btn">${T('Отмена')}</button></div>
+        <div class="r-crop-bar"><button class="btn" formnovalidate>${T('Отмена')}</button></div>
       </form>`;
     dlg.addEventListener('click', e => {
       const b = e.target.closest('[data-n]');
@@ -2697,7 +2761,7 @@ export function setupSocial(ctx) {
           ${PREM_TERMS.map(([id, label]) => `<button type="button" class="btn" data-term="${id}">${T(label)}</button>`).join('')}
           ${cur ? `<button type="button" class="btn danger" data-term="off">${T('Забрать Premium')}</button>` : ''}
         </div>
-        <div class="r-crop-bar"><button class="btn">${T('Отмена')}</button></div>
+        <div class="r-crop-bar"><button class="btn" formnovalidate>${T('Отмена')}</button></div>
       </form>`;
     dlg.addEventListener('click', e => {
       const b = e.target.closest('[data-term]');
@@ -3134,8 +3198,17 @@ export function setupSocial(ctx) {
     else if (d.sUnschedule) F().deleteDoc(ref('scheduled', d.sUnschedule)).then(() => ctx.toast(T('Отменено.'))).catch(fail);
     else if (d.sReact) openReactPicker(t, d.sReact);
     else if (d.sReactPick) react(d.mid, d.sReactPick);
-    else if (d.sMsgEdit) startMsgEdit(d.sMsgEdit);
-    else if (d.sMsgDel) deleteMsg(d.sMsgDel);
+    else if (d.sReactMore !== undefined) { const eggs = t.closest('.r-react-bar').querySelector('.eggs'); eggs.hidden = !eggs.hidden; }
+    else if (d.sMsgReply) { closePick(); startReply(d.sMsgReply); }
+    else if (d.sReplyCancel !== undefined) stopReply();
+    else if (d.sGoto) gotoMsg(d.sGoto);
+    else if (d.sMsgCopy) {
+      closePick();
+      const m = roomMsgs.find(x => x.id === d.sMsgCopy);
+      navigator.clipboard?.writeText(m?.text || '').then(() => ctx.toast(T('Текст скопирован.')), () => ctx.toast(T('Не получилось скопировать.')));
+    }
+    else if (d.sMsgEdit) { closePick(); startMsgEdit(d.sMsgEdit); }
+    else if (d.sMsgDel) { closePick(); deleteMsg(d.sMsgDel); }
     else if (d.sMsgCancel !== undefined) stopMsgEdit();
     else if (d.sGroupAdd !== undefined) addToGroup();
     else if (d.sGroupName !== undefined) renameGroup();

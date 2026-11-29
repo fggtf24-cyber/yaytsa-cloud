@@ -465,6 +465,8 @@ await no('стикер-яйцо без према', updateDoc(doc(alice, 'chats'
 await ok('стикер-яйцо с премом', updateDoc(doc(bob, 'chats', 'alice_bob', 'msgs', 'm1'), { 'reactions.bob': 'egg05' }));
 await ok('снять реакцию', updateDoc(doc(alice, 'chats', 'alice_bob', 'msgs', 'm1'), { 'reactions.alice': deleteField() }));
 const msg = (db, uid, text) => setDoc(doc(db, 'chats', 'alice_bob', 'msgs', `t${n}`), { from: uid, text, createdAt: serverTimestamp() });
+await ok('ответ на сообщение', setDoc(doc(alice, 'chats', 'alice_bob', 'msgs', 'r1'), { from: 'alice', text: 'да', createdAt: serverTimestamp(), reply: { id: 'm1', from: 'alice', text: 'hi' } }));
+await no('ответ с лишним полем', setDoc(doc(alice, 'chats', 'alice_bob', 'msgs', 'r2'), { from: 'alice', text: 'да', createdAt: serverTimestamp(), reply: { id: 'm1', from: 'alice', text: 'hi', x: 1 } }));
 await no('3000 символов без према', msg(alice, 'alice', 'я'.repeat(3000)));
 await ok('3000 символов с премом', msg(bob, 'bob', 'я'.repeat(3000)));
 await updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: '#12abEF' });

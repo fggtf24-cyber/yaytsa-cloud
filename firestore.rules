@@ -778,7 +778,12 @@ service cloud.firestore {
             || (str(request.resource.data.reactions[request.auth.uid], 1, 16)
               && (!request.resource.data.reactions[request.auth.uid].matches('^egg[0-9]{2}$') || myPrem())));
         allow create: if signedIn() && !restricted()
-          && request.resource.data.keys().hasOnly(['from', 'text', 'sticker', 'media', 'ratio', 'secs', 'parts', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 'sticker', 'media', 'ratio', 'secs', 'parts', 'createdAt', 'reply'])
+          // Ответ: цитата исходного сообщения { id, from, text } — только для показа, ничего не меняет у исходного.
+          && (!('reply' in request.resource.data)
+            || (request.resource.data.reply is map && request.resource.data.reply.keys().hasOnly(['id', 'from', 'text'])
+              && str(request.resource.data.reply.id, 1, 40) && str(request.resource.data.reply.from, 1, 128)
+              && str(request.resource.data.reply.text, 0, 200)))
           && request.resource.data.from == request.auth.uid
           && str(request.resource.data.text, 0, 4000)
           && (request.resource.data.text.size() <= 2000 || myPrem())

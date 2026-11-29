@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=97';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=74';
+import { EN, TERMS } from './i18n.js?v=99';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=75';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -801,6 +801,41 @@ async function pushApi(path, data) {
 document.addEventListener('click', async e => {
   const g = e.target.closest('[data-gift]');
   if (g) return giftDialog(g.dataset.gift);
+  const l = e.target.closest('[data-tg-link]');
+  if (l && !l.disabled) {
+    l.disabled = true;
+    const win = window.open('', '_blank');
+    try {
+      const r = await pushApi('/tg-link');
+      if (!r?.url) throw new Error(r?.error || 'no url');
+      if (win) win.location.href = r.url; else location.href = r.url;
+      toast(T('В Telegram нажмите «Запустить» — бот привяжет аккаунт и покажет цены.'));
+    } catch (err) {
+      console.error(err);
+      win?.close();
+      toast(T('Не получилось открыть бота. Попробуйте ещё раз.'));
+    }
+    l.disabled = false;
+    return;
+  }
+  const s = e.target.closest('[data-stars-buy]');
+  if (s && !s.disabled) {
+    s.disabled = true;
+    // Окно открываем сразу по клику, иначе браузер посчитает его всплывающим и не пустит.
+    const win = window.open('', '_blank');
+    try {
+      const r = await pushApi('/pay-stars', { plan: s.dataset.starsBuy, ...(s.dataset.to ? { to: s.dataset.to } : {}) });
+      if (!r?.url) throw new Error(r?.error || 'no url');
+      if (win) win.location.href = r.url; else location.href = r.url;
+      toast(T('Счёт открыт в Telegram. После оплаты Premium включится сам.'));
+    } catch (err) {
+      console.error(err);
+      win?.close();
+      toast(T('Не получилось открыть оплату звёздами. Попробуйте ещё раз.'));
+    }
+    s.disabled = false;
+    return;
+  }
   const b = e.target.closest('[data-prem-buy]');
   if (!b || b.disabled) return;
   b.disabled = true;
@@ -2162,6 +2197,18 @@ async function saveSeller(form) {
   say(T('Реквизиты сохранены. Они уже на страницах Premium и оферты.'), true);
 }
 const PLANS = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
+const TG_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3l-3.1 14.9c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-7.9c.4-.3-.1-.5-.6-.2L6.8 13.2 2.1 11.7c-1-.3-1-1 .2-1.5l18.3-7c.8-.3 1.6.2 1.3 1.1z"/></svg>';
+// Звёзды Telegram — для тех, у кого нет российской карты. Цены — те же, что в PLANS у сервера (stars).
+const STARS = { month: 75, year: 600, y3: 1500 };
+const starsRow = (bot = true) => `
+  <div class="prem-stars">
+    <span>${T('Нет российской карты? Оплатите звёздами Telegram:')}</span>
+    ${bot ? (user ? `<button type="button" class="btn tg-btn" data-tg-link>${TG_ICON}${T('Купить в Telegram')}</button>`
+      : `<a class="btn tg-btn" href="#account">${TG_ICON}${T('Войти и купить в Telegram')}</a>`) : ''}
+    ${bot ? `<small>${T('или сразу счётом:')}</small>` : ''}
+    <div>${PLANS.map(([id, , label]) => (user ? `<button type="button" class="btn" data-stars-buy="${id}">${STARS[id]} ⭐ <small>${T(label)}</small></button>`
+      : `<a class="btn" href="#account">${STARS[id]} ⭐ <small>${T(label)}</small></a>`)).join('')}</div>
+  </div>`;
 const sellerLines = () => [
   ['Исполнитель', SELLER.name && `${esc(SELLER.name)}, самозанятый (плательщик налога на профессиональный доход)`],
   ['ИНН', esc(SELLER.inn)],
@@ -2187,12 +2234,13 @@ function giftDialog(name = '') {
       <label class="field">${T('Кому')}<input name="who" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" required></label>
       <p class="r-hint" data-gift-who></p>
       <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
-      <p class="r-hint">${T('Другу придёт уведомление и плашка, что Premium от вас. Оплата картой или через СБП в ЮKassa.')}</p>
-      <div class="r-crop-bar"><button class="btn">${T('Отмена')}</button></div>
+      ${starsRow(false)}
+      <p class="r-hint">${T('Другу придёт уведомление и плашка, что Premium от вас. Оплата картой или через СБП в ЮKassa либо звёздами Telegram.')}</p>
+      <div class="r-crop-bar"><button class="btn" formnovalidate>${T('Отмена')}</button></div>
     </form>`;
   const who = dlg.querySelector('[name=who]');
   const hint = dlg.querySelector('[data-gift-who]');
-  const btns = [...dlg.querySelectorAll('[data-prem-buy]')];
+  const btns = [...dlg.querySelectorAll('[data-prem-buy], [data-stars-buy]')];
   let n = 0;
   const check = async () => {
     const my = ++n;
@@ -2267,6 +2315,7 @@ function renderPremium() {
       </header>
       <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
       <p class="prem-small">${T(user ? 'Цена фиксированная, НДС не облагается. Автопродления нет: деньги списываются один раз за выбранный срок.' : 'Чтобы купить, войдите в аккаунт: Premium привязывается к нему. Цена фиксированная, автопродления нет.')}</p>
+      ${starsRow()}
       ${user ? `<button type="button" class="btn prem-giftbtn" data-gift="">🎁 ${T('Подарить другу')}</button>` : ''}
       <h2 class="prem-h2">${T('Что входит')}</h2>
       <ul class="perks">${list.map(([id, title, desc], i) => `
@@ -2279,6 +2328,7 @@ function renderPremium() {
       <div class="terms prem-legal">
         <h2>${T('Как получить')}</h2>
         <p>${T('Нажмите на срок и оплатите картой или через СБП на странице ЮKassa. Premium включится в вашем аккаунте сразу после оплаты, обычно за минуту, и придёт уведомление. Цвет, рамку и статус настраивают в «Редактировании профиля». Если Premium не включился в течение часа, напишите нам: включим вручную или вернём деньги.')}</p>
+        <p>${T('Из другой страны можно оплатить звёздами Telegram: счёт откроется в Telegram, Premium включится так же сам. Возврат звёзд — тоже в течение 14 дней, через нашу почту.')}</p>
         <h2>${T('Возврат')}</h2>
         <p>${T('В течение 14 дней после оплаты вернём деньги полностью, без объяснения причин: напишите на почту ниже.')}</p>
         <h2>${T('Контакты и реквизиты')}</h2>
@@ -2353,6 +2403,7 @@ function renderOffer() {
       ${s('3. Стоимость и оплата',
         `Стоимость: ${prices}. Цена фиксированная, НДС не облагается в связи с применением налога на профессиональный доход.`,
         'Оплата проходит через сервис ЮKassa банковской картой или через СБП. Данные карты обрабатывает ЮKassa, Исполнитель их не получает. Чек формируется в приложении «Мой налог».',
+        `Также можно оплатить внутренней валютой Telegram — звёздами (Telegram Stars) через бота Яйца Cloud: ${PLANS.map(([id, , label]) => `${label} — ${STARS[id]} звёзд`).join('; ')}. Оплата звёздами проходит по правилам Telegram, возврат — звёздами в течение 14 дней по запросу на почту Исполнителя.`,
         'Автоматического продления и повторных списаний нет: каждый срок оплачивается отдельно.')}
       ${s('4. Порядок оказания услуги',
         'Услуга оказывается в электронном виде. Premium подключается автоматически к аккаунту, из которого оформлена оплата, сразу после подтверждения платежа, обычно в течение нескольких минут. Заказчик получает уведомление на сайте.',

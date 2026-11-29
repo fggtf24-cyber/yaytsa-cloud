@@ -1546,3 +1546,47 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .perk-gift { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 34px; padding: 14px 18px; border-radius: 14px; background: var(--panel); border: 2px solid #EAD9B8; }
 .perk-gift b { font-size: 15px; }
 .perk-gift small { font-size: 12px; color: var(--sub); }
+
+/* Меню сообщения как в Telegram: реакции сверху, действия ниже */
+.r-msg-acts .r-iconbtn { font-size: 18px; line-height: 1; }
+.r-react-pick { padding: 0; gap: 6px; background: none; border: 0; box-shadow: none; max-width: min(380px, calc(100vw - 16px)); }
+.r-react-bar { padding: 6px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px var(--shadow); display: flex; flex-direction: column; gap: 6px; }
+.r-react-bar .r-react-row button.on { background: rgba(20, 115, 230, .2); }
+.r-react-more { color: var(--sub); font-size: 16px !important; }
+.r-ctx { align-self: flex-start; min-width: 200px; padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px var(--shadow); display: flex; flex-direction: column; }
+.r-ctx-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; font-size: 14px; }
+.r-ctx-item:hover, .r-ctx-item:focus-visible { background: var(--pill); }
+.r-ctx-item svg { color: var(--sub); flex: none; }
+.r-ctx-item.danger, .r-ctx-item.danger svg { color: #FF6B6B; }
+/* Цитата в ответе */
+.r-quote { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; margin: 2px 0 4px; padding: 3px 8px; border: 0; border-left: 3px solid var(--link); border-radius: 4px; background: rgba(255, 255, 255, .08); color: inherit; text-align: left; font-size: 13px; cursor: pointer; }
+.r-msg.mine .r-quote { border-left-color: #fff; background: rgba(255, 255, 255, .16); }
+.r-quote b { color: var(--link); font-size: 12px; }
+.r-msg.mine .r-quote b { color: #fff; }
+.r-quote span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }
+.r-reply-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-msg.flash .r-bubble { outline: 2px solid var(--link); outline-offset: 2px; transition: outline-color .3s; }
+
+/* Реакции внутри пузыря, как в Telegram: пилюля с эмодзи и аватарками, время справа */
+.r-bubble .r-reacts { display: inline-flex; margin: 4px 6px 0 0; vertical-align: bottom; }
+.r-bubble .r-react { padding: 2px 4px 2px 7px; gap: 3px; border: 0; background: rgba(255, 255, 255, .1); }
+.r-msg.mine .r-bubble .r-react { background: rgba(255, 255, 255, .22); color: #fff; }
+.r-bubble .r-react.on { background: var(--link); color: #fff; }
+.r-msg.mine .r-bubble .r-react.on { background: #fff; color: var(--accent); }
+.r-bubble .r-react span { color: inherit; }
+.r-react-who { display: inline-flex; }
+.r-react-who .r-ava { --s: 18px !important; font-size: 9px; box-shadow: 0 0 0 1.5px var(--pill); }
+.r-msg.mine .r-react-who .r-ava { box-shadow: 0 0 0 1.5px var(--accent); }
+.r-react-who .r-ava + .r-ava { margin-left: -6px; }
+.r-react-who .r-ava::before { display: none; }
+
+/* Звёзды Telegram */
+.prem-stars { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--sub); font-size: 13px; text-align: center; }
+.prem-stars > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.prem-stars .btn { display: inline-flex; align-items: center; gap: 6px; }
+.prem-stars .btn small { color: var(--sub); font-weight: 400; }
+.gift-box .prem-stars { margin: 4px 0; }
+
+.tg-btn { display: inline-flex; align-items: center; gap: 8px; background: #2AABEE; border-color: #2AABEE; color: #fff; font-weight: 600; }
+.tg-btn:hover { background: #229ED9; border-color: #229ED9; color: #fff; }
+.prem-stars small { color: var(--faint); }
