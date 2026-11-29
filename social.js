@@ -2602,14 +2602,16 @@ export function setupSocial(ctx) {
   const canRestrict = uid => ctx.isStaff && uid !== me() && !isAdminUid(uid) && (ctx.isAdmin || !isModUid(uid));
 
   function modMenu(uid) {
-    if (!ctx.isStaff || uid === me() || isAdminUid(uid)) return '';
+    if (!ctx.isStaff || uid === me()) return '';
+    // Другого админа не ограничивают и не назначают модератором, но Premium ему выдать можно.
+    if (isAdminUid(uid) && !ctx.isAdmin) return '';
     if (!canRestrict(uid) && !ctx.isAdmin) return '';
     return `
       <details class="r-menu">
         <summary class="r-pill ghost">${T('Модерация')}</summary>
         <div class="r-menu-list">
           ${!canRestrict(uid) ? '' : banOf(uid) ? `<button type="button" data-s-unrestrict="${esc(uid)}">${T('Снять ограничение')}</button>` : `<button type="button" class="r-menu-danger" data-s-restrict="${esc(uid)}">${T('Отстранить или забанить…')}</button>`}
-          ${ctx.isAdmin ? `<button type="button" data-s-mod="${esc(uid)}">${T(isModUid(uid) ? 'Снять модератора' : 'Сделать модератором')}</button>` : ''}
+          ${ctx.isAdmin && !isAdminUid(uid) ? `<button type="button" data-s-mod="${esc(uid)}">${T(isModUid(uid) ? 'Снять модератора' : 'Сделать модератором')}</button>` : ''}
           ${ctx.isAdmin && people.get(uid) ? `<button type="button" data-s-prem="${esc(uid)}">${T(premOf(uid) ? 'Premium: продлить или забрать…' : 'Выдать Premium…')}</button>` : ''}
         </div>
       </details>`;
