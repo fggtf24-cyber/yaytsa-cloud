@@ -38,7 +38,7 @@ const EMOJI = '😀 😂 🤣 😅 😊 😍 🥰 😘 😎 🤩 🤔 😏 🙄 
 // В выборе пак egg01..egg51 (.webp); старые .svg остаются, чтобы показывались уже отправленные.
 const STICKERS = Array.from({ length: 51 }, (_, i) => `egg${String(i + 1).padStart(2, '0')}`);
 const OLD_STICKERS = ['happy', 'laugh', 'love', 'cool', 'wink', 'party', 'think', 'shock', 'cry', 'angry', 'sleepy', 'dead'];
-// Яйца Premium: цвета ника (те же, что у яиц-аватарок) и рамки аватарки. id совпадают со списками в firestore.rules.
+// Яйца Prime: цвета ника (те же, что у яиц-аватарок) и рамки аватарки. id совпадают со списками в firestore.rules.
 const NAME_COLORS = [['blue', '#6FA8FF'], ['orange', '#FFB347'], ['violet', '#A58BFF'], ['pink', '#FF6F91'], ['mint', '#6BE3B4'], ['sky', '#5ED0F0'], ['coral', '#FF8A5B'], ['gold', '#FFC531'], ['rainbow', '']];
 const FRAMES = ['shell'];
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -196,10 +196,10 @@ export function setupSocial(ctx) {
   // Фото: без према до 1280 px, с премом HD до 2560 px. Документ в базе — до 1 МиБ, поэтому строка до 780 КБ.
   let photoNoted = false;
   const photoOpts = () => (isPrem() ? { max: 2560, limit: 780000 } : {
-    shrunk: () => { if (!photoNoted) { photoNoted = true; upsell(T('Фото сжато до 1280 px. С Premium фото уходят в HD — до 2560 px.')); } },
+    shrunk: () => { if (!photoNoted) { photoNoted = true; upsell(T('Фото сжато до 1280 px. С Prime фото уходят в HD — до 2560 px.')); } },
   });
 
-  // Плашка «С Premium больше»: внизу экрана, с кнопкой на витрину. Премиуму не показываем.
+  // Плашка «С Prime больше»: внизу экрана, с кнопкой на витрину. Премиуму не показываем.
   function upsell(text) {
     if (isPrem()) return ctx.toast(text);
     document.getElementById('up-bar')?.remove();
@@ -209,7 +209,7 @@ export function setupSocial(ctx) {
     bar.setAttribute('role', 'status');
     bar.innerHTML = `
       <span class="prem-bar-egg" aria-hidden="true"><img src="assets/stickers/egg07.webp" alt=""></span>
-      <span class="prem-bar-text"><b>${T('Нужно больше? Есть Premium')}</b><small>${esc(text)}</small></span>
+      <span class="prem-bar-text"><b>${T('Нужно больше? Есть Prime')}</b><small>${esc(text)}</small></span>
       <a class="btn primary" href="#premium" data-up-x>${T('Подробнее')}</a>
       <button type="button" class="prem-bar-x" data-up-x aria-label="${T('Закрыть')}">✕</button>`;
     bar.addEventListener('click', e => { if (e.target.closest('[data-up-x]')) bar.remove(); });
@@ -219,7 +219,7 @@ export function setupSocial(ctx) {
   }
   const nm = uid => deco(uid, esc(shownName(uid)));
   // У админов значка нет: рядом и так «Админ», а прем у них по умолчанию.
-  const premTag = uid => (premOf(uid) && !isAdminUid(uid) ? ` <span class="r-tag prem" title="${premOf(uid).until ? T('Premium до {date}', { date: day(premOf(uid).until) }) : T('Premium навсегда')}">Premium</span>` : '');
+  const premTag = uid => (premOf(uid) && !isAdminUid(uid) ? ` <span class="r-tag prem" title="${premOf(uid).until ? T('Prime до {date}', { date: day(premOf(uid).until) }) : T('Prime навсегда')}">Prime</span>` : '');
 
   // Шапка профиля: своя картинка поверх цвета логотипа.
   function bannerStyle(uid) {
@@ -531,7 +531,7 @@ export function setupSocial(ctx) {
       const room = imgLimit() - list.children.length;
       if (files.length > room) {
         if (isPrem()) ctx.toast(T('В посте можно до {n} фото.', { n: imgLimit() }));
-        else upsell(T('Без Premium в посте до 10 фото. С Premium — до 20.'));
+        else upsell(T('Без Prime в посте до 10 фото. С Prime — до 20.'));
       }
       for (const f of files.slice(0, Math.max(room, 0))) {
         try { list.insertAdjacentHTML('beforeend', attachItem(await fileToImage(f, photoOpts()))); }
@@ -1369,7 +1369,7 @@ export function setupSocial(ctx) {
         <div class="r-phead-actions">
           ${isMe
             ? `<a class="r-pill ghost" href="#account">${T('Изменить профиль')}</a>`
-            : `${followBtn(uid)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Premium')}" aria-label="${T('Подарить Premium')}">🎁</button>${modMenu(uid)}`}
+            : `${followBtn(uid)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Prime')}" aria-label="${T('Подарить Prime')}">🎁</button>${modMenu(uid)}`}
           <span class="r-sub">${T('Подписчики')}: <b>${fmt(ins.length)}</b> · ${T('Подписки')}: <b>${fmt(outs.length)}</b></span>
         </div>
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
@@ -2159,7 +2159,7 @@ export function setupSocial(ctx) {
       form.querySelector('[data-rec-time]').textContent = clock(secs);
       if (secs >= voiceLimit()) {
         finishRecording(true);
-        if (!isPrem()) upsell(T('Голосовое без Premium — до 2 минут. С Premium — до 10.'));
+        if (!isPrem()) upsell(T('Голосовое без Prime — до 2 минут. С Prime — до 10.'));
       }
     }, 250);
     recorder = r;
@@ -2238,7 +2238,7 @@ export function setupSocial(ctx) {
     if (stick || !roomMsgs.length) box.scrollTop = box.scrollHeight;
   }
 
-  /* ---------- Отложенные сообщения и посты (Premium) ---------- */
+  /* ---------- Отложенные сообщения и посты (Prime) ---------- */
 
   // Свои запланированные лежат в scheduled/<id>; публикует их сервер, когда подходит время.
   let scheduled = [];
@@ -2306,7 +2306,7 @@ export function setupSocial(ctx) {
 
   async function scheduleChat(form) {
     if (needAccount() || !roomId) return;
-    if (!isPrem()) return upsell(T('Отложенные сообщения — с Premium: напишите сейчас, а уйдёт в нужное время.'));
+    if (!isPrem()) return upsell(T('Отложенные сообщения — с Prime: напишите сейчас, а уйдёт в нужное время.'));
     const input = form.elements.text;
     const text = input.value.trim();
     if (!text) return ctx.toast(T('Сначала напишите сообщение.'));
@@ -2324,7 +2324,7 @@ export function setupSocial(ctx) {
 
   async function schedulePost(form) {
     if (needAccount()) return;
-    if (!isPrem()) return upsell(T('Отложенные посты — с Premium: выйдут в ленту в нужное время.'));
+    if (!isPrem()) return upsell(T('Отложенные посты — с Prime: выйдут в ленту в нужное время.'));
     const { title, body, tag } = Object.fromEntries(new FormData(form));
     if (!title.trim()) return ctx.toast(T('Напишите заголовок.'));
     if (form.querySelector('[name=image]')?.value) return ctx.toast(T('Отложить можно только пост без фото.'));
@@ -2343,7 +2343,7 @@ export function setupSocial(ctx) {
 
   /* ---------- Реакции на сообщения, как в Telegram ---------- */
 
-  // reactions: { uid: эмодзи или id стикера-яйца }. Одна реакция на человека. Стикеры-яйца — только с Premium.
+  // reactions: { uid: эмодзи или id стикера-яйца }. Одна реакция на человека. Стикеры-яйца — только с Prime.
   const REACTIONS = ['👍', '❤️', '🔥', '😂', '😮', '😢', '🎉', '🥚'];
   const PREM_REACTIONS = STICKERS.slice(0, 16);
   const reactIcon = v => (stickerSrc(v) ? `<img src="${stickerSrc(v)}" alt="">` : esc(v));
@@ -2376,7 +2376,7 @@ export function setupSocial(ctx) {
         <div class="r-react-row">${REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}"${m.reactions?.[me()] === v ? ' class="on"' : ''}>${v}</button>`).join('')}
           <button type="button" class="r-react-more" data-s-react-more aria-label="${T('Ещё реакции')}">⌄</button></div>
         <div class="r-react-row eggs${isPrem() ? '' : ' locked'}" hidden>${PREM_REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}"><img src="${stickerSrc(v)}" alt="" loading="lazy"></button>`).join('')}
-          ${isPrem() ? '' : `<small class="r-react-lock">${T('Реакции стикерами-яйцами — с Premium')}</small>`}</div>
+          ${isPrem() ? '' : `<small class="r-react-lock">${T('Реакции стикерами-яйцами — с Prime')}</small>`}</div>
       </div>
       <div class="r-ctx">
         ${item('data-s-msg-reply', ICON.reply, 'Ответить')}
@@ -2418,7 +2418,7 @@ export function setupSocial(ctx) {
     document.getElementById('react-pick')?.remove();
     const m = roomMsgs.find(x => x.id === mid);
     if (!m || needAccount()) return;
-    if (stickerSrc(v) && !isPrem()) return upsell(T('Реакции стикерами-яйцами — только с Premium.'));
+    if (stickerSrc(v) && !isPrem()) return upsell(T('Реакции стикерами-яйцами — только с Prime.'));
     const same = m.reactions?.[me()] === v;
     m.reactions = { ...(m.reactions || {}) };
     if (same) delete m.reactions[me()]; else m.reactions[me()] = v;
@@ -2486,7 +2486,7 @@ export function setupSocial(ctx) {
     const caption = !sticker && media?.kind !== 'voice'; // текст из строки ввода уходит с сообщением или как подпись к фото
     const text = caption ? input.value.trim() : '';
     if (!text && !extra) return;
-    if (text.length > textLimit()) return upsell(T('Сообщение без Premium — до 2000 символов, у вас {n}. С Premium — до 4000.', { n: text.length }));
+    if (text.length > textLimit()) return upsell(T('Сообщение без Prime — до 2000 символов, у вас {n}. С Prime — до 4000.', { n: text.length }));
     if (caption) { input.value = ''; setDraft(`chat:${roomId}`, null); sendTyping(''); }
     try {
       const batch = F().writeBatch(ctx.db);
@@ -2551,7 +2551,7 @@ export function setupSocial(ctx) {
     const m = roomMsgs.find(x => x.id === id);
     if (!m || !text) return;
     if (text === m.text) return stopMsgEdit();
-    if (text.length > textLimit()) return upsell(T('Сообщение без Premium — до 2000 символов, у вас {n}. С Premium — до 4000.', { n: text.length }));
+    if (text.length > textLimit()) return upsell(T('Сообщение без Prime — до 2000 символов, у вас {n}. С Prime — до 4000.', { n: text.length }));
     try {
       const batch = F().writeBatch(ctx.db);
       batch.update(ref('chats', roomId, 'msgs', id), { text, edited: F().serverTimestamp() });
@@ -2604,7 +2604,7 @@ export function setupSocial(ctx) {
 
   function modMenu(uid) {
     if (!ctx.isStaff || uid === me()) return '';
-    // Другого админа не ограничивают и не назначают модератором, но Premium ему выдать можно.
+    // Другого админа не ограничивают и не назначают модератором, но Prime ему выдать можно.
     if (isAdminUid(uid) && !ctx.isAdmin) return '';
     if (!canRestrict(uid) && !ctx.isAdmin) return '';
     return `
@@ -2613,7 +2613,7 @@ export function setupSocial(ctx) {
         <div class="r-menu-list">
           ${!canRestrict(uid) ? '' : banOf(uid) ? `<button type="button" data-s-unrestrict="${esc(uid)}">${T('Снять ограничение')}</button>` : `<button type="button" class="r-menu-danger" data-s-restrict="${esc(uid)}">${T('Отстранить или забанить…')}</button>`}
           ${ctx.isAdmin && !isAdminUid(uid) ? `<button type="button" data-s-mod="${esc(uid)}">${T(isModUid(uid) ? 'Снять модератора' : 'Сделать модератором')}</button>` : ''}
-          ${ctx.isAdmin && people.get(uid) ? `<button type="button" data-s-prem="${esc(uid)}">${T(premOf(uid) ? 'Premium: продлить или забрать…' : 'Выдать Premium…')}</button>` : ''}
+          ${ctx.isAdmin && people.get(uid) ? `<button type="button" data-s-prem="${esc(uid)}">${T(premOf(uid) ? 'Prime: продлить или забрать…' : 'Выдать Prime…')}</button>` : ''}
         </div>
       </details>`;
   }
@@ -2623,7 +2623,7 @@ export function setupSocial(ctx) {
     const acts = [
       ...(!canRestrict(uid) ? [] : banOf(uid) ? [['Снять ограничение', () => unrestrict(uid)]] : [['Отстранить или забанить…', () => restrict(uid)]]),
       ...(ctx.isAdmin && handle(uid) ? [[isModUid(uid) ? 'Снять модератора' : 'Сделать модератором', () => toggleMod(uid)]] : []),
-      ...(ctx.isAdmin && people.get(uid) ? [[premOf(uid) ? 'Premium: продлить или забрать…' : 'Выдать Premium…', () => premiumChooser(uid)]] : []),
+      ...(ctx.isAdmin && people.get(uid) ? [[premOf(uid) ? 'Prime: продлить или забрать…' : 'Выдать Prime…', () => premiumChooser(uid)]] : []),
     ];
     const dlg = document.createElement('dialog');
     dlg.className = 'r-crop r-ask';
@@ -2750,7 +2750,7 @@ export function setupSocial(ctx) {
     } catch (e) { fail(e); }
   }
 
-  // Админ выдаёт Premium на месяц, год или навсегда. Человеку приходит уведомление, сайт показывает ему плашку.
+  // Админ выдаёт Prime на месяц, год или навсегда. Человеку приходит уведомление, сайт показывает ему плашку.
   const PREM_TERMS = [['month', 'На месяц', 30 * 864e5], ['year', 'На год', 365 * 864e5], ['forever', 'Навсегда', 0]];
   function premiumChooser(uid) {
     const cur = premOf(uid);
@@ -2758,11 +2758,11 @@ export function setupSocial(ctx) {
     dlg.className = 'r-crop r-ask';
     dlg.innerHTML = `
       <form method="dialog" class="r-crop-box">
-        <h2>${T('Premium для {who}', { who: userLabel(uid) })}</h2>
+        <h2>${T('Prime для {who}', { who: userLabel(uid) })}</h2>
         ${cur ? `<p class="empty">${cur.until ? T('Сейчас: до {date}', { date: day(cur.until) }) : T('Сейчас: навсегда')}</p>` : ''}
         <div class="mod-acts">
           ${PREM_TERMS.map(([id, label]) => `<button type="button" class="btn" data-term="${id}">${T(label)}</button>`).join('')}
-          ${cur ? `<button type="button" class="btn danger" data-term="off">${T('Забрать Premium')}</button>` : ''}
+          ${cur ? `<button type="button" class="btn danger" data-term="off">${T('Забрать Prime')}</button>` : ''}
         </div>
         <div class="r-crop-bar"><button class="btn" formnovalidate>${T('Отмена')}</button></div>
       </form>`;
@@ -2786,7 +2786,7 @@ export function setupSocial(ctx) {
     const d = await F().getDoc(ref('profiles', uid));
     remember(uid, d.exists() ? d.data() : null);
     if (t && uid !== me()) ctx.notify('premium', '', uid, '', term);
-    ctx.toast(T(t ? 'Premium выдан.' : 'Premium забран.'));
+    ctx.toast(T(t ? 'Prime выдан.' : 'Prime забран.'));
     ctx.render();
   }
 
@@ -2798,7 +2798,7 @@ export function setupSocial(ctx) {
     if (ctx.route().name === 'account') ctx.render();
   }
 
-  // Админам Premium навсегда: при входе админ сам ставит его себе, если ещё нет.
+  // Админам Prime навсегда: при входе админ сам ставит его себе, если ещё нет.
   async function ensureAdminPremium() {
     if (!pub || pub.premium?.until === null) return;
     await F().updateDoc(ref('profiles', me()), { premium: { until: null, by: me(), at: F().serverTimestamp() } });
@@ -2855,20 +2855,20 @@ export function setupSocial(ctx) {
       </section>`;
   }
 
-  // Яйца Premium в редактировании профиля: сохраняется сразу, как приватность.
+  // Яйца Prime в редактировании профиля: сохраняется сразу, как приватность.
   const FRAME_NAMES = { shell: 'Скорлупа' };
   const BUY = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
   const STATUS_EMOJI = ['🥚', '🐣', '🍳', '🔥', '✨', '💯', '🚀', '🎧', '🎬', '💻', '🎮', '😴', '🤒', '🏖️', '❤️', '👑'];
   function premiumFields() {
     if (!pub) return '';
     const prem = premOf(me());
-    const head = `<div class="edit-title"><h2>${T('Яйца Premium')}</h2><p>${prem ? (prem.until ? T('Действует до {date}. Сохраняется сразу.', { date: day(prem.until) }) : T('Навсегда. Сохраняется сразу.')) : T('Цвет ника, рамка аватарки и статус рядом с именем.')}</p></div>`;
+    const head = `<div class="edit-title"><h2>${T('Яйца Prime')}</h2><p>${prem ? (prem.until ? T('Действует до {date}. Сохраняется сразу.', { date: day(prem.until) }) : T('Навсегда. Сохраняется сразу.')) : T('Цвет ника, рамка аватарки и статус рядом с именем.')}</p></div>`;
     // Купить или продлить: оплата через ЮKassa, прем ставит сервер после оплаты. Навсегда — продлевать нечего.
     const buy = prem && !prem.until ? '' : `
       <div class="prem-buy">
         ${BUY.map(([id, rub, label]) => `<button type="button" class="prem-plan${id === 'year' ? ' best' : ''}" data-prem-buy="${id}"><b>${rub} ₽</b><small>${T(label)}</small>${id === 'year' ? `<span>${T('выгодно')}</span>` : ''}</button>`).join('')}
       </div>
-      <p class="r-hint">${T(prem ? 'Новый срок добавится к текущему. Оплата картой или через СБП в ЮKassa.' : 'Оплата картой или через СБП в ЮKassa. Premium включится сразу после оплаты.')}</p>`;
+      <p class="r-hint">${T(prem ? 'Новый срок добавится к текущему. Оплата картой или через СБП в ЮKassa.' : 'Оплата картой или через СБП в ЮKassa. Prime включится сразу после оплаты.')}</p>`;
     if (!prem) return `<section class="edit-card prem-card">${head}<div class="edit-fields">${buy}</div></section>`;
     const cur = (k) => pub[k] || '';
     const status = cur('status');
