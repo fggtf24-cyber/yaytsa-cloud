@@ -1596,6 +1596,10 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .prem-giftbtn { align-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--link); font-weight: 600; }
 .prem-giftbtn:hover { background: var(--pill); }
 
-.prem-plan.mini.sub { width: 100%; flex-direction: row; justify-content: space-between; gap: 12px; padding: 11px 14px; border-color: #2AABEE; text-align: left; }
-.prem-plan.mini.sub small { text-align: right; }
-@media (max-width: 520px) { .prem-plan.mini.sub { flex-direction: column; align-items: flex-start; } .prem-plan.mini.sub small { text-align: left; } }
+
+/* Подписка — четвёртая карточка того же размера, бейдж на месте «выгодно» */
+.prem-stars .prem-buy.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
+@media (max-width: 560px) { .prem-stars .prem-buy.four { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } }
+.prem-plan.mini.sub { border-color: #2AABEE; }
+.prem-plan.mini.sub span { background: #2AABEE; color: #fff; }
+.prem-stars-note { color: var(--faint); font-size: 12px; text-align: center; }

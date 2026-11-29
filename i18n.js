@@ -853,6 +853,8 @@ export const EN = {
   'Подписка на месяц': 'Monthly subscription',
   'Цена фиксированная, НДС не облагается. Оплата в рублях — разовая, без автопродления.': 'Fixed price, no VAT. Ruble payments are one-off, no auto-renewal.',
   'Чтобы купить, войдите в аккаунт: Premium привязывается к нему. Цена фиксированная, оплата в рублях — без автопродления.': 'Sign in to buy: Premium is tied to your account. Fixed price, ruble payments do not auto-renew.',
+  'каждый месяц': 'every month',
+  'Подписка продлевается сама каждые 30 дней, отменить можно в любой момент в Telegram.': 'The subscription renews by itself every 30 days, cancel any time in Telegram.',
 };
 
 

@@ -1,4 +1,4 @@
-import { EN, TERMS } from './i18n.js?v=101';
+import { EN, TERMS } from './i18n.js?v=102';
 import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=75';
 import { openImage } from './viewer.js?v=1';
 
@@ -2208,7 +2208,10 @@ const starsRow = (bot = true) => {
       : `<a class="prem-plan mini" href="#account">${inner}</a>`;
   };
   // Подписка: Telegram сам списывает 75 ⭐ каждые 30 дней. Дарить её нельзя, поэтому в окне подарка её нет.
-  const subInner = `<b>🔁 ${STARS.sub} <i class="star" aria-hidden="true">⭐</i> ${T('в месяц')}</b><small>${T('Подписка: продлевается сама, отменить можно в Telegram')}</small>`;
+  const subInner = `<b>${STARS.sub} <i class="star" aria-hidden="true">⭐</i></b><small>${T('каждый месяц')}</small><span>${T('подписка')}</span>`;
+  const sub = !bot ? '' : user
+    ? `<button type="button" class="prem-plan mini sub" data-stars-buy="sub" title="${T('Подписка: продлевается сама, отменить можно в Telegram')}">${subInner}</button>`
+    : `<a class="prem-plan mini sub" href="#account">${subInner}</a>`;
   return `
   <section class="prem-stars">
     <div class="prem-stars-head">
@@ -2216,8 +2219,8 @@ const starsRow = (bot = true) => {
       ${bot ? (user ? `<button type="button" class="btn tg-btn" data-tg-link>${TG_ICON}${T('Купить в Telegram')}</button>`
         : `<a class="btn tg-btn" href="#account">${TG_ICON}${T('Войти')}</a>`) : ''}
     </div>
-    ${bot ? (user ? `<button type="button" class="prem-plan mini sub" data-stars-buy="sub">${subInner}</button>` : `<a class="prem-plan mini sub" href="#account">${subInner}</a>`) : ''}
-    <div class="prem-buy">${PLANS.map(cell).join('')}</div>
+    <div class="prem-buy${bot ? ' four' : ''}">${sub}${PLANS.map(cell).join('')}</div>
+    ${bot ? `<small class="prem-stars-note">${T('Подписка продлевается сама каждые 30 дней, отменить можно в любой момент в Telegram.')}</small>` : ''}
   </section>`;
 };
 const sellerLines = () => [
