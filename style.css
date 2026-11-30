@@ -1266,11 +1266,11 @@ html { -webkit-tap-highlight-color: transparent; }
 
 /* Свои сообщения: «Изменить» и «Удалить» появляются при наведении, рядом с пузырём. */
 .r-msg-main { position: relative; }
-.r-msg-acts { position: absolute; top: 50%; right: calc(100% + 4px); transform: translateY(-50%); display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
-.r-msg:hover .r-msg-acts, .r-msg-acts:focus-within { opacity: 1; }
+.r-msg-acts { position: absolute; top: 50%; right: calc(100% + 4px); transform: translateY(-50%); display: flex; gap: 2px; opacity: 0; pointer-events: none; transition: opacity .15s; }
+/* ⋯ у сообщения только для клавиатуры: мышью — правый клик, на телефоне — долгое нажатие */
+.r-msg-acts:focus-within { opacity: 1; pointer-events: auto; }
 .r-msg-acts .r-iconbtn { width: 28px; height: 28px; color: var(--sub); }
 .r-msg-acts .r-iconbtn:hover { color: var(--text); }
-@media (hover: none) { .r-msg-acts { opacity: 1; position: static; transform: none; align-self: flex-end; } }
 .r-edit-bar { display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); max-width: 600px; margin: 0 auto 6px; padding: 6px 6px 6px 14px; border-left: 2px solid var(--accent); color: var(--sub); font-size: 13px; }
 .r-edit-bar svg { color: var(--accent); flex: none; }
 .r-edit-bar span { flex: 1; }
