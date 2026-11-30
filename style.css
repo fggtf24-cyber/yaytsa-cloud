@@ -1605,3 +1605,9 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .prem-plan.mini.sub { border-color: #2AABEE; }
 .prem-plan.mini.sub span { background: #2AABEE; color: #fff; }
 .prem-stars-note { color: var(--faint); font-size: 12px; text-align: center; }
+
+/* Prime в профиле — маленькое яйцо у ника, как на странице Яйца Prime */
+.r-prem-egg { display: inline-block; vertical-align: middle; width: 15px; height: 19px; margin: -3px 0 0 7px; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  background: radial-gradient(circle at 34% 28%, #fff 0 12%, transparent 13%), linear-gradient(160deg, #FFF6E4, #EAD9B8 55%, #C9AE7E);
+  box-shadow: 0 0 0 2px rgba(234, 217, 184, .25), 0 0 10px rgba(234, 217, 184, .35); }
+html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }

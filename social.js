@@ -219,7 +219,7 @@ export function setupSocial(ctx) {
   }
   const nm = uid => deco(uid, esc(shownName(uid)));
   // У админов значка нет: рядом и так «Админ», а прем у них по умолчанию.
-  const premTag = uid => (premOf(uid) && !isAdminUid(uid) ? ` <span class="r-tag prem" title="${premOf(uid).until ? T('Prime до {date}', { date: day(premOf(uid).until) }) : T('Prime навсегда')}">Prime</span>` : '');
+  const premTag = uid => (premOf(uid) && !isAdminUid(uid) ? ` <span class="r-prem-egg" role="img" aria-label="Prime" title="${premOf(uid).until ? T('Prime до {date}', { date: day(premOf(uid).until) }) : T('Prime навсегда')}"></span>` : '');
 
   // Шапка профиля: своя картинка поверх цвета логотипа.
   function bannerStyle(uid) {
@@ -1361,8 +1361,8 @@ export function setupSocial(ctx) {
             ${isOnline(lastSeen, isMe, seen.away) ? `<span class="r-online" role="img" title="${T('В сети')}" aria-label="${T('В сети')}"></span>` : ''}
           </div>
           <div class="r-phead-text">
-            <h1>${deco(uid, esc(p.name || p.username))}${roleTags(uid)}${premTag(uid)}</h1>
-            <p class="r-sub">@${esc(p.username)}${!isOnline(lastSeen, isMe, seen.away) && ms(lastSeen) ? `<span class="r-dot">•</span><span>${T('Был(а) в сети {when}', { when: ago(lastSeen) })}</span>` : ''}${!isMe && followers.has(uid) ? ` <span class="r-tag">${T('подписан(а) на вас')}</span>` : ''}</p>
+            <h1>${deco(uid, esc(p.name || p.username))}${premTag(uid)}${roleTags(uid)}</h1>
+            <p class="r-sub">@${esc(p.username)}${!isOnline(lastSeen, isMe, seen.away) && ms(lastSeen) ? `<span class="r-dot">•</span><span>${T('Был(а) в сети {when}', { when: ago(lastSeen) })}</span>` : ''}${!isMe && followers.has(uid) ? `<span class="r-dot">•</span><span>${T('подписан(а) на вас')}</span>` : ''}</p>
           </div>
           ${netLinks(uid)}
         </header>
