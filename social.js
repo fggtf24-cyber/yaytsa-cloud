@@ -267,6 +267,9 @@ export function setupSocial(ctx) {
   // Границу ставим по координатам #view, а не обрезкой clip-path: обрезка по предку у fixed-слоя
   // заставляет браузер перерисовывать его при каждой прокрутке — отсюда подёргивание.
   function placeSkin() {
+    // Цвет Liquid Glass нужен и кнопкам голосов, поэтому кладём его на всю страницу, а не только на фон.
+    const th = view.querySelector(':scope > .r-skin')?.style.getPropertyValue('--th');
+    if (th) view.style.setProperty('--th', th); else view.style.removeProperty('--th');
     if (!view.querySelector(':scope > .r-skin .r-skin-fx')) return;
     view.style.setProperty('--skin-left', `${Math.round(view.getBoundingClientRect().left)}px`);
   }

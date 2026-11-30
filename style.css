@@ -1840,3 +1840,16 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .prem-row.pattern { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .prem-row.pattern .prem-st { width: auto; height: auto; aspect-ratio: 1; font-size: 18px; }
 .prem-skins { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Голоса в стилях профиля: цвет под стиль, а не стандартный розовый */
+.content:has(> [data-skin=win95]) { --up: #000080; --down: #800000; }
+.content:has(> [data-skin=aero]) { --up: #2E9A1B; --down: #1F6FD1; }
+.content:has(> [data-skin=aero]) .r-vote.up { background: linear-gradient(180deg, #9BEA7A, #44B52C 50%, #2E9A1B 51%, #63C843); box-shadow: 0 1px 3px rgba(0, 80, 0, .35); }
+.content:has(> [data-skin=aero]) .r-vote.down { background: linear-gradient(180deg, #9CCBFF, #3C8DE8 50%, #1F6FD1 51%, #5AA4F2); box-shadow: 0 1px 3px rgba(10, 60, 140, .35); }
+.content:has(> [data-skin=glass]) { --up: color-mix(in srgb, var(--th, #4a5fa8) 75%, #fff); --down: rgba(255, 255, 255, .18); }
+.content:has(> [data-skin=glass]) .r-vote.up :is(.r-arrow, .r-score) { color: #0B0D18; }
+.content:has(> [data-skin=terminal]) { --up: #1A8A41; --down: #145C2C; }
+.content:has(> [data-skin=y2k]) { --up: #B23BF7; --down: #3D7BFF; }
+.content:has(> [data-skin=neon]) { --up: #FF2ECB; --down: #008C99; }
+.content:has(> [data-skin=neon]) .r-vote.up { box-shadow: 0 0 12px rgba(255, 46, 203, .6); }
+.content:has(> [data-skin=pixel]) { --up: #E63946; --down: #3D5AFE; }
