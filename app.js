@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=106';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=88';
+import { EN, TERMS } from './i18n.js?v=107';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=89';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -2307,8 +2307,8 @@ function perks() {
   return [
     ['color', 'Цвет ника', 'Любой цвет из палитры, радужный или свой — через пипетку RGB. Видно везде, где показывается ваше имя.',
       `<div class="perk-names">${['#6FA8FF', '#FF6F91', '#6BE3B4', '#FFC531', '#A58BFF'].map(c => `<b style="color:${c}">${name}</b>`).join('')}<b class="r-nm n-rainbow">${name}</b></div>`],
-    ['frame', 'Рамка «Скорлупа»', 'Аватарка в рамке-скорлупе с бликом — в ленте, комментариях, чатах и профиле.',
-      `<div class="perk-row">${egg('#FFB347', '')}<span class="perk-arrow">→</span>${egg('#FFB347')}</div>`],
+    ['frame', 'Рамки аватарки', 'Скорлупа с бликом и рамки под каждый стиль профиля — видно в ленте, комментариях, чатах и профиле.',
+      `<div class="perk-row">${['shell', 'aero', 'neon', 'y2k'].map(f => egg('#FFB347', ` f-${f}`)).join('')}</div>`],
     ['status', 'Статус рядом с именем', 'Эмодзи или один из 51 стикера с яйцами — показывает, чем вы сейчас заняты.',
       `<div class="perk-col">${['egg07', 'egg12', 'egg23'].map((st, i) => `<b class="r-deco"><span class="r-nm" style="color:${['#FFC531', '#6FA8FF', '#FF6F91'][i]}">${name}</span><img class="r-status" src="assets/stickers/${st}.webp" alt=""></b>`).join('')}</div>`],
     ['skin', 'Стили профиля', 'Windows 95, Frutiger Aero, Liquid Glass, терминал, Y2K, неон и пиксели — вся страница профиля в выбранном стиле, с анимациями.',

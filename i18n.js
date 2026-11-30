@@ -877,6 +877,8 @@ export const EN = {
   'Цвет стиля': 'Style color',
   'Liquid Glass переливается оттенками этого цвета.': 'Liquid Glass shimmers in shades of this color.',
   'Вся страница профиля в этом стиле. Чтобы вернуть свою тему с узором, выберите «Без стиля».': 'Your whole profile page is in this style. To get your theme with a pattern back, pick “No style”.',
+  'Рамки аватарки': 'Avatar frames',
+  'Скорлупа с бликом и рамки под каждый стиль профиля — видно в ленте, комментариях, чатах и профиле.': 'A glossy eggshell and a frame for every profile style — shown in the feed, comments, chats and your profile.',
 };
 
 

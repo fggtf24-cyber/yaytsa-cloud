@@ -40,7 +40,8 @@ const STICKERS = Array.from({ length: 51 }, (_, i) => `egg${String(i + 1).padSta
 const OLD_STICKERS = ['happy', 'laugh', 'love', 'cool', 'wink', 'party', 'think', 'shock', 'cry', 'angry', 'sleepy', 'dead'];
 // Яйца Prime: цвета ника (те же, что у яиц-аватарок) и рамки аватарки. id совпадают со списками в firestore.rules.
 const NAME_COLORS = [['blue', '#6FA8FF'], ['orange', '#FFB347'], ['violet', '#A58BFF'], ['pink', '#FF6F91'], ['mint', '#6BE3B4'], ['sky', '#5ED0F0'], ['coral', '#FF8A5B'], ['gold', '#FFC531'], ['rainbow', '']];
-const FRAMES = ['shell'];
+// Рамки аватарки: «Скорлупа» и по одной под каждый стиль профиля.
+const FRAMES = ['shell', 'win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel'];
 const HEX = /^#[0-9a-fA-F]{6}$/;
 // Стили профиля (Prime): страница профиля целиком в стиле. Стиль важнее темы (цвет + узор).
 const SKINS = [['win95', 'Windows 95'], ['aero', 'Frutiger Aero'], ['glass', 'Liquid Glass'], ['terminal', 'Терминал'], ['y2k', 'Y2K'], ['neon', 'Неон'], ['pixel', 'Пиксели']];
@@ -2967,7 +2968,7 @@ export function setupSocial(ctx) {
   }
 
   // Яйца Prime в редактировании профиля: сохраняется сразу, как приватность.
-  const FRAME_NAMES = { shell: 'Скорлупа' };
+  const FRAME_NAMES = { shell: 'Скорлупа', win95: 'Windows 95', aero: 'Frutiger Aero', glass: 'Liquid Glass', terminal: 'Терминал', y2k: 'Y2K', neon: 'Неон', pixel: 'Пиксели' };
   const BUY = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
   const STATUS_EMOJI = ['🥚', '🐣', '🍳', '🔥', '✨', '💯', '🚀', '🎧', '🎬', '💻', '🎮', '😴', '🤒', '🏖️', '❤️', '👑'];
   function premiumFields() {

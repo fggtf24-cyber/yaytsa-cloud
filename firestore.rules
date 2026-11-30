@@ -330,7 +330,7 @@ service cloud.firestore {
         && request.resource.data.get('premium', null) == (resource == null ? null : resource.data.get('premium', null))
         && (request.resource.data.get('nameColor', '') in ['', 'blue', 'orange', 'violet', 'pink', 'mint', 'sky', 'coral', 'gold', 'rainbow']
           || request.resource.data.nameColor.matches('^#[0-9a-fA-F]{6}$'))
-        && request.resource.data.get('frame', '') in ['', 'shell']
+        && request.resource.data.get('frame', '') in ['', 'shell', 'win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel']
         && str(request.resource.data.get('status', ''), 0, 24)
         // Тема профиля: цвет страницы (hex) и эмодзи узора.
         && (request.resource.data.get('theme', '') == '' || request.resource.data.theme.matches('^#[0-9a-fA-F]{6}$'))

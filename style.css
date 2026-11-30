@@ -1853,3 +1853,18 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .content:has(> [data-skin=neon]) { --up: #FF2ECB; --down: #008C99; }
 .content:has(> [data-skin=neon]) .r-vote.up { box-shadow: 0 0 12px rgba(255, 46, 203, .6); }
 .content:has(> [data-skin=pixel]) { --up: #E63946; --down: #3D5AFE; }
+
+/* Рамки под стили профиля. Кольцо — тот же ::before с маской, что у «Скорлупы»; часть колец медленно вращается. */
+.r-ava.f-win95::before { background: linear-gradient(135deg, #FFF 0, #DFDFDF 35%, #C0C0C0 50%, #808080 65%, #0A0A0A 100%); }
+.r-ava.f-aero::before { background: radial-gradient(circle at 32% 18%, rgba(255, 255, 255, .95) 0 16%, transparent 17%), linear-gradient(180deg, #E6F7FF, #5FC1FF 50%, #1F8FE0 51%, #9BEA7A); }
+.r-ava.f-glass::before { background: conic-gradient(rgba(255, 255, 255, .95), rgba(255, 255, 255, .25), rgba(255, 255, 255, .75), rgba(255, 255, 255, .15), rgba(255, 255, 255, .95)); filter: drop-shadow(0 0 2px rgba(255, 255, 255, .6)); animation: frame-spin 9s linear infinite; }
+.r-ava.f-terminal::before { background: repeating-conic-gradient(#39FF7A 0 10deg, transparent 10deg 15deg); filter: drop-shadow(0 0 3px #39FF7A); animation: frame-spin 14s linear infinite; }
+.r-ava.f-y2k::before { background: conic-gradient(#FF8DE0, #9EC9FF, #B9FFE4, #FFE9A8, #E0B8FF, #FF8DE0); filter: drop-shadow(0 0 2px rgba(255, 255, 255, .8)); animation: frame-spin 7s linear infinite; }
+.r-ava.f-neon::before { background: conic-gradient(#FF2ECB, #3DF0FF, #FF2ECB, #3DF0FF, #FF2ECB); filter: drop-shadow(0 0 4px #FF2ECB); animation: frame-spin 5s linear infinite; }
+.r-ava.f-pixel::before { background: conic-gradient(#E63946 0 25%, #FFD23F 0 50%, #3DDC84 0 75%, #3D5AFE 0); }
+@keyframes frame-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .r-ava[class*=" f-"]::before { animation: none; } }
+/* В настройках рамок теперь много — плиткой */
+.prem-row.frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
+.prem-row.frames .prem-fr small { font-size: 10px; }
+.prem-row.frames .prem-fr { width: auto; }

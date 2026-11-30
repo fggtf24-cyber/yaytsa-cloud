@@ -435,6 +435,7 @@ await ok('с премом стиль профиля', updateDoc(doc(bob, 'profil
 await no('неизвестный стиль', updateDoc(doc(bob, 'profiles', 'bob'), { skin: 'xp' }));
 await no('тема не hex', updateDoc(doc(bob, 'profiles', 'bob'), { theme: 'url(x)' }));
 await no('узор длиннее 16', updateDoc(doc(bob, 'profiles', 'bob'), { pattern: 'x'.repeat(17) }));
+await ok('с премом рамка в стиле', updateDoc(doc(bob, 'profiles', 'bob'), { frame: 'neon' }));
 await no('неизвестная рамка', updateDoc(doc(bob, 'profiles', 'bob'), { frame: 'rainbow' }));
 await no('человек не снимает себе срок', updateDoc(doc(bob, 'profiles', 'bob'), { premium: deleteField() }));
 await ok('уведомление о преме от админа', setDoc(doc(admin, 'notifications', 'pr1'), { to: 'bob', from: 'adm', fromName: 'a', type: 'premium', appId: '', commentId: '', text: '', createdAt: serverTimestamp(), read: false }));
