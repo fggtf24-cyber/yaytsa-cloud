@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=104';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=82';
+import { EN, TERMS } from './i18n.js?v=105';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=83';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -2292,6 +2292,7 @@ const PERK_ICON = {
   later: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   limits: '<path d="M4 20V12M10 20V6M16 20V9M21 20H3"/>',
   gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8c-2-3.5-6-3-5 0M12 8c2-3.5 6-3 5 0"/>',
+  skin: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M6 6.5h.01M8.5 6.5h.01"/>',
   theme: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/>',
   badge: '<path d="M12 3l2.4 2.1 3.2-.3.7 3.1 2.7 1.7-1.4 2.9 1.4 2.9-2.7 1.7-.7 3.1-3.2-.3L12 21l-2.4-2.1-3.2.3-.7-3.1L3 14.4l1.4-2.9L3 8.6l2.7-1.7.7-3.1 3.2.3z"/><path d="M9 12l2 2 4-4"/>',
 };
@@ -2310,6 +2311,8 @@ function perks() {
       `<div class="perk-row">${egg('#FFB347', '')}<span class="perk-arrow">→</span>${egg('#FFB347')}</div>`],
     ['status', 'Статус рядом с именем', 'Эмодзи или один из 51 стикера с яйцами — показывает, чем вы сейчас заняты.',
       `<div class="perk-col">${['egg07', 'egg12', 'egg23'].map((st, i) => `<b class="r-deco"><span class="r-nm" style="color:${['#FFC531', '#6FA8FF', '#FF6F91'][i]}">${name}</span><img class="r-status" src="assets/stickers/${st}.webp" alt=""></b>`).join('')}</div>`],
+    ['skin', 'Стили профиля', 'Windows 95, Frutiger Aero, Liquid Glass, терминал, Y2K, неон и пиксели — вся страница профиля в выбранном стиле, с анимациями.',
+      `<div class="perk-skins">${['win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel'].map(s => `<span class="prem-skin-prev" data-skin="${s}"><b>Aa</b></span>`).join('')}</div>`],
     ['theme', 'Тема профиля', 'Страница профиля в вашем цвете, а в шапке — узор из любимого эмодзи, как в Telegram.',
       `<div class="perk-theme"><div class="r-theme" style="--th:#7a3b52"></div><span class="r-theme-dots">${Array.from({ length: 14 }, (_, i) => `<i style="left:${8 + (i % 7) * 14 + (i > 6 ? 7 : 0)}%;top:${i > 6 ? 70 : 28}%;font-size:${16 + (i % 3) * 3}px;opacity:.3">🦇</i>`).join('')}</span>${egg('#FF6F91')}</div>`],
     ['react', 'Реакции стикерами', 'Ставьте на сообщения не только обычные эмодзи, а 16 стикеров-яиц.',

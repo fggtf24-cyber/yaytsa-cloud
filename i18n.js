@@ -864,6 +864,16 @@ export const EN = {
   'Выберите цвет — страница вашего профиля окрасится в него.': 'Pick a color and your profile page will be tinted with it.',
   'Страница профиля в вашем цвете, а в шапке — узор из любимого эмодзи, как в Telegram.': 'Your profile page in your color, with a pattern of your favorite emoji in the header, like in Telegram.',
   'Яйцо Prime в профиле рядом с именем.': 'A Prime egg next to your name in your profile.',
+  'Стиль профиля': 'Profile style',
+  'Без стиля': 'No style',
+  'Терминал': 'Terminal',
+  'Неон': 'Neon',
+  'Пиксели': 'Pixels',
+  'Вся страница вашего профиля в выбранном стиле, с анимациями. Стиль заменяет тему профиля.': 'Your whole profile page in the chosen style, with animations. A style replaces the profile theme.',
+  'Сейчас выбран стиль — тема включится, если убрать стиль.': 'A style is selected — the theme comes back when you remove the style.',
+  'Стили профиля': 'Profile styles',
+  'Windows 95, Frutiger Aero, Liquid Glass, терминал, Y2K, неон и пиксели — вся страница профиля в выбранном стиле, с анимациями.': 'Windows 95, Frutiger Aero, Liquid Glass, terminal, Y2K, neon and pixels — your whole profile page in the chosen style, with animations.',
+  'Цвет отсюда красит стиль Liquid Glass. Узор в этом стиле не показывается.': 'This color tints the Liquid Glass style. The pattern is not shown in this style.',
 };
 
 

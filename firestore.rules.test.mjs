@@ -424,12 +424,15 @@ const prem = (db, uid, until = null) => updateDoc(doc(db, 'profiles', uid), { pr
 await no('сам себе прем', updateDoc(doc(bob, 'profiles', 'bob'), { premium: { until: null, by: 'bob', at: serverTimestamp() } }));
 await no('без према цвет ника', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: 'gold' }));
 await no('без према рамка', updateDoc(doc(bob, 'profiles', 'bob'), { frame: 'shell' }));
+await no('без према стиль', updateDoc(doc(bob, 'profiles', 'bob'), { skin: 'aero' }));
 await no('без према тема', updateDoc(doc(bob, 'profiles', 'bob'), { theme: '#7a3b52', pattern: '🦇' }));
 await ok('админ выдаёт прем навсегда', prem(admin, 'bob'));
 await no('админ не трогает остальное', updateDoc(doc(admin, 'profiles', 'bob'), { premium: { until: null, by: 'adm', at: serverTimestamp() }, bio: 'x' }));
 await no('прем от чужого имени', updateDoc(doc(admin, 'profiles', 'bob'), { premium: { until: null, by: 'alice', at: serverTimestamp() } }));
 await ok('с премом цвет, рамка и статус', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: 'gold', frame: 'shell', status: 'egg07' }));
 await ok('с премом тема профиля', updateDoc(doc(bob, 'profiles', 'bob'), { theme: '#7a3b52', pattern: '🦇' }));
+await ok('с премом стиль профиля', updateDoc(doc(bob, 'profiles', 'bob'), { skin: 'win95' }));
+await no('неизвестный стиль', updateDoc(doc(bob, 'profiles', 'bob'), { skin: 'xp' }));
 await no('тема не hex', updateDoc(doc(bob, 'profiles', 'bob'), { theme: 'url(x)' }));
 await no('узор длиннее 16', updateDoc(doc(bob, 'profiles', 'bob'), { pattern: 'x'.repeat(17) }));
 await no('неизвестная рамка', updateDoc(doc(bob, 'profiles', 'bob'), { frame: 'rainbow' }));

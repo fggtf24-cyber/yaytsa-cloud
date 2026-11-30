@@ -42,6 +42,8 @@ const OLD_STICKERS = ['happy', 'laugh', 'love', 'cool', 'wink', 'party', 'think'
 const NAME_COLORS = [['blue', '#6FA8FF'], ['orange', '#FFB347'], ['violet', '#A58BFF'], ['pink', '#FF6F91'], ['mint', '#6BE3B4'], ['sky', '#5ED0F0'], ['coral', '#FF8A5B'], ['gold', '#FFC531'], ['rainbow', '']];
 const FRAMES = ['shell'];
 const HEX = /^#[0-9a-fA-F]{6}$/;
+// Стили профиля (Prime): страница профиля целиком в стиле. Стиль важнее темы (цвет + узор).
+const SKINS = [['win95', 'Windows 95'], ['aero', 'Frutiger Aero'], ['glass', 'Liquid Glass'], ['terminal', 'Терминал'], ['y2k', 'Y2K'], ['neon', 'Неон'], ['pixel', 'Пиксели']];
 // Цвета темы профиля: приглушённые, чтобы текст на них читался и в тёмной, и в светлой теме.
 const THEME_COLORS = ['#7a3b52', '#2f5d8a', '#5b4a9e', '#2e7d6b', '#8a5a2b', '#9e3b3b', '#3d6e2f', '#4a4f5c'];
 const stickerSrc = id => (STICKERS.includes(id) ? `assets/stickers/${id}.webp` : OLD_STICKERS.includes(id) ? `assets/stickers/${id}.svg` : '');
@@ -224,7 +226,25 @@ export function setupSocial(ctx) {
   // Тема профиля (Prime): страница в цвет человека и узор из эмодзи кольцами вокруг шапки, как в Telegram.
   // Эмодзи серые и смешаны с фоном (soft-light), дальние кольца мельче и бледнее — узор тон в тон, а не наклейки.
   const THEME_ICONS = ['🦇', '⭐', '❤️', '🌸', '🔥', '👻', '🎧', '🎮', '🍕', '🌙', '⚡', '🍀', '💎', '🥚', '🐣', '✨'];
-  const themeOf = uid => (premOf(uid) && HEX.test(people.get(uid)?.theme || '') ? people.get(uid) : null);
+  const skinOf = uid => (premOf(uid) && SKINS.some(([id]) => id === people.get(uid)?.skin) ? people.get(uid).skin : '');
+  // Фон стиля и украшения: пузыри Aero, пятна света Glass, блёстки Y2K, сетка неона, облака пикселей. Позиции детерминированы по номеру.
+  function skinLayer(uid) {
+    const s = skinOf(uid);
+    if (!s) return '';
+    const r = (i, k) => ((i * 9301 + k * 49297) % 233280) / 233280;
+    const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+    const fx = {
+      aero: many(14, i => `<i style="--x:${Math.round(r(i, 1) * 100)}%;--d:${Math.round(18 + r(i, 2) * 46)}px;--t:${Math.round(14 + r(i, 3) * 16)}s;--dl:-${Math.round(r(i, 4) * 30)}s"></i>`),
+      glass: '<i></i><i></i><i></i>',
+      y2k: many(12, i => `<i style="left:${Math.round(r(i, 5) * 96)}%;top:${Math.round(r(i, 6) * 90)}%;--d:${Math.round(10 + r(i, 7) * 14)}px;--dl:-${(r(i, 8) * 3).toFixed(1)}s"></i>`),
+      neon: '<i class="sun"></i><i class="grid"></i>',
+      pixel: many(4, i => `<i style="top:${8 + i * 19}%;--t:${40 + i * 13}s;--dl:-${i * 11}s"></i>`),
+    }[s] || '';
+    // Liquid Glass — в одном цвете: свой цвет темы профиля или спокойный синий.
+    const th = s === 'glass' ? ` style="--th:${HEX.test(people.get(uid)?.theme || '') ? people.get(uid).theme : '#4a5fa8'}"` : '';
+    return `<div class="r-skin" data-skin="${s}"${th} aria-hidden="true">${fx ? `<div class="r-skin-fx">${fx}</div>` : ''}</div>`;
+  }
+  const themeOf = uid => (premOf(uid) && !skinOf(uid) && HEX.test(people.get(uid)?.theme || '') ? people.get(uid) : null);
   // Слой цвета под всей страницей профиля: сверху насыщеннее, книзу почти фон.
   const themeLayer = uid => (themeOf(uid) ? `<div class="r-theme" style="--th:${themeOf(uid).theme}" aria-hidden="true"></div>` : '');
   // Узор в шапке (если нет своей обложки): кольца вокруг аватарки, как в Telegram, дальние мельче и бледнее.
@@ -1424,7 +1444,7 @@ export function setupSocial(ctx) {
         </div>
       </section>
       ${ctx.authorApps(uid)}`;
-    view.innerHTML = themeLayer(uid) + page(main, aside);
+    view.innerHTML = (skinLayer(uid) || themeLayer(uid)) + page(main, aside);
   }
 
   async function renderUid(uid) {
@@ -2926,6 +2946,13 @@ export function setupSocial(ctx) {
             </div>
             <label class="prem-own">${T('Или своё эмодзи')}<input data-s-pown maxlength="24" value="${!stickerSrc(status) ? esc(status) : ''}" placeholder="🥚"></label>
           </div>
+          <div class="field"><span>${T('Стиль профиля')}</span>
+            <div class="prem-skins" role="group" aria-label="${T('Стиль профиля')}">
+              <button type="button" class="prem-skin" data-s-pset="skin" data-v="" aria-pressed="${!cur('skin')}"><span class="prem-skin-prev none">✕</span><small>${T('Без стиля')}</small></button>
+              ${SKINS.map(([id, label]) => `<button type="button" class="prem-skin" data-s-pset="skin" data-v="${id}" aria-pressed="${cur('skin') === id}"><span class="prem-skin-prev" data-skin="${id}"><b>Aa</b></span><small>${T(label)}</small></button>`).join('')}
+            </div>
+            <p class="r-hint">${T('Вся страница вашего профиля в выбранном стиле, с анимациями. Стиль заменяет тему профиля.')}</p>
+          </div>
           <div class="field"><span>${T('Тема профиля')}</span>
             <div class="prem-row" role="group" aria-label="${T('Цвет страницы профиля')}">
               <button type="button" class="prem-sw none" data-s-pset="theme" data-v="" aria-pressed="${!cur('theme')}" title="${T('Без темы')}"></button>
@@ -2939,7 +2966,7 @@ export function setupSocial(ctx) {
               ${THEME_ICONS.map(x => `<button type="button" class="prem-st" data-s-pset="pattern" data-v="${x}" aria-pressed="${cur('pattern') === x}">${x}</button>`).join('')}
             </div>
             <label class="prem-own">${T('Или своё эмодзи для узора')}<input data-s-ppat maxlength="16" value="${THEME_ICONS.includes(cur('pattern')) ? '' : esc(cur('pattern'))}" placeholder="🦇"></label>
-            ${cur('theme') ? `<div class="prem-theme-prev">${themeLayer(me())}${themeDots(me(), true)}<span>${ava(me(), 40)}<b>${nm(me())}</b></span></div>` : `<p class="r-hint">${T('Выберите цвет — страница вашего профиля окрасится в него.')}</p>`}
+            ${cur('skin') === 'glass' ? `<p class="r-hint">${T('Цвет отсюда красит стиль Liquid Glass. Узор в этом стиле не показывается.')}</p>` : cur('skin') && cur('theme') ? `<p class="r-hint">${T('Сейчас выбран стиль — тема включится, если убрать стиль.')}</p>` : cur('theme') ? `<div class="prem-theme-prev">${themeLayer(me())}${themeDots(me(), true)}<span>${ava(me(), 40)}<b>${nm(me())}</b></span></div>` : `<p class="r-hint">${T('Выберите цвет — страница вашего профиля окрасится в него.')}</p>`}
           </div>
           <p class="prem-preview">${T('Так видят другие:')} ${ava(me(), 28)} <b>${nm(me())}</b></p>
           ${buy ? `<div class="field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
@@ -2948,7 +2975,7 @@ export function setupSocial(ctx) {
   }
 
   async function setPremiumLook(field, value) {
-    if (!pub || !premOf(me()) || !['nameColor', 'frame', 'status', 'theme', 'pattern'].includes(field)) return;
+    if (!pub || !premOf(me()) || !['nameColor', 'frame', 'status', 'theme', 'pattern', 'skin'].includes(field)) return;
     value = String(value).trim().slice(0, field === 'pattern' ? 16 : 24);
     try {
       await F().updateDoc(ref('profiles', me()), { [field]: value || F().deleteField() });
