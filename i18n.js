@@ -874,6 +874,9 @@ export const EN = {
   'Стили профиля': 'Profile styles',
   'Windows 95, Frutiger Aero, Liquid Glass, терминал, Y2K, неон и пиксели — вся страница профиля в выбранном стиле, с анимациями.': 'Windows 95, Frutiger Aero, Liquid Glass, terminal, Y2K, neon and pixels — your whole profile page in the chosen style, with animations.',
   'Цвет отсюда красит стиль Liquid Glass. Узор в этом стиле не показывается.': 'This color tints the Liquid Glass style. The pattern is not shown in this style.',
+  'Цвет стиля': 'Style color',
+  'Liquid Glass переливается оттенками этого цвета.': 'Liquid Glass shimmers in shades of this color.',
+  'Вся страница профиля в этом стиле. Чтобы вернуть свою тему с узором, выберите «Без стиля».': 'Your whole profile page is in this style. To get your theme with a pattern back, pick “No style”.',
 };
 
 

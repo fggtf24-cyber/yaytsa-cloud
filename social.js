@@ -225,7 +225,7 @@ export function setupSocial(ctx) {
   // У админов значка нет: рядом и так «Админ», а прем у них по умолчанию.
   // Тема профиля (Prime): страница в цвет человека и узор из эмодзи кольцами вокруг шапки, как в Telegram.
   // Эмодзи серые и смешаны с фоном (soft-light), дальние кольца мельче и бледнее — узор тон в тон, а не наклейки.
-  const THEME_ICONS = ['🦇', '⭐', '❤️', '🌸', '🔥', '👻', '🎧', '🎮', '🍕', '🌙', '⚡', '🍀', '💎', '🥚', '🐣', '✨'];
+  const THEME_ICONS = ['🦇', '⭐', '❤️', '🌸', '🔥', '👻', '🎧', '🎮', '🍕', '🌙', '⚡', '🍀', '💎', '🥚', '✨'];
   const skinOf = uid => (premOf(uid) && SKINS.some(([id]) => id === people.get(uid)?.skin) ? people.get(uid).skin : '');
   // Фон стиля и украшения: пузыри Aero, пятна света Glass, блёстки Y2K, сетка неона, облака пикселей. Позиции детерминированы по номеру.
   function skinLayer(uid) {
@@ -2923,19 +2923,14 @@ export function setupSocial(ctx) {
       <section class="edit-card prem-card" id="prem-card">
         ${head}
         <div class="edit-fields">
+          <div class="prem-col">
           <div class="field"><span>${T('Цвет ника')}</span>
             <div class="prem-row" role="group" aria-label="${T('Цвет ника')}">
               <button type="button" class="prem-sw none" data-s-pset="nameColor" data-v="" aria-pressed="${!cur('nameColor')}" title="${T('Обычный')}"></button>
               ${NAME_COLORS.map(([id, c]) => `<button type="button" class="prem-sw n-${id}" data-s-pset="nameColor" data-v="${id}" aria-pressed="${cur('nameColor') === id}" style="${c ? `--sw:${c}` : ''}" title="${id}"></button>`).join('')}
               <label class="prem-sw custom${HEX.test(cur('nameColor')) ? ' on' : ''}" title="${T('Свой цвет')}" style="${HEX.test(cur('nameColor')) ? `--sw:${cur('nameColor')}` : ''}" aria-pressed="${HEX.test(cur('nameColor'))}">
-                <input type="color" data-s-pcolor value="${HEX.test(cur('nameColor')) ? cur('nameColor') : '#ff8a5b'}" aria-label="${T('Свой цвет')}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 7 3 3"/><path d="M5 19l1.5-.5L17 8a2.1 2.1 0 0 0-3-3L3.5 15.5 3 17z"/><path d="m16 4 4 4"/></svg><input type="color" data-s-pcolor value="${HEX.test(cur('nameColor')) ? cur('nameColor') : '#ff8a5b'}" aria-label="${T('Свой цвет')}">
               </label>
-            </div>
-          </div>
-          <div class="field"><span>${T('Рамка аватарки')}</span>
-            <div class="prem-row frames" role="group" aria-label="${T('Рамка аватарки')}">
-              <button type="button" class="prem-fr" data-s-pset="frame" data-v="" aria-pressed="${!cur('frame')}"><span class="r-ava" style="--s:44px;--c:${color(me())}">${photoOf(me()) ? `<img src="${photoOf(me())}" alt="">` : ''}</span><small>${T('Без рамки')}</small></button>
-              ${FRAMES.map(f => `<button type="button" class="prem-fr" data-s-pset="frame" data-v="${f}" aria-pressed="${cur('frame') === f}"><span class="r-ava f-${f}" style="--s:44px;--c:${color(me())}">${photoOf(me()) ? `<img src="${photoOf(me())}" alt="">` : ''}</span><small>${T(FRAME_NAMES[f])}</small></button>`).join('')}
             </div>
           </div>
           <div class="field"><span>${T('Статус')}</span>
@@ -2946,29 +2941,51 @@ export function setupSocial(ctx) {
             </div>
             <label class="prem-own">${T('Или своё эмодзи')}<input data-s-pown maxlength="24" value="${!stickerSrc(status) ? esc(status) : ''}" placeholder="🥚"></label>
           </div>
+          <div class="field"><span>${T('Рамка аватарки')}</span>
+            <div class="prem-row frames" role="group" aria-label="${T('Рамка аватарки')}">
+              <button type="button" class="prem-fr" data-s-pset="frame" data-v="" aria-pressed="${!cur('frame')}"><span class="r-ava" style="--s:44px;--c:${color(me())}">${photoOf(me()) ? `<img src="${photoOf(me())}" alt="">` : ''}</span><small>${T('Без рамки')}</small></button>
+              ${FRAMES.map(f => `<button type="button" class="prem-fr" data-s-pset="frame" data-v="${f}" aria-pressed="${cur('frame') === f}"><span class="r-ava f-${f}" style="--s:44px;--c:${color(me())}">${photoOf(me()) ? `<img src="${photoOf(me())}" alt="">` : ''}</span><small>${T(FRAME_NAMES[f])}</small></button>`).join('')}
+            </div>
+          </div>
+          <p class="prem-preview">${T('Так видят другие:')} ${ava(me(), 28)} <b>${nm(me())}</b></p>
+          </div>
+          <div class="prem-col">
           <div class="field"><span>${T('Стиль профиля')}</span>
             <div class="prem-skins" role="group" aria-label="${T('Стиль профиля')}">
               <button type="button" class="prem-skin" data-s-pset="skin" data-v="" aria-pressed="${!cur('skin')}"><span class="prem-skin-prev none">✕</span><small>${T('Без стиля')}</small></button>
               ${SKINS.map(([id, label]) => `<button type="button" class="prem-skin" data-s-pset="skin" data-v="${id}" aria-pressed="${cur('skin') === id}"><span class="prem-skin-prev" data-skin="${id}"><b>Aa</b></span><small>${T(label)}</small></button>`).join('')}
             </div>
-            <p class="r-hint">${T('Вся страница вашего профиля в выбранном стиле, с анимациями. Стиль заменяет тему профиля.')}</p>
+            <p class="r-hint">${T(cur('skin') ? 'Вся страница профиля в этом стиле. Чтобы вернуть свою тему с узором, выберите «Без стиля».' : 'Вся страница вашего профиля в выбранном стиле, с анимациями. Стиль заменяет тему профиля.')}</p>
           </div>
+            ${cur('skin') === 'glass' ? `
+          <div class="field"><span>${T('Цвет стиля')}</span>
+            <div class="prem-row" role="group" aria-label="${T('Цвет страницы профиля')}">
+              <button type="button" class="prem-sw none" data-s-pset="theme" data-v="" aria-pressed="${!cur('theme')}" title="${T('Без темы')}"></button>
+              ${THEME_COLORS.map(c => `<button type="button" class="prem-sw" data-s-pset="theme" data-v="${c}" aria-pressed="${cur('theme') === c}" style="--sw:${c}"></button>`).join('')}
+              <label class="prem-sw custom${HEX.test(cur('theme')) && !THEME_COLORS.includes(cur('theme')) ? ' on' : ''}" title="${T('Свой цвет')}" style="${HEX.test(cur('theme')) ? `--sw:${cur('theme')}` : ''}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 7 3 3"/><path d="M5 19l1.5-.5L17 8a2.1 2.1 0 0 0-3-3L3.5 15.5 3 17z"/><path d="m16 4 4 4"/></svg><input type="color" data-s-ptheme value="${HEX.test(cur('theme')) ? cur('theme') : '#7a3b52'}" aria-label="${T('Свой цвет')}">
+              </label>
+            </div>
+            <p class="r-hint">${T('Liquid Glass переливается оттенками этого цвета.')}</p>
+          </div>
+` : cur('skin') ? '' : `
           <div class="field"><span>${T('Тема профиля')}</span>
             <div class="prem-row" role="group" aria-label="${T('Цвет страницы профиля')}">
               <button type="button" class="prem-sw none" data-s-pset="theme" data-v="" aria-pressed="${!cur('theme')}" title="${T('Без темы')}"></button>
               ${THEME_COLORS.map(c => `<button type="button" class="prem-sw" data-s-pset="theme" data-v="${c}" aria-pressed="${cur('theme') === c}" style="--sw:${c}"></button>`).join('')}
               <label class="prem-sw custom${HEX.test(cur('theme')) && !THEME_COLORS.includes(cur('theme')) ? ' on' : ''}" title="${T('Свой цвет')}" style="${HEX.test(cur('theme')) ? `--sw:${cur('theme')}` : ''}">
-                <input type="color" data-s-ptheme value="${HEX.test(cur('theme')) ? cur('theme') : '#7a3b52'}" aria-label="${T('Свой цвет')}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 7 3 3"/><path d="M5 19l1.5-.5L17 8a2.1 2.1 0 0 0-3-3L3.5 15.5 3 17z"/><path d="m16 4 4 4"/></svg><input type="color" data-s-ptheme value="${HEX.test(cur('theme')) ? cur('theme') : '#7a3b52'}" aria-label="${T('Свой цвет')}">
               </label>
             </div>
-            <div class="prem-row status" role="group" aria-label="${T('Узор')}">
+            <div class="prem-row pattern" role="group" aria-label="${T('Узор')}">
               <button type="button" class="prem-st" data-s-pset="pattern" data-v="" aria-pressed="${!cur('pattern')}" title="${T('Без узора')}">✕</button>
               ${THEME_ICONS.map(x => `<button type="button" class="prem-st" data-s-pset="pattern" data-v="${x}" aria-pressed="${cur('pattern') === x}">${x}</button>`).join('')}
             </div>
             <label class="prem-own">${T('Или своё эмодзи для узора')}<input data-s-ppat maxlength="16" value="${THEME_ICONS.includes(cur('pattern')) ? '' : esc(cur('pattern'))}" placeholder="🦇"></label>
-            ${cur('skin') === 'glass' ? `<p class="r-hint">${T('Цвет отсюда красит стиль Liquid Glass. Узор в этом стиле не показывается.')}</p>` : cur('skin') && cur('theme') ? `<p class="r-hint">${T('Сейчас выбран стиль — тема включится, если убрать стиль.')}</p>` : cur('theme') ? `<div class="prem-theme-prev">${themeLayer(me())}${themeDots(me(), true)}<span>${ava(me(), 40)}<b>${nm(me())}</b></span></div>` : `<p class="r-hint">${T('Выберите цвет — страница вашего профиля окрасится в него.')}</p>`}
+            ${cur('theme') ? `<div class="prem-theme-prev">${themeLayer(me())}${themeDots(me(), true)}<span>${ava(me(), 40)}<b>${nm(me())}</b></span></div>` : `<p class="r-hint">${T('Выберите цвет — страница вашего профиля окрасится в него.')}</p>`}
+                    </div>
+`}
           </div>
-          <p class="prem-preview">${T('Так видят другие:')} ${ava(me(), 28)} <b>${nm(me())}</b></p>
           ${buy ? `<div class="field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
         </div>
       </section>`;
