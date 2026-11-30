@@ -822,7 +822,27 @@ export function setupSocial(ctx) {
     mediaSeen.unobserve(e.target);
     fillMedia(e.target);
   }), { rootMargin: '600px' });
+  // Длинные списки (лента, профиль) рисуем порциями: сначала PAGE карточек, остальные — когда метка
+  // в конце списка подъезжает к экрану. Данные уже скачаны, экономим вёрстку и отрисовку сотни карточек сразу.
+  const PAGE = 25;
+  const moreQueue = new Map();
+  let moreSeq = 0;
+  function chunked(items) {
+    if (items.length <= PAGE) return items.join('');
+    const id = String(++moreSeq);
+    moreQueue.set(id, items.slice(PAGE));
+    return `${items.slice(0, PAGE).join('')}<div class="r-more" data-more="${id}" aria-hidden="true"></div>`;
+  }
+  const moreSeen = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    moreSeen.unobserve(e.target);
+    const rest = moreQueue.get(e.target.dataset.more);
+    moreQueue.delete(e.target.dataset.more);
+    if (rest && e.target.isConnected) e.target.outerHTML = chunked(rest);
+  }), { rootMargin: '1500px' });
+
   new MutationObserver(() => {
+    view.querySelectorAll('[data-more]:not([data-watched])').forEach(el => { el.dataset.watched = ''; moreSeen.observe(el); });
     view.querySelectorAll('.r-media:not([data-watched])').forEach(box => {
       box.dataset.watched = '';
       // Переписка перерисовывается часто: уже скачанное показываем сразу, чтобы фото не мигало.
@@ -908,7 +928,8 @@ export function setupSocial(ctx) {
             <li><a class="r-who" href="${profileHref(uid)}">${ava(uid, 32)}<span><b>${nm(uid)}</b><small>@${esc(handle(uid))}</small></span></a>${ctx.user ? followBtn(uid, 'small') : ''}</li>`).join('')}
           </ul>
         </section>` : ''}`;
-    view.innerHTML = feedShell(sort, list.length ? list.map(p => postCard(p)).join('') : `<p class="empty r-note">${empty}</p>`, aside);
+    moreQueue.clear(); // недорисованные хвосты прошлых списков больше не нужны
+    view.innerHTML = feedShell(sort, list.length ? chunked(list.map(p => postCard(p))) : `<p class="empty r-note">${empty}</p>`, aside);
   }
 
   const feedShell = (sort, body, aside) => page(`
@@ -1419,12 +1440,13 @@ export function setupSocial(ctx) {
       </li>`;
 
     let body;
-    if (tab === 'posts') body = posts.sort(byTime).map(x => postCard(x, { author: false })).join('');
-    else if (tab === 'comments') body = comments.sort(byTime).map(commentCard).join('');
+    moreQueue.clear();
+    if (tab === 'posts') body = chunked(posts.sort(byTime).map(x => postCard(x, { author: false })));
+    else if (tab === 'comments') body = chunked(comments.sort(byTime).map(commentCard));
     else if (tab) body = listed.length ? `<ul class="r-people big">${listed.map(personRow).join('')}</ul>` : '';
     else {
-      body = [...posts.map(x => ({ ...x, kind: 'p' })), ...comments.map(x => ({ ...x, kind: 'c' }))].sort(byTime)
-        .map(x => (x.kind === 'p' ? postCard(x, { author: false }) : commentCard(x))).join('');
+      body = chunked([...posts.map(x => ({ ...x, kind: 'p' })), ...comments.map(x => ({ ...x, kind: 'c' }))].sort(byTime)
+        .map(x => (x.kind === 'p' ? postCard(x, { author: false }) : commentCard(x))));
     }
     const emptyText = {
       '': isMe ? 'Вы ещё ничего не публиковали.' : 'Здесь пока пусто.',
