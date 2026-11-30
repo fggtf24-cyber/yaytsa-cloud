@@ -1868,3 +1868,9 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .prem-row.frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
 .prem-row.frames .prem-fr small { font-size: 10px; }
 .prem-row.frames .prem-fr { width: auto; }
+/* Если выбрана рамка, кольцо-подложку вокруг аватарки в профиле (от темы или стиля) не рисуем: иначе два кольца */
+.r-pava .r-ava[class*=" f-"] { box-shadow: none !important; }
+/* Иконки (соцсети и т.п.) под фон стиля: на светлых — тёмные, на тёмных — светлые, независимо от темы сайта */
+.content:has(> :is([data-skin=win95], [data-skin=aero], [data-skin=y2k], [data-skin=pixel])) { --icon-filter: none; }
+.content:has(> :is([data-skin=glass], [data-skin=terminal], [data-skin=neon])) { --icon-filter: invert(1); }
+.content:has(> [data-skin=aero]) .r-net { background: linear-gradient(180deg, #FFF, #DCEFFF 50%, #C2E3FF 51%, #E8F5FF); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 1px 3px rgba(10, 80, 160, .35); }
