@@ -163,8 +163,27 @@ export function setupSocial(ctx) {
     return /^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/.test(p) ? esc(p) : '';
   }
 
+  // Картинки в базе — строки data: по 100–800 КБ. Вставлять их в разметку десятки раз (аватарка автора в каждом посте)
+  // дорого: мегабайты текста, а при прокрутке браузер разбирает их заново — интерфейс подёргивается.
+  // Один раз превращаем строку в blob: и дальше вставляем короткую ссылку на него.
+  const blobs = new Map();
+  function blobSrc(url) {
+    if (!url || !url.startsWith('data:')) return url;
+    let b = blobs.get(url);
+    if (!b) {
+      try {
+        const comma = url.indexOf(',');
+        const bin = atob(url.slice(comma + 1));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        b = URL.createObjectURL(new Blob([bytes], { type: url.slice(5, comma).split(';')[0] }));
+      } catch { b = url; }
+      blobs.set(url, b);
+    }
+    return b;
+  }
   function ava(uid, size = 32) {
-    const src = photoOf(uid);
+    const src = blobSrc(photoOf(uid));
     const letter = esc((shownName(uid).replace(/^@/, '')[0] || '?').toUpperCase());
     const frame = premOf(uid) && FRAMES.includes(people.get(uid)?.frame) ? ` f-${people.get(uid).frame}` : '';
     return `<span class="r-ava${frame}" style="--s:${size}px;--c:${color(uid)}" aria-hidden="true">${src ? `<img src="${src}" alt="" referrerpolicy="no-referrer">` : letter}</span>`;
@@ -242,8 +261,16 @@ export function setupSocial(ctx) {
     }[s] || '';
     // Liquid Glass — в одном цвете: свой цвет темы профиля или спокойный синий.
     const th = s === 'glass' ? ` style="--th:${HEX.test(people.get(uid)?.theme || '') ? people.get(uid).theme : '#4a5fa8'}"` : '';
-    return `<div class="r-skin" data-skin="${s}"${th} aria-hidden="true">${fx ? `<div class="r-skin-fx">${fx}</div>` : ''}</div>`;
+    return `<div class="r-skin" data-skin="${s}"${th} aria-hidden="true"><div class="r-skin-fx">${fx}</div></div>`;
   }
+  // Украшения стиля прибиты к окну, но только над областью страницы (не над боковым меню).
+  // Границу ставим по координатам #view, а не обрезкой clip-path: обрезка по предку у fixed-слоя
+  // заставляет браузер перерисовывать его при каждой прокрутке — отсюда подёргивание.
+  function placeSkin() {
+    if (!view.querySelector(':scope > .r-skin .r-skin-fx')) return;
+    view.style.setProperty('--skin-left', `${Math.round(view.getBoundingClientRect().left)}px`);
+  }
+  addEventListener('resize', placeSkin);
   const themeOf = uid => (premOf(uid) && !skinOf(uid) && HEX.test(people.get(uid)?.theme || '') ? people.get(uid) : null);
   // Слой цвета под всей страницей профиля: сверху насыщеннее, книзу почти фон.
   const themeLayer = uid => (themeOf(uid) ? `<div class="r-theme" style="--th:${themeOf(uid).theme}" aria-hidden="true"></div>` : '');
@@ -269,7 +296,7 @@ export function setupSocial(ctx) {
   // Шапка профиля: своя картинка поверх цвета логотипа.
   function bannerStyle(uid) {
     const b = people.get(uid)?.banner || '';
-    return `--c:${color(uid)}${DATA_IMAGE.test(b) ? `;background-image:url('${b}')` : ''}`;
+    return `--c:${color(uid)}${DATA_IMAGE.test(b) ? `;background-image:url('${blobSrc(b)}')` : ''}`;
   }
 
   function netLinks(uid) {
@@ -752,6 +779,7 @@ export function setupSocial(ctx) {
     return mediaFiles.get(key);
   }
 
+  const decoded = new Set();
   async function fillMedia(box) {
     const { media: id, chat } = box.dataset;
     let url;
@@ -761,7 +789,17 @@ export function setupSocial(ctx) {
       if (!mediaFiles.has(key)) mediaFiles.set(key, (await F().getDoc(ref('postimages', id)).catch(() => null))?.data()?.image || '');
       url = mediaFiles.get(key);
     }
-    if (DATA_IMAGE.test(url || '')) box.innerHTML = `<img class="r-media-bg" src="${url}" alt=""><img class="r-media-img" src="${url}" alt="${T(chat ? 'Фото в сообщении' : 'Картинка в посте')}"${box.closest(FEED_CARD) ? '' : ' tabindex="0" role="button"'}>`;
+    if (!DATA_IMAGE.test(url || '')) return;
+    // Раскодируем заранее и вне основного потока, вставляем уже готовую картинку — без рывка при прокрутке.
+    // Уже раскодированное (переписка перерисовывается часто) вставляем сразу, иначе фото мигнёт.
+    url = blobSrc(url);
+    if (!decoded.has(url)) {
+      const pre = new Image();
+      pre.src = url;
+      await pre.decode().catch(() => {});
+      decoded.add(url);
+    }
+    box.innerHTML = `<img class="r-media-bg" src="${url}" alt="" decoding="async"><img class="r-media-img" src="${url}" decoding="async" alt="${T(chat ? 'Фото в сообщении' : 'Картинка в посте')}"${box.closest(FEED_CARD) ? '' : ' tabindex="0" role="button"'}>`;
   }
 
   // Просмотр картинки поверх страницы, как в Telegram (viewer.js). Листать можно все картинки на экране:
@@ -1445,6 +1483,7 @@ export function setupSocial(ctx) {
       </section>
       ${ctx.authorApps(uid)}`;
     view.innerHTML = (skinLayer(uid) || themeLayer(uid)) + page(main, aside);
+    placeSkin();
   }
 
   async function renderUid(uid) {
