@@ -330,12 +330,12 @@ service cloud.firestore {
         && request.resource.data.get('premium', null) == (resource == null ? null : resource.data.get('premium', null))
         && (request.resource.data.get('nameColor', '') in ['', 'blue', 'orange', 'violet', 'pink', 'mint', 'sky', 'coral', 'gold', 'rainbow']
           || request.resource.data.nameColor.matches('^#[0-9a-fA-F]{6}$'))
-        && request.resource.data.get('frame', '') in ['', 'shell', 'win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel']
+        && request.resource.data.get('frame', '') in ['', 'shell', 'win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel', 'ocean', 'town']
         && str(request.resource.data.get('status', ''), 0, 24)
         // Тема профиля: цвет страницы (hex) и эмодзи узора.
         && (request.resource.data.get('theme', '') == '' || request.resource.data.theme.matches('^#[0-9a-fA-F]{6}$'))
         && str(request.resource.data.get('pattern', ''), 0, 16)
-        && request.resource.data.get('skin', '') in ['', 'win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel']
+        && request.resource.data.get('skin', '') in ['', 'win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel', 'ocean', 'town']
         && cosmeticOk('nameColor') && cosmeticOk('frame') && cosmeticOk('status') && cosmeticOk('theme') && cosmeticOk('pattern') && cosmeticOk('skin')
         // День рождения, открытый всем: только ММ-ДД, без года. Скрытый — поля нет.
         && request.resource.data.get('birthday', '01-01').matches('^[0-9]{2}-[0-9]{2}$')

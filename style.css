@@ -1874,3 +1874,79 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .content:has(> :is([data-skin=win95], [data-skin=aero], [data-skin=y2k], [data-skin=pixel])) { --icon-filter: none; }
 .content:has(> :is([data-skin=glass], [data-skin=terminal], [data-skin=neon])) { --icon-filter: invert(1); }
 .content:has(> [data-skin=aero]) .r-net { background: linear-gradient(180deg, #FFF, #DCEFFF 50%, #C2E3FF 51%, #E8F5FF); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 1px 3px rgba(10, 80, 160, .35); }
+
+/* --- Под водой: глубина с лучами света, водоросли и песок на дне, пузыри; карточки тёплые песочные --- */
+.content:has(> [data-skin=ocean]) {
+  --text: #3A2A10; --muted: #5A4320; --sub: #7A6035; --faint: #9A8155; --strong: #2A1D08; --link: #0B6FA8;
+  --card: #FFE9B0; --card2: #FFE9B0; --pill: #FFF4D2; --pill-hover: #FFF9E6; --hover: #FFF0C4;
+  --line: #E9C978; --rule: rgba(120, 80, 20, .18); --edge: #E2BD62; --accent: #FF6B4A; --panel: #45C6E0;
+  --up: #FF6B4A; --down: #1FA3C9; --icon-filter: none;
+}
+/* Мультяшная бирюза: светлая вода сверху, к песку чуть глубже — плоские чистые цвета */
+[data-skin=ocean].r-skin, [data-skin=ocean] .r-skin-fx { background: linear-gradient(#2FA9D6 0, #45C6E0 30vh, #7FE3DA 72vh, #A6F0DF); }
+[data-skin=ocean] .r-skin-fx::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 17vh;
+  background: radial-gradient(circle, rgba(170, 120, 60, .3) 1.5px, transparent 2px) 0 0 / 24px 20px, linear-gradient(#F3E2B3, #E6CD8E); }
+/* Розовые коралловые скалы на горизонте, над песком */
+[data-skin=ocean] .r-skin-fx::before { content: ''; position: absolute; left: 0; right: 0; bottom: 16vh; height: 9vh; opacity: .85;
+  background: radial-gradient(60px 38px at 8% 100%, #F3A6C8 98%, transparent) , radial-gradient(90px 46px at 24% 100%, #EE93BC 98%, transparent), radial-gradient(50px 30px at 37% 100%, #F6B8D2 98%, transparent), radial-gradient(110px 52px at 63% 100%, #EE93BC 98%, transparent), radial-gradient(70px 34px at 80% 100%, #F3A6C8 98%, transparent), radial-gradient(56px 40px at 94% 100%, #F6B8D2 98%, transparent); }
+[data-skin=ocean] .r-skin-fx .ray { top: -12vh; width: 12vw; height: 105vh; transform-origin: top; transform: rotate(14deg);
+  background: linear-gradient(rgba(255, 255, 255, .26), rgba(255, 255, 255, .05) 60%, transparent); filter: blur(4px);
+  animation: skin-ray 9s ease-in-out var(--dl) infinite alternate; }
+@keyframes skin-ray { from { transform: rotate(10deg); opacity: .5; } to { transform: rotate(18deg); opacity: 1; } }
+[data-skin=ocean] .r-skin-fx .weed { bottom: 12vh; width: 16px; height: var(--h); z-index: 1; transform-origin: bottom center;
+  border-radius: 60% 60% 0 0 / 100% 100% 0 0; background: linear-gradient(90deg, #2FA65C, #49C774 50%, #1F8A49);
+  animation: skin-weed 4.5s ease-in-out var(--dl) infinite alternate; }
+@keyframes skin-weed { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+[data-skin=ocean] .r-skin-fx .bub { left: var(--x); bottom: -30px; width: var(--d); height: var(--d); border-radius: 50%; z-index: 2;
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .95) 0 14%, rgba(255, 255, 255, .2) 40%, rgba(255, 255, 255, .5) 100%);
+  animation: skin-rise var(--t) linear var(--dl) infinite; }
+.content:has(> [data-skin=ocean]) :is(.r-card, .r-list > .r-post) { border-radius: 22px; background: linear-gradient(#FFF0C4, #FFE3A0);
+  box-shadow: 0 4px 0 #E2BD62, 0 12px 26px rgba(0, 40, 80, .28); }
+.content:has(> [data-skin=ocean]) .r-pill { box-shadow: 0 2px 0 #E2BD62; }
+.content:has(> [data-skin=ocean]) .r-pill.primary { background: #FF6B4A; color: #FFF; box-shadow: 0 3px 0 #C9452A; }
+.content:has(> [data-skin=ocean]) .r-tabs a { color: #0B4F6E; font-weight: 700; }
+.content:has(> [data-skin=ocean]) .r-tabs a[aria-current=page] { background: #FFF4D2; color: #3A2A10; }
+.content:has(> [data-skin=ocean]) :is(.r-phead-text h1, .r-card-title) { font-family: Comfortaa, "Trebuchet MS", sans-serif; }
+.content:has(> [data-skin=ocean]) .r-phead-text h1 { color: #FFF; text-shadow: 0 2px 0 #1478A8, 0 0 12px rgba(0, 70, 120, .4); }
+.content:has(> [data-skin=ocean]) .r-phead-text .r-sub { color: #0B4F6E; }
+.content:has(> [data-skin=ocean]) .r-net { background: #FFF4D2; box-shadow: 0 2px 0 #E2BD62; }
+.prem-skin-prev[data-skin=ocean] { background: radial-gradient(70% 30% at 50% 110%, #F3E2B3 0 70%, transparent 71%), linear-gradient(#2FA9D6, #7FE3DA); }
+.prem-skin-prev[data-skin=ocean] b { border-radius: 10px; background: #FFE9B0; color: #3A2A10; font-family: Comfortaa, sans-serif; box-shadow: 0 3px 0 #E2BD62; }
+/* Рамка «Спасательный круг»: красно-белые сегменты */
+.r-ava.f-ocean::before { background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, .7) 0 12%, transparent 13%), repeating-conic-gradient(#FF4A3D 0 45deg, #FFF 45deg 90deg); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+/* Стилей стало 8 — образцы по 3 в ряд, без одинокого последнего */
+.prem-skins { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* --- Подводный городок: лагуна с цветами-облаками, домики-бочки с иллюминаторами, тротуар и дорога в перспективе; карточки мультяшные с обводкой --- */
+.content:has(> [data-skin=town]) {
+  --text: #13263F; --muted: #2C4566; --sub: #4A6383; --faint: #6F86A3; --strong: #0B1A2E; --link: #C2307E;
+  --card: #F2FBFF; --card2: #F2FBFF; --pill: #FFFFFF; --pill-hover: #E6F7FF; --hover: #E6F7FF;
+  --line: #1D3557; --rule: rgba(29, 53, 87, .18); --edge: #1D3557; --accent: #E8409A; --panel: #3CCFD6;
+  --up: #E8409A; --down: #2E7DD6; --icon-filter: none;
+}
+[data-skin=town].r-skin, [data-skin=town] .r-skin-fx { background: linear-gradient(#0B95BB 0, #22B6CF 30vh, #4FD1D9 52vh, #A6EFE6 72vh); }
+/* Улица одной картинкой: домики-бочки с заклёпками и трубами, лавка с вывеской, тротуар и дорога к горизонту. Небо в ней прозрачное — цветы видны за домами */
+[data-skin=town] .r-skin-fx::after { content: ''; position: absolute; inset: 0; z-index: 1; background: url(assets/skins/town.svg?v=1) center bottom / cover no-repeat; }
+/* На узком экране сцену не обрезаем до одного дома: шире экрана в 2,3 раза, по центру дорога */
+@media (max-width: 700px) { [data-skin=town] .r-skin-fx::after { background-size: 230% auto; } }
+[data-skin=town] .r-skin-fx .fl { width: var(--d); height: var(--d); background: center / contain no-repeat; opacity: .88;
+  animation: skin-bloom var(--t) ease-in-out var(--dl) infinite alternate; }
+[data-skin=town] .r-skin-fx .fl.p { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23E35FA6' stroke='%23E35FA6' stroke-width='6' stroke-linejoin='round'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3C/g%3E%3Cg fill='%23F7A9D2'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3Ccircle cx='50' cy='50' r='9'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-skin=town] .r-skin-fx .fl.b { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%233D66D9' stroke='%233D66D9' stroke-width='6' stroke-linejoin='round'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3C/g%3E%3Cg fill='%237FA4F2'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3Ccircle cx='50' cy='50' r='9'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-skin=town] .r-skin-fx .fl.g { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%2336B56A' stroke='%2336B56A' stroke-width='6' stroke-linejoin='round'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3C/g%3E%3Cg fill='%23A3E8AE'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3Ccircle cx='50' cy='50' r='9'/%3E%3C/g%3E%3C/svg%3E"); }
+@keyframes skin-bloom { from { transform: translate(-3vw, 0) rotate(-10deg); } to { transform: translate(3vw, 2vh) rotate(12deg); } }
+.content:has(> [data-skin=town]) :is(.r-card, .r-list > .r-post) { border-radius: 18px; background: #F2FBFF; border: 3px solid #1D3557; box-shadow: 5px 5px 0 #1D3557; }
+.content:has(> [data-skin=town]) .r-pill { border: 2px solid #1D3557; box-shadow: 2px 2px 0 #1D3557; }
+.content:has(> [data-skin=town]) .r-pill.primary { background: #E8409A; color: #FFF; }
+.content:has(> [data-skin=town]) .r-tabs a { color: #0B3A5C; font-weight: 700; }
+.content:has(> [data-skin=town]) .r-tabs a[aria-current=page] { background: #FFF; color: #13263F; box-shadow: 0 0 0 2px #1D3557; }
+.content:has(> [data-skin=town]) :is(.r-phead-text h1, .r-card-title) { font-family: Comfortaa, "Trebuchet MS", sans-serif; }
+.content:has(> [data-skin=town]) .r-phead-text h1 { color: #FFF; text-shadow: 2px 2px 0 #1D3557, -1px -1px 0 #1D3557, 1px -1px 0 #1D3557, -1px 1px 0 #1D3557; }
+.content:has(> [data-skin=town]) .r-phead-text .r-sub { color: #0B3A5C; }
+.content:has(> [data-skin=town]) .r-net { background: #FFF; box-shadow: 0 0 0 2px #1D3557; }
+.prem-skin-prev[data-skin=town] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23E35FA6' stroke='%23E35FA6' stroke-width='6' stroke-linejoin='round'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3C/g%3E%3Cg fill='%23F7A9D2'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3Ccircle cx='50' cy='50' r='9'/%3E%3C/g%3E%3C/svg%3E") 14% 18% / 30% no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%233D66D9' stroke='%233D66D9' stroke-width='6' stroke-linejoin='round'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3C/g%3E%3Cg fill='%237FA4F2'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3Ccircle cx='50' cy='50' r='9'/%3E%3C/g%3E%3C/svg%3E") 86% 6% / 26% no-repeat, url(assets/skins/town.svg?v=1) center bottom / cover no-repeat, linear-gradient(#0B95BB, #A6EFE6); }
+.prem-skin-prev[data-skin=town] b { border-radius: 10px; background: #F2FBFF; color: #13263F; font-family: Comfortaa, sans-serif; border: 2px solid #1D3557; box-shadow: 2px 2px 0 #1D3557; }
+/* Рамка «Цветок»: розовые лепестки по кругу */
+.r-ava.f-town::before { background: repeating-conic-gradient(#E8409A 0 18deg, #FF9CCB 18deg 36deg); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .3)); animation: frame-spin 16s linear infinite; }
+/* Стилей 9 — и в описании према по 3 в ряд */
+.perk-skins { grid-template-columns: repeat(3, 1fr); }

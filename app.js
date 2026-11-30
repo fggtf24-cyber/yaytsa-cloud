@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=107';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=89';
+import { EN, TERMS } from './i18n.js?v=108';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=90';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -2311,8 +2311,8 @@ function perks() {
       `<div class="perk-row">${['shell', 'aero', 'neon', 'y2k'].map(f => egg('#FFB347', ` f-${f}`)).join('')}</div>`],
     ['status', 'Статус рядом с именем', 'Эмодзи или один из 51 стикера с яйцами — показывает, чем вы сейчас заняты.',
       `<div class="perk-col">${['egg07', 'egg12', 'egg23'].map((st, i) => `<b class="r-deco"><span class="r-nm" style="color:${['#FFC531', '#6FA8FF', '#FF6F91'][i]}">${name}</span><img class="r-status" src="assets/stickers/${st}.webp" alt=""></b>`).join('')}</div>`],
-    ['skin', 'Стили профиля', 'Windows 95, Frutiger Aero, Liquid Glass, терминал, Y2K, неон и пиксели — вся страница профиля в выбранном стиле, с анимациями.',
-      `<div class="perk-skins">${['win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel'].map(s => `<span class="prem-skin-prev" data-skin="${s}"><b>Aa</b></span>`).join('')}</div>`],
+    ['skin', 'Стили профиля', 'Windows 95, Frutiger Aero, Liquid Glass, терминал, Y2K, неон, пиксели, подводный мир и подводный городок — вся страница профиля в выбранном стиле, с анимациями.',
+      `<div class="perk-skins">${['win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel', 'ocean', 'town'].map(s => `<span class="prem-skin-prev" data-skin="${s}"><b>Aa</b></span>`).join('')}</div>`],
     ['theme', 'Тема профиля', 'Страница профиля в вашем цвете, а в шапке — узор из любимого эмодзи, как в Telegram.',
       `<div class="perk-theme"><div class="r-theme" style="--th:#7a3b52"></div><span class="r-theme-dots">${Array.from({ length: 14 }, (_, i) => `<i style="left:${8 + (i % 7) * 14 + (i > 6 ? 7 : 0)}%;top:${i > 6 ? 70 : 28}%;font-size:${16 + (i % 3) * 3}px;opacity:.3">🦇</i>`).join('')}</span>${egg('#FF6F91')}</div>`],
     ['react', 'Реакции стикерами', 'Ставьте на сообщения не только обычные эмодзи, а 16 стикеров-яиц.',

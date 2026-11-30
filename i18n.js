@@ -879,6 +879,11 @@ export const EN = {
   'Вся страница профиля в этом стиле. Чтобы вернуть свою тему с узором, выберите «Без стиля».': 'Your whole profile page is in this style. To get your theme with a pattern back, pick “No style”.',
   'Рамки аватарки': 'Avatar frames',
   'Скорлупа с бликом и рамки под каждый стиль профиля — видно в ленте, комментариях, чатах и профиле.': 'A glossy eggshell and a frame for every profile style — shown in the feed, comments, chats and your profile.',
+  'Под водой': 'Underwater',
+  'Спасательный круг': 'Lifebuoy',
+  'Подводный городок': 'Undersea town',
+  'Цветок': 'Flower',
+  'Windows 95, Frutiger Aero, Liquid Glass, терминал, Y2K, неон, пиксели, подводный мир и подводный городок — вся страница профиля в выбранном стиле, с анимациями.': 'Windows 95, Frutiger Aero, Liquid Glass, terminal, Y2K, neon, pixels, underwater and undersea town — your whole profile page in the chosen style, with animations.',
 };
 
 
