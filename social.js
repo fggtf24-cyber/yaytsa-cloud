@@ -1010,10 +1010,12 @@ export function setupSocial(ctx) {
       if (!kids.has(k)) kids.set(k, []);
       kids.get(k).push(c);
     });
+    const at = c => ms(c.createdAt) || Date.now(); // только что отправленный ещё без времени сервера — считаем его самым свежим
     const cmp = {
-      best: (a, b) => (b.score || 0) - (a.score || 0) || ms(b.createdAt) - ms(a.createdAt),
-      new: (a, b) => ms(b.createdAt) - ms(a.createdAt),
-      old: (a, b) => ms(a.createdAt) - ms(b.createdAt),
+      // При равных голосах — по порядку написания: иначе серию комментариев одного человека читаешь с конца.
+      best: (a, b) => (b.score || 0) - (a.score || 0) || at(a) - at(b),
+      new: (a, b) => at(b) - at(a),
+      old: (a, b) => at(a) - at(b),
     }[commentSort];
     const count = c => (kids.get(c.id) || []).reduce((n, k) => n + 1 + count(k), 0);
 
