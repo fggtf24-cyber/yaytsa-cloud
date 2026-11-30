@@ -395,7 +395,7 @@ a.avatar { color: #141414; }
 /* Строка «кто и когда» */
 .r-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; color: var(--sub); min-width: 0; }
 .r-who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); }
-.r-who span { display: flex; flex-direction: column; min-width: 0; }
+.r-who > span { display: flex; flex-direction: column; min-width: 0; }
 .r-who b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-who small { font-size: 12px; color: var(--sub); }
 .r-user { font-weight: 600; color: var(--text); }
