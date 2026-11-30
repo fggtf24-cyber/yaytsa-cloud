@@ -2604,3 +2604,39 @@ html.simple .tab[data-view="focus"] { display: none !important; }
 .fz-chip.on .fz-ico, .fz-chip:hover:not(:disabled) .fz-ico { filter: none; opacity: 1; }
 #view-focus .fz-hero { margin-top: 18px; }
 .fz-add input { width: 230px; }
+
+/* 2.22.0: bigger app marks; three apps on the panel, the rest in a search; the phone's setup steps */
+.fz-sites { gap: 8px; }
+.fz-chip { height: 46px; gap: 10px; padding: 0 16px 0 6px; font-size: 15px; font-weight: 500; }
+.fz-chip.extra { cursor: default; padding-right: 8px; }
+.fz-chip .fz-x { margin-right: 0; width: 28px; height: 28px; border-radius: 50%; }
+.fz-ico { width: 34px; height: 34px; }
+.fz-ico svg { width: 23px; height: 23px; }
+.fz-ico.site { box-shadow: inset 0 0 0 1px var(--border); }
+.fz-find { position: relative; margin-top: 10px; max-width: 420px; }
+.fz-findbox { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--border); color: var(--text-3); cursor: text; transition: box-shadow .2s var(--ease); }
+.fz-findbox:focus-within { box-shadow: inset 0 0 0 1.5px var(--fz-line), 0 0 0 3px var(--fz-soft); }
+.fz-findbox svg { flex: none; width: 17px; height: 17px; }
+.fz-findbox input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14.5px; outline: none; }
+.fz-findbox input::placeholder { color: var(--text-3); }
+.fz-sug { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); max-height: 320px; overflow-y: auto; padding: 6px; border-radius: 14px;
+  background: var(--bg); box-shadow: 0 0 0 1px var(--border), 0 12px 32px rgba(0, 0, 0, .22); }
+.fz-sug-t { padding: 6px 10px 4px; font-size: 12px; color: var(--text-3); }
+.fz-sug-i { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.fz-sug-i > span:not(.fz-ico) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fz-sug-i > svg { flex: none; width: 18px; height: 18px; color: var(--text-3); }
+.fz-sug-i:hover, .fz-sug-i.on { background: var(--hover); }
+.fz-sug-i .fz-ico { filter: none; opacity: 1; }
+.fz-sug-none { padding: 12px 10px; font-size: 13.5px; color: var(--text-2); line-height: 1.4; }
+.fz-guide { margin: 2px 0 8px 52px; }
+.fz-guide ol { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; color: var(--text); }
+.fz-guide .set-desc { margin-bottom: 10px; }
+.fz-guide-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+html.android .fz-guide { margin-left: 4px; }
+html.android .fz-guide-acts .fz-power, html.android .fz-guide-acts .fz-q { height: 44px; padding: 0 18px; font-size: 15px; }
+html.android .fz-find { max-width: none; }
+html.android .fz-findbox { height: 48px; }
+html.android .fz-findbox input { font-size: 16px; }
+html.android #view-focus #fzDevices .set-desc { display: block !important; } /* the steps to set the phone up need their words */
+/* the marks themselves fill the circle (the 24-unit drawings are cropped to their middle) */
+.fz-ico svg { width: 30px; height: 30px; overflow: visible; }

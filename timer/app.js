@@ -4,7 +4,7 @@
 const I18N = {
   ru: {
     appName: 'Яйцетаймер', updReady: v => `Версия ${v} загружена`, updNow: 'Перезапустить',
-    tabTimer: 'Таймер', tabStats: 'Статистика', tabSettings: 'Настройки', tabFocus: 'Фокус', focusLead: 'Сайты и приложения, которые отвлекают, закрываются на время работы — на компьютере и на телефоне сразу. Перерывы можно оставить свободными.', fzOffTitle: 'Фокус', fzOffTitle2: 'Фокус выключен', fzOffSub: () => 'Включите, и выбранное будет закрываться на время работы', fzTurnOn: 'Включить', fzTurnOff: 'Выключить', fzPick: 'Выберите, что закрывать на время работы', fzOnTitle: 'Отвлекалки закрыты', fzReadyTitle: 'Фокус ждёт', fzMore: n => `и ещё ${n}`, fzUntil: w => `до ${w}`, fzWhileWork: 'пока идёт работа', fzReleased: 'блок снят до конца захода', fzWhenSub_work: 'закроются, когда начнётся работа', fzWhenSub_series: 'закроются на всю серию', fzWhenSub_off: 'только вручную и по расписанию', fzNowFor: 'Закрыть сейчас на', fzLift: 'Снять блок', fzLiftIn: n => `Снять можно через ${n} с`, fzLiftNow: 'Точно снять?', fzLifted: 'Блок снят до конца этого захода', fzLockedNote: 'Строгий режим: откроется само, когда время выйдет', gFzWhat: 'Что закрывать', gFzWhen: 'Когда', gFzStrict: 'Снять раньше времени', gFzDev: 'Устройства', fzAddPh: 'Свой сайт, например pikabu.ru', fzBadSite: 'Нужен адрес сайта, например pikabu.ru', fzWhen_work: 'Во время работы', fzWhenD_work: 'Перерывы свободны', fzWhen_series: 'Всю серию', fzWhenD_series: 'И в перерывах между заходами', fzWhen_off: 'Только вручную', fzWhenD_off: 'Таймер не трогает, только кнопка и расписание', fzAddWin: 'Добавить время по расписанию', fzSchedBad: 'Выберите дни и время начала и конца', fzEdit: 'Изменить', fzStrict_free: 'Сразу', fzStrict_wait: 'Через 10 с', fzStrict_lock: 'Нельзя', fzStrictDesc: 'Как легко снять блок, пока он идёт', fzPcName: 'Этот компьютер', fzPcOk: 'Сайты закрываются во всех браузерах, открытые вкладки закрываются', fzPcAsk: 'Windows один раз спросит разрешение менять файл hosts', fzPhoneName: 'Этот телефон', fzPhoneOk: 'Приложения и сайты в браузерах закрываются', fzPhoneAsk: 'Включите Яйцетаймер в «Специальных возможностях»', fzWebName: 'Этот браузер', fzWebDesc: 'Здесь блокировка не работает — только настройка. Закрывают приложения для Windows и Android', fzAllow: 'Разрешить', fzPermOk: 'Готово: сайты будут закрываться', fzPermNo: 'Разрешение не дали — закрываются только вкладки', fzNotePc: 'Настройки общие для всех устройств с вашим аккаунтом.', fzNoteAndroid: 'Если Android пишет «Ограниченная настройка»: О приложении → ⋮ → «Разрешить ограниченные настройки», потом снова сюда. Настройки общие для всех устройств.', fzNoteWeb: 'Настройки общие для всех устройств с вашим аккаунтом.', fzHitTitle: n => `${n} закрыт — вы в фокусе`, fzSyncWait: 'Пока фокус не синхронизируется: база ещё не знает эту настройку, на каждом устройстве он свой.', 
+    tabTimer: 'Таймер', tabStats: 'Статистика', tabSettings: 'Настройки', tabFocus: 'Фокус', focusLead: 'Сайты и приложения, которые отвлекают, закрываются на время работы — на компьютере и на телефоне сразу. Перерывы можно оставить свободными.', fzOffTitle: 'Фокус', fzOffTitle2: 'Фокус выключен', fzOffSub: () => 'Включите, и выбранное будет закрываться на время работы', fzTurnOn: 'Включить', fzTurnOff: 'Выключить', fzPick: 'Выберите, что закрывать на время работы', fzOnTitle: 'Отвлекалки закрыты', fzReadyTitle: 'Фокус ждёт', fzMore: n => `и ещё ${n}`, fzUntil: w => `до ${w}`, fzWhileWork: 'пока идёт работа', fzReleased: 'блок снят до конца захода', fzWhenSub_work: 'закроются, когда начнётся работа', fzWhenSub_series: 'закроются на всю серию', fzWhenSub_off: 'только вручную и по расписанию', fzNowFor: 'Закрыть сейчас на', fzLift: 'Снять блок', fzLiftIn: n => `Снять можно через ${n} с`, fzLiftNow: 'Точно снять?', fzLifted: 'Блок снят до конца этого захода', fzLockedNote: 'Строгий режим: откроется само, когда время выйдет', gFzWhat: 'Что закрывать', gFzWhen: 'Когда', gFzStrict: 'Снять раньше времени', gFzDev: 'Устройства', fzAddPh: 'Свой сайт, например pikabu.ru', fzBadSite: 'Нужен адрес сайта, например pikabu.ru', fzWhen_work: 'Во время работы', fzWhenD_work: 'Перерывы свободны', fzWhen_series: 'Всю серию', fzWhenD_series: 'И в перерывах между заходами', fzWhen_off: 'Только вручную', fzWhenD_off: 'Таймер не трогает, только кнопка и расписание', fzAddWin: 'Добавить время по расписанию', fzSchedBad: 'Выберите дни и время начала и конца', fzEdit: 'Изменить', fzStrict_free: 'Сразу', fzStrict_wait: 'Через 10 с', fzStrict_lock: 'Нельзя', fzStrictDesc: 'Как легко снять блок, пока он идёт', fzPcName: 'Этот компьютер', fzPcOk: 'Сайты закрываются во всех браузерах, открытые вкладки закрываются', fzPcAsk: 'Windows один раз спросит разрешение менять файл hosts', fzPhoneName: 'Этот телефон', fzPhoneOk: 'Приложения и сайты в браузерах закрываются', fzPhoneAsk: 'Включите Яйцетаймер в «Специальных возможностях»', fzWebName: 'Этот браузер', fzWebDesc: 'Здесь блокировка не работает — только настройка. Закрывают приложения для Windows и Android', fzAllow: 'Разрешить', fzPermOk: 'Готово: сайты будут закрываться', fzPermNo: 'Разрешение не дали — закрываются только вкладки', fzNotePc: 'Настройки общие для всех устройств с вашим аккаунтом.', fzNoteAndroid: 'Настройки общие для всех устройств с вашим аккаунтом.', fzNoteWeb: 'Настройки общие для всех устройств с вашим аккаунтом.', fzHitTitle: n => `${n} закрыт — вы в фокусе`, fzSyncWait: 'Пока фокус не синхронизируется: база ещё не знает эту настройку, на каждом устройстве он свой.', fzFindPh: 'Найти приложение или сайт: TikTok, VK, pikabu.ru…', fzFindSite: d => `Закрывать сайт ${d}`, fzFindNone: 'Такого нет в списке. Впишите адрес сайта, например pikabu.ru', fzFindAll: 'Ещё приложения и сайты', fzRemove: 'Убрать', fzPhoneOff: 'Чтобы телефон закрывал приложения, включите одну службу в настройках Android', fzStepOpen: 'Нажмите «Открыть настройки» ниже.', fzStepMiui: 'Откройте «Скачанные приложения» (или «Установленные службы») и выберите «Яйцетаймер · Фокус».', fzStepAny: 'Найдите «Яйцетаймер · Фокус» (бывает в разделе «Скачанные» или «Установленные приложения»).', fzStepSwitch: 'Включите переключатель, подтвердите «ОК» и вернитесь сюда.', fzStepRestricted: 'Переключатель серый или «Ограниченная настройка»? «О приложении» → ⋮ → «Разрешить ограниченные настройки», потом снова «Открыть настройки».', fzOpenSettings: 'Открыть настройки', fzAppInfo: 'О приложении', fzAutoTitle: 'Ещё шаг для Xiaomi: автозапуск', fzAutoDesc: 'Иначе MIUI выключит Фокус, когда будет чистить память. Найдите Яйцетаймер в списке и включите.', fzAutoGo: 'Автозапуск', fzPhoneStopped: 'Служба включена, но телефон её остановил. Выключите и снова включите её в настройках', fzReopen: 'Включить заново', fzNotifyName: 'Прятать уведомления', fzNotifyOk: 'Пока идёт фокус, уведомлений закрытых приложений и красных кружков на иконках нет. Придут, когда фокус закончится', fzNotifyAsk: 'Чтобы не видеть уведомления и красные кружки на иконках закрытых приложений. Разрешите «Доступ к уведомлениям» для «Яйцетаймер · Фокус: тишина»', fzWidgetName: 'Виджет и плитка в шторке', fzWidgetDesc: 'Фокус одним нажатием, без таймера. Виджет: зажмите палец на рабочем столе → «Виджеты» → Яйцетаймер «Фокус». Плитка: шторка → карандаш → перетащите «Фокус»', fzUntilOff: 'пока не выключите', 
     work: 'Работа', break: 'Перерыв', today: 'Сегодня',
     start: 'Старт', pause: 'Пауза', resume: 'Продолжить',
     reset: 'Сбросить', skip: 'Пропустить этап',
@@ -113,7 +113,7 @@ scale: 'Масштаб', appsPickTitle: 'Добавить программу', a
   },
   en: {
     appName: 'Яйцетаймер', updReady: v => `Version ${v} downloaded`, updNow: 'Restart',
-    tabTimer: 'Timer', tabStats: 'Stats', tabSettings: 'Settings', tabFocus: 'Focus', focusLead: 'Distracting sites and apps close while you work, on the PC and the phone together. Breaks can stay free.', fzOffTitle: 'Focus', fzOffTitle2: 'Focus is off', fzOffSub: () => 'Turn it on and what you picked closes while you work', fzTurnOn: 'Turn on', fzTurnOff: 'Turn off', fzPick: 'Pick what to close while you work', fzOnTitle: 'Distractions are closed', fzReadyTitle: 'Focus is ready', fzMore: n => `and ${n} more`, fzUntil: w => `until ${w}`, fzWhileWork: 'while the work lasts', fzReleased: 'lifted until this session ends', fzWhenSub_work: 'they close when work starts', fzWhenSub_series: 'they close for the whole series', fzWhenSub_off: 'by hand and on schedule only', fzNowFor: 'Close now for', fzLift: 'Lift the block', fzLiftIn: n => `You can lift it in ${n} s`, fzLiftNow: 'Lift it now?', fzLifted: 'Lifted until this session ends', fzLockedNote: 'Strict mode: it opens by itself when the time is up', gFzWhat: 'What to close', gFzWhen: 'When', gFzStrict: 'Lifting it early', gFzDev: 'Devices', fzAddPh: 'Your own site, e.g. reddit.com', fzBadSite: 'Type a site address, e.g. reddit.com', fzWhen_work: 'While working', fzWhenD_work: 'Breaks stay free', fzWhen_series: 'The whole series', fzWhenD_series: 'Breaks between sessions too', fzWhen_off: 'By hand only', fzWhenD_off: 'Not tied to the timer: the button and the schedule', fzAddWin: 'Add a scheduled time', fzSchedBad: 'Pick days and a start and end time', fzEdit: 'Edit', fzStrict_free: 'At once', fzStrict_wait: 'After 10 s', fzStrict_lock: 'Never', fzStrictDesc: 'How easily a running block can be lifted', fzPcName: 'This PC', fzPcOk: 'Sites are closed in every browser, open tabs get closed', fzPcAsk: 'Windows asks once for the right to change the hosts file', fzPhoneName: 'This phone', fzPhoneOk: 'Apps and sites in browsers get closed', fzPhoneAsk: 'Turn Яйцетаймер on under Accessibility', fzWebName: 'This browser', fzWebDesc: 'Nothing is blocked here, it is settings only. The Windows and Android apps do the blocking', fzAllow: 'Allow', fzPermOk: 'Done: sites will be closed', fzPermNo: 'Not allowed: only tabs get closed', fzNotePc: 'The settings are the same on every device with your account.', fzNoteAndroid: 'If Android says “Restricted setting”: App info → ⋮ → “Allow restricted settings”, then come back here. The settings are the same on every device.', fzNoteWeb: 'The settings are the same on every device with your account.', fzHitTitle: n => `${n} is closed: you are in focus`, fzSyncWait: 'Focus does not sync yet: the database does not know this setting, each device keeps its own.', 
+    tabTimer: 'Timer', tabStats: 'Stats', tabSettings: 'Settings', tabFocus: 'Focus', focusLead: 'Distracting sites and apps close while you work, on the PC and the phone together. Breaks can stay free.', fzOffTitle: 'Focus', fzOffTitle2: 'Focus is off', fzOffSub: () => 'Turn it on and what you picked closes while you work', fzTurnOn: 'Turn on', fzTurnOff: 'Turn off', fzPick: 'Pick what to close while you work', fzOnTitle: 'Distractions are closed', fzReadyTitle: 'Focus is ready', fzMore: n => `and ${n} more`, fzUntil: w => `until ${w}`, fzWhileWork: 'while the work lasts', fzReleased: 'lifted until this session ends', fzWhenSub_work: 'they close when work starts', fzWhenSub_series: 'they close for the whole series', fzWhenSub_off: 'by hand and on schedule only', fzNowFor: 'Close now for', fzLift: 'Lift the block', fzLiftIn: n => `You can lift it in ${n} s`, fzLiftNow: 'Lift it now?', fzLifted: 'Lifted until this session ends', fzLockedNote: 'Strict mode: it opens by itself when the time is up', gFzWhat: 'What to close', gFzWhen: 'When', gFzStrict: 'Lifting it early', gFzDev: 'Devices', fzAddPh: 'Your own site, e.g. reddit.com', fzBadSite: 'Type a site address, e.g. reddit.com', fzWhen_work: 'While working', fzWhenD_work: 'Breaks stay free', fzWhen_series: 'The whole series', fzWhenD_series: 'Breaks between sessions too', fzWhen_off: 'By hand only', fzWhenD_off: 'Not tied to the timer: the button and the schedule', fzAddWin: 'Add a scheduled time', fzSchedBad: 'Pick days and a start and end time', fzEdit: 'Edit', fzStrict_free: 'At once', fzStrict_wait: 'After 10 s', fzStrict_lock: 'Never', fzStrictDesc: 'How easily a running block can be lifted', fzPcName: 'This PC', fzPcOk: 'Sites are closed in every browser, open tabs get closed', fzPcAsk: 'Windows asks once for the right to change the hosts file', fzPhoneName: 'This phone', fzPhoneOk: 'Apps and sites in browsers get closed', fzPhoneAsk: 'Turn Яйцетаймер on under Accessibility', fzWebName: 'This browser', fzWebDesc: 'Nothing is blocked here, it is settings only. The Windows and Android apps do the blocking', fzAllow: 'Allow', fzPermOk: 'Done: sites will be closed', fzPermNo: 'Not allowed: only tabs get closed', fzNotePc: 'The settings are the same on every device with your account.', fzNoteAndroid: 'The settings are the same on every device with your account.', fzNoteWeb: 'The settings are the same on every device with your account.', fzHitTitle: n => `${n} is closed: you are in focus`, fzSyncWait: 'Focus does not sync yet: the database does not know this setting, each device keeps its own.', fzFindPh: 'Find an app or site: TikTok, VK, reddit.com…', fzFindSite: d => `Close the site ${d}`, fzFindNone: 'Not in the list. Type a site address, e.g. reddit.com', fzFindAll: 'More apps and sites', fzRemove: 'Remove', fzPhoneOff: 'To close apps on the phone, turn on one service in Android settings', fzStepOpen: 'Tap “Open settings” below.', fzStepMiui: 'Open “Downloaded apps” (or “Installed services”) and pick “Яйцетаймер · Фокус”.', fzStepAny: 'Find “Яйцетаймер · Фокус” (it may be under “Downloaded” or “Installed apps”).', fzStepSwitch: 'Turn the switch on, confirm with “OK” and come back here.', fzStepRestricted: 'Switch greyed out or “Restricted setting”? “App info” → ⋮ → “Allow restricted settings”, then “Open settings” again.', fzOpenSettings: 'Open settings', fzAppInfo: 'App info', fzAutoTitle: 'One more step on Xiaomi: autostart', fzAutoDesc: 'Otherwise MIUI turns Focus off when it clears memory. Find Яйцетаймер in the list and switch it on.', fzAutoGo: 'Autostart', fzPhoneStopped: 'The service is on, but the phone stopped it. Turn it off and on again in settings', fzReopen: 'Turn on again', fzNotifyName: 'Hide notifications', fzNotifyOk: 'While focus is on, the closed apps show no notifications and no red counts on their icons. They arrive when it ends', fzNotifyAsk: 'So you don’t see notifications or red counts on the closed apps’ icons. Allow “Notification access” for “Яйцетаймер · Фокус: тишина”', fzWidgetName: 'Widget and quick tile', fzWidgetDesc: 'Focus in one tap, without the timer. Widget: long-press the home screen → Widgets → Яйцетаймер “Focus”. Tile: shade → pencil → drag “Focus”', fzUntilOff: 'until you turn it off', 
     work: 'Work', break: 'Break', today: 'Today',
     start: 'Start', pause: 'Pause', resume: 'Resume',
     reset: 'Reset', skip: 'Skip phase',
@@ -4112,19 +4112,20 @@ async function exportCsv() {
    same settings and the same synced timer, so the PC and the phone close and open together.
    The lists each device needs (hosts names, tab titles, Android packages, PC programs) are kept
    in the object too (d, k, a, x), so the phone's background service needs no copy of the presets. */
+// main: always on the panel; the rest is found by the search under it (q: other spellings to find them by)
 const FOCUS_SITES = [
-  { id: 'youtube', name: 'YouTube', d: ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'], k: ['youtube'], a: ['com.google.android.youtube', 'app.revanced.android.youtube'] },
-  { id: 'instagram', name: 'Instagram', d: ['instagram.com', 'www.instagram.com'], k: ['instagram'], a: ['com.instagram.android'] },
-  { id: 'tiktok', name: 'TikTok', d: ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com', 'vm.tiktok.com'], k: ['tiktok'], a: ['com.zhiliaoapp.musically', 'com.ss.android.ugc.trill'] },
-  { id: 'vk', name: 'VK', d: ['vk.com', 'www.vk.com', 'm.vk.com', 'vk.ru', 'www.vk.ru', 'm.vk.ru', 'vkvideo.ru', 'www.vkvideo.ru'], k: ['вконтакте', 'vk видео', 'vk video'], a: ['com.vkontakte.android', 'com.vk.vkvideo'] },
-  { id: 'telegram', name: 'Telegram', d: ['web.telegram.org'], k: ['telegram web'], a: ['org.telegram.messenger', 'org.telegram.messenger.web', 'org.thunderdog.challegram'], x: ['telegram.exe', 'ayugram.exe'] },
-  { id: 'x', name: 'X', d: ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'], k: [' / x', 'twitter'], a: ['com.twitter.android'] },
-  { id: 'facebook', name: 'Facebook', d: ['facebook.com', 'www.facebook.com', 'm.facebook.com'], k: ['facebook'], a: ['com.facebook.katana', 'com.facebook.lite'] },
-  { id: 'reddit', name: 'Reddit', d: ['reddit.com', 'www.reddit.com', 'old.reddit.com'], k: ['reddit'], a: ['com.reddit.frontpage'] },
-  { id: 'twitch', name: 'Twitch', d: ['twitch.tv', 'www.twitch.tv', 'm.twitch.tv'], k: ['twitch'], a: ['tv.twitch.android.app'] },
-  { id: 'pinterest', name: 'Pinterest', d: ['pinterest.com', 'www.pinterest.com', 'ru.pinterest.com'], k: ['pinterest'], a: ['com.pinterest'] },
-  { id: 'threads', name: 'Threads', d: ['threads.net', 'www.threads.net', 'threads.com', 'www.threads.com'], k: ['threads'], a: ['com.instagram.barcelona'] },
-  { id: 'discord', name: 'Discord', d: ['discord.com', 'www.discord.com'], k: ['discord'], a: ['com.discord'], x: ['discord.exe'] },
+  { id: 'youtube', main: true, name: 'YouTube', q: ['ютуб', 'ютюб', 'yt'], d: ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'], k: ['youtube'], a: ['com.google.android.youtube', 'app.revanced.android.youtube'] },
+  { id: 'instagram', main: true, name: 'Instagram', q: ['инстаграм', 'инста', 'insta'], d: ['instagram.com', 'www.instagram.com'], k: ['instagram'], a: ['com.instagram.android'] },
+  { id: 'telegram', main: true, name: 'Telegram', q: ['телеграм', 'телега', 'тг', 'tg'], d: ['web.telegram.org', 'webk.telegram.org', 'webz.telegram.org'], k: ['telegram web'], a: ['org.telegram.messenger', 'org.telegram.messenger.web', 'org.thunderdog.challegram', 'org.telegram.plus', 'tw.nekomimi.nekogram', 'com.exteragram.messenger', 'com.radolyn.ayugram'], x: ['telegram.exe', 'ayugram.exe', 'kotatogram.exe', '64gram.exe', 'materialgram.exe', 'unigram.exe', 'telegramdesktop.exe'] },
+  { id: 'tiktok', name: 'TikTok', q: ['тикток', 'тик ток', 'tik tok'], d: ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com', 'vm.tiktok.com'], k: ['tiktok'], a: ['com.zhiliaoapp.musically', 'com.ss.android.ugc.trill'] },
+  { id: 'vk', name: 'VK', q: ['вк', 'вконтакте', 'vkontakte', 'вк видео'], d: ['vk.com', 'www.vk.com', 'm.vk.com', 'vk.ru', 'www.vk.ru', 'm.vk.ru', 'vkvideo.ru', 'www.vkvideo.ru'], k: ['вконтакте', 'vk видео', 'vk video'], a: ['com.vkontakte.android', 'com.vk.vkvideo'] },
+  { id: 'x', name: 'X', q: ['twitter', 'твиттер', 'икс'], d: ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'], k: [' / x', 'twitter'], a: ['com.twitter.android'] },
+  { id: 'facebook', name: 'Facebook', q: ['фейсбук', 'fb'], d: ['facebook.com', 'www.facebook.com', 'm.facebook.com'], k: ['facebook'], a: ['com.facebook.katana', 'com.facebook.lite'] },
+  { id: 'reddit', name: 'Reddit', q: ['реддит'], d: ['reddit.com', 'www.reddit.com', 'old.reddit.com'], k: ['reddit'], a: ['com.reddit.frontpage'] },
+  { id: 'twitch', name: 'Twitch', q: ['твич'], d: ['twitch.tv', 'www.twitch.tv', 'm.twitch.tv'], k: ['twitch'], a: ['tv.twitch.android.app'] },
+  { id: 'pinterest', name: 'Pinterest', q: ['пинтерест'], d: ['pinterest.com', 'www.pinterest.com', 'ru.pinterest.com'], k: ['pinterest'], a: ['com.pinterest'] },
+  { id: 'threads', name: 'Threads', q: ['тредс'], d: ['threads.net', 'www.threads.net', 'threads.com', 'www.threads.com'], k: ['threads'], a: ['com.instagram.barcelona'] },
+  { id: 'discord', name: 'Discord', q: ['дискорд'], d: ['discord.com', 'www.discord.com'], k: ['discord'], a: ['com.discord'], x: ['discord.exe'] },
 ];
 // small marks of the services (white on their colour), drawn here so nothing is fetched
 const FOCUS_ICONS = {
@@ -4141,9 +4142,10 @@ const FOCUS_ICONS = {
   threads: ['#111', '<path d="M15.3 11.3c-.2-2.2-1.6-3.3-3.6-3.3-1.6 0-2.7.8-3.2 1.8M15.4 11.4c-3.1-.6-5.7.2-5.6 2.2.1 1.4 1.5 2 2.9 1.9 1.9-.1 2.9-1.5 2.9-3.9 0-3.5-2.1-5.6-5.3-5.6-3.6 0-5.4 2.6-5.4 6s1.9 6 5.6 6c2.4 0 4.4-1 5.2-3" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'],
   discord: ['#5865f2', '<path fill="#fff" d="M16.9 7.6a12.8 12.8 0 0 0-3.2-1l-.4.8a11.8 11.8 0 0 0-2.6 0l-.4-.8a12.8 12.8 0 0 0-3.2 1C5 10.6 4.5 13.5 4.7 16.4a13 13 0 0 0 3.9 2l.8-1.3a8.3 8.3 0 0 1-1.3-.6l.3-.2a9.3 9.3 0 0 0 7.9 0l.3.2-1.3.6.8 1.3a13 13 0 0 0 3.9-2c.3-3.4-.6-6.3-2.1-8.8zM9.6 14.6c-.8 0-1.4-.7-1.4-1.6s.6-1.6 1.4-1.6 1.4.7 1.4 1.6-.6 1.6-1.4 1.6zm4.8 0c-.8 0-1.4-.7-1.4-1.6s.6-1.6 1.4-1.6 1.4.7 1.4 1.6-.6 1.6-1.4 1.6z"/>'],
 };
-const siteIcon = id => { const i = FOCUS_ICONS[id]; return i ? `<span class="fz-ico" style="background:${i[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${i[1]}</svg></span>` : ''; };
-const FOCUS_DEFAULT = { on: false, sites: { youtube: true }, custom: [], when: 'work', sched: [], until: 0, strict: 'wait', release: 0, lockUntil: 0 };
-const focusCfg = () => { const f = { ...FOCUS_DEFAULT, ...(settings.focus || {}) }; return f.d ? f : focusDerive(f); };
+const FZ_GLOBE = ['var(--hover)', '<g fill="none" stroke="var(--text-2)" stroke-width="1.6"><circle cx="12" cy="12" r="7"/><path d="M5 12h14M12 5c2 2.2 2.8 4.5 2.8 7s-.8 4.8-2.8 7c-2-2.2-2.8-4.5-2.8-7s.8-4.8 2.8-7z"/></g>'];
+const siteIcon = id => { const i = FOCUS_ICONS[id] || FZ_GLOBE; return `<span class="fz-ico${FOCUS_ICONS[id] ? '' : ' site'}" style="background:${i[0]}"><svg viewBox="3.5 3.5 17 17" aria-hidden="true">${i[1]}</svg></span>`; };
+const FOCUS_DEFAULT = { on: false, sites: { youtube: true, instagram: true, telegram: true }, custom: [], when: 'work', sched: [], until: 0, strict: 'wait', release: 0, lockUntil: 0 };
+const focusCfg = () => focusDerive({ ...FOCUS_DEFAULT, ...(settings.focus || {}) });
 const cleanDomain = s => String(s || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#:]/)[0];
 const isDomain = d => /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(d) && d.length <= 253;
 // the device lists (d, k, a, x) follow the sites; called after every change of the list
@@ -4195,10 +4197,14 @@ function focusSchedBlock(f, now) {
   return best;
 }
 // Closed now? {active, until, why} — the same rules as Focus.java on the phone
-function focusState(now = Date.now()) {
+// the phone's own switch (widget, quick tile): until, Infinity while open-ended, 0 when off
+const fzPhoneUntil = (now = Date.now()) => { const u = ANDROID && fzPhone ? Number(fzPhone.phoneUntil) || 0 : 0; return u > 1e15 ? Infinity : u > now ? u : 0; };
+function focusState(now = Date.now(), withPhone = true) {
   const f = focusCfg();
   if (focusEmpty(f)) return { active: false, empty: true };
   const blocks = [];
+  const ph = withPhone ? fzPhoneUntil(now) : 0;
+  if (ph) blocks.push({ until: ph, why: 'phone' });
   if (f.until > now) blocks.push({ until: f.until, why: 'manual' });
   // the timer and the schedule only once focus is switched on (nothing closes by itself after an update)
   const tb = f.on && focusTimerBlock(f, now);
@@ -4208,17 +4214,19 @@ function focusState(now = Date.now()) {
   const locked = f.lockUntil > now;
   if (locked) blocks.push({ until: f.lockUntil, why: 'lock' });
   if (!blocks.length) return { active: false };
-  if (f.release > now && !locked) return { active: false, released: f.release };
+  if (f.release > now && !locked) return ph ? { active: true, until: ph, why: 'phone', locked: false } : { active: false, released: f.release };
   return { active: true, until: Math.max(...blocks.map(b => b.until)), why: blocks[0].why, locked };
 }
 
 // About once a second: strict mode holds the block to its planned end; the PC gets the list.
-let focusSent = '', focusPc = null, focusNow = { active: false };
+let focusSent = '', focusPc = null, focusNow = { active: false }, fzPhone = null;
 function focusTick(force) {
   if (!settings.focus && !focusSent && !force) { if (api.focusBlock && !focusSent) { focusSent = 'off'; api.focusBlock({ on: false, domains: [], titles: [], exes: [] }); } return; }
   const f = focusCfg(), st = focusState();
-  if (st.active && f.strict === 'lock' && Number.isFinite(st.until) && st.until > (f.lockUntil || 0) + 1000) {
-    settings.focus = { ...settings.focus, lockUntil: st.until, u: Date.now() };
+  // the strict lock follows the synced block only: the phone's own switch must not lock the PC
+  const sst = focusState(Date.now(), false);
+  if (sst.active && f.strict === 'lock' && Number.isFinite(sst.until) && sst.until > (f.lockUntil || 0) + 1000) {
+    settings.focus = { ...settings.focus, lockUntil: sst.until, u: Date.now() };
     persist();
     if (typeof syncSchedule === 'function') syncSchedule();
   }
@@ -4234,7 +4242,7 @@ function focusTick(force) {
   Promise.resolve(api.focusBlock(req)).then(r => { focusPc = r || null; if (view === 'focus') renderFocusDevices(); }).catch(() => {});
 }
 function focusUntilText(st) {
-  if (!Number.isFinite(st.until)) return t('fzWhileWork');
+  if (!Number.isFinite(st.until)) return t(st.why === 'phone' ? 'fzUntilOff' : 'fzWhileWork');
   const sameDay = startOfDay(st.until) === startOfDay();
   return t('fzUntil')((sameDay ? '' : dayTitle(st.until) + ', ') + hm(st.until));
 }
@@ -4253,7 +4261,10 @@ function focusLift() {
   }
   focusLiftAt = 0;
   clearInterval(focusLiftT);
-  saveFocus({ ...f, until: 0, release: Number.isFinite(st.until) ? st.until : Date.now() + 30 * 60000 });
+  if (fzPhoneUntil()) { api.focusSetup && api.focusSetup('phoneOff'); fzPhone.phoneUntil = 0; }
+  const synced = focusState(Date.now(), false);
+  if (synced.active) saveFocus({ ...f, until: 0, release: Number.isFinite(synced.until) ? synced.until : Date.now() + 30 * 60000 });
+  else { focusTick(true); renderFocus(); }
   toast(t('fzLifted'));
 }
 function focusFor(min) {
@@ -4275,6 +4286,8 @@ const FZ_ICON = {
   pc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="12" rx="2.5"/><path d="M9 20h6M12 16.5V20"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.8"/><path d="M11 18.5h2"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 12.5 4 4 9-9"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5zM10 20.5h4"/><path d="M4 4l16 16"/></svg>',
+  widget: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="17" height="7" rx="2"/></svg>',
 };
 let fzSchedEdit = null; // the schedule row being edited: {id, days, from, to}
 function renderFocus() {
@@ -4282,11 +4295,14 @@ function renderFocus() {
   renderFocusHero();
   const f = focusCfg(), st = focusNow, locked = st.active && (st.locked || f.strict === 'lock');
   $('#view-focus').classList.toggle('fz-locked', !!locked);
-  // what to close: presets as quiet chips, your own sites after them
-  setHTML($('#fzSites'), FOCUS_SITES.map(s => `<button class="fz-chip${f.sites?.[s.id] ? ' on' : ''}" data-fz-site="${s.id}" aria-pressed="${!!f.sites?.[s.id]}"${locked ? ' disabled' : ''}>
+  // what to close: the three main ones always (on or off), whatever else you added after them
+  const rm = (attr, val) => locked ? '' : `<button class="fz-x" ${attr}="${esc(val)}" aria-label="${esc(t('fzRemove'))}" title="${esc(t('fzRemove'))}">${FZ_ICON.x}</button>`;
+  setHTML($('#fzSites'), FOCUS_SITES.filter(s => s.main).map(s => `<button class="fz-chip${f.sites?.[s.id] ? ' on' : ''}" data-fz-site="${s.id}" aria-pressed="${!!f.sites?.[s.id]}"${locked ? ' disabled' : ''}>
       ${siteIcon(s.id)}<span>${esc(s.name)}</span></button>`).join('') +
-    (f.custom || []).map(c => `<span class="fz-chip on custom"><span class="fz-dot"></span><span>${esc(c)}</span>${locked ? '' : `<button class="fz-x" data-fz-del="${esc(c)}" aria-label="×">${FZ_ICON.x}</button>`}</span>`).join('') +
-    (locked ? '' : `<form class="fz-add" id="fzAdd"><input id="fzAddIn" maxlength="80" autocomplete="off" spellcheck="false" placeholder="${esc(t('fzAddPh'))}"><button type="submit" aria-label="${esc(t('add'))}">${FZ_ICON.plus}</button></form>`));
+    FOCUS_SITES.filter(s => !s.main && f.sites?.[s.id]).map(s => `<span class="fz-chip on extra">${siteIcon(s.id)}<span>${esc(s.name)}</span>${rm('data-fz-unsite', s.id)}</span>`).join('') +
+    (f.custom || []).map(c => `<span class="fz-chip on extra">${siteIcon('')}<span>${esc(c)}</span>${rm('data-fz-del', c)}</span>`).join(''));
+  $('#fzFind').hidden = !!locked;
+  if (locked) fzSuggest(false);
   // when: three plain choices; the schedule is an extra on top of any of them
   const opt = (id, ico) => `<button class="fz-opt${f.when === id ? ' on' : ''}" data-fz-when="${id}"${locked ? ' disabled' : ''}>
       <span class="fz-oi">${FZ_ICON[ico]}</span><span class="fz-ot"><b>${esc(t('fzWhen_' + id))}</b><small>${esc(t('fzWhenD_' + id))}</small></span><span class="fz-radio"></span></button>`;
@@ -4337,7 +4353,6 @@ function renderFocusHero() {
   setHTML(box, `<span class="fz-badge">${st.active ? FZ_ICON.shieldOn : FZ_ICON.shield}</span>
     <div class="fz-title">${esc(title)}</div><div class="fz-sub">${esc(sub)}</div><div class="fz-acts">${acts}</div>`);
 }
-let fzPhone = null;
 function renderFocusDevices() {
   const box = $('#fzDevices');
   if (!box) return;
@@ -4348,11 +4363,87 @@ function renderFocusDevices() {
     const can = !focusPc || focusPc.writable;
     html += row('pc', t('fzPcName'), t(can ? 'fzPcOk' : 'fzPcAsk'), can ? ok : `<button class="ghost" id="fzGrant">${esc(t('fzAllow'))}</button>`);
   } else if (ANDROID) {
-    const on = fzPhone?.a11y;
-    html += row('phone', t('fzPhoneName'), t(on ? 'fzPhoneOk' : 'fzPhoneAsk'), on ? ok : `<button class="ghost" id="fzA11y">${esc(t('fzAllow'))}</button>`);
+    const s = fzPhone || {};
+    if (s.a11y && s.running === false && s.stopped) {
+      html += row('phone', t('fzPhoneName'), t('fzPhoneStopped'), `<button class="ghost" id="fzA11y">${esc(t('fzReopen'))}</button>`);
+    } else if (s.a11y) {
+      html += row('phone', t('fzPhoneName'), t('fzPhoneOk'), ok);
+      if (s.miui && !s.autostart) html += row('phone', t('fzAutoTitle'), t('fzAutoDesc'), `<button class="ghost" id="fzAuto">${esc(t('fzAutoGo'))}</button>`);
+      html += row('bell', t('fzNotifyName'), t(s.notify ? 'fzNotifyOk' : 'fzNotifyAsk'), s.notify ? ok : `<button class="ghost" id="fzNotify">${esc(t('fzAllow'))}</button>`);
+      html += row('widget', t('fzWidgetName'), t('fzWidgetDesc'), '');
+    } else {
+      html += row('phone', t('fzPhoneName'), t('fzPhoneOff'), '');
+      const steps = [t('fzStepOpen'), t(s.miui ? 'fzStepMiui' : 'fzStepAny'), t('fzStepSwitch')];
+      html += `<div class="fz-guide"><ol>${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` +
+        (s.sdk >= 33 ? `<div class="set-desc">${esc(t('fzStepRestricted'))}</div>` : '') +
+        `<div class="fz-guide-acts"><button class="fz-power go" id="fzA11y">${esc(t('fzOpenSettings'))}</button>` +
+        (s.sdk >= 33 ? `<button class="fz-q" id="fzAppInfo">${esc(t('fzAppInfo'))}</button>` : '') + `</div></div>`;
+    }
   } else html += row('pc', t('fzWebName'), t('fzWebDesc'), '');
   html += `<div class="set-desc fz-devnote">${esc(t(ANDROID ? 'fzNoteAndroid' : api.focusBlock ? 'fzNotePc' : 'fzNoteWeb'))}${typeof focusDenied !== 'undefined' && focusDenied ? ' ' + esc(t('fzSyncWait')) : ''}</div>`;
   setHTML(box, html);
+}
+/* ---------- the search: every other app and site, and your own sites ---------- */
+const fzNorm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();
+// presets not on the panel yet that match the words typed (all of them for an empty field)
+function fzMatches(q) {
+  const f = focusCfg(), n = fzNorm(q);
+  return FOCUS_SITES.filter(s => !s.main && !f.sites?.[s.id]).filter(s => !n ||
+    [s.name, s.id, ...(s.q || []), ...s.d].some(w => fzNorm(w).includes(n) || (n.length >= 3 && n.includes(fzNorm(w)) && w.length >= 3)));
+}
+let fzSugIdx = 0;
+function fzSuggest(show) {
+  const box = $('#fzSug'), input = $('#fzFindIn');
+  if (!box || !input) return;
+  if (!show) { box.hidden = true; return; }
+  const q = input.value, list = fzMatches(q), d = cleanDomain(q), f = focusCfg();
+  const items = list.map(s => ({ key: s.id, html: `${siteIcon(s.id)}<span>${esc(s.name)}</span>` }));
+  if (!list.length && isDomain(d) && !(f.custom || []).includes(d)) items.push({ key: 'site:' + d, html: `${siteIcon('')}<span>${esc(t('fzFindSite')(d))}</span>` });
+  fzSugIdx = Math.min(fzSugIdx, Math.max(0, items.length - 1));
+  setHTML(box, (q.trim() ? '' : `<div class="fz-sug-t">${esc(t('fzFindAll'))}</div>`) +
+    (items.length ? items.map((it, i) => `<button type="button" class="fz-sug-i${i === fzSugIdx ? ' on' : ''}" data-fz-pick="${esc(it.key)}">${it.html}${FZ_ICON.plus}</button>`).join('')
+      : `<div class="fz-sug-none">${esc(t('fzFindNone'))}</div>`));
+  box.hidden = false;
+}
+function fzPick(key) {
+  const f = focusCfg();
+  if (key.startsWith('site:')) {
+    const d = key.slice(5);
+    const s = FOCUS_SITES.find(x => x.d.includes(d) || x.d.includes('www.' + d));
+    if (s) saveFocus({ ...f, sites: { ...f.sites, [s.id]: true } });
+    else if (!(f.custom || []).includes(d)) saveFocus({ ...f, custom: [...(f.custom || []), d] });
+  } else saveFocus({ ...f, sites: { ...f.sites, [key]: true } });
+  const input = $('#fzFindIn');
+  input.value = '';
+  fzSugIdx = 0;
+  if (document.activeElement === input) fzSuggest(true); else fzSuggest(false);
+}
+function bindFocusFind() {
+  const input = $('#fzFindIn'), box = $('#fzSug');
+  if (!input || !box) return;
+  input.placeholder = t('fzFindPh');
+  input.addEventListener('focus', () => { fzSugIdx = 0; fzSuggest(true); });
+  input.addEventListener('input', () => { fzSugIdx = 0; fzSuggest(true); });
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) fzSuggest(false); }, 150));
+  box.addEventListener('mousedown', e => e.preventDefault()); // a click on a suggestion keeps the field
+  input.addEventListener('keydown', e => {
+    const items = $$('#fzSug [data-fz-pick]');
+    if (e.key === 'Escape') { input.value = ''; fzSuggest(false); input.blur(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!items.length) return;
+      fzSugIdx = (fzSugIdx + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
+      items.forEach((b, i) => b.classList.toggle('on', i === fzSugIdx));
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (items[fzSugIdx]) { fzPick(items[fzSugIdx].dataset.fzPick); return; }
+      const d = cleanDomain(input.value);
+      if (input.value.trim() && !isDomain(d)) toast(t('fzBadSite'));
+      else if (d) fzPick('site:' + d);
+    }
+  });
 }
 function focusHit(what) {
   const st = focusState();
@@ -4372,6 +4463,10 @@ function bindFocus() {
     const f = focusCfg();
     const site = e.target.closest('[data-fz-site]');
     if (site && !site.disabled) { saveFocus({ ...f, sites: { ...f.sites, [site.dataset.fzSite]: !f.sites?.[site.dataset.fzSite] } }); return; }
+    const unsite = e.target.closest('[data-fz-unsite]');
+    if (unsite) { saveFocus({ ...f, sites: { ...f.sites, [unsite.dataset.fzUnsite]: false } }); return; }
+    const sug = e.target.closest('[data-fz-pick]');
+    if (sug) { fzPick(sug.dataset.fzPick); return; }
     const del = e.target.closest('[data-fz-del]');
     if (del) { saveFocus({ ...f, custom: (f.custom || []).filter(c => c !== del.dataset.fzDel) }); return; }
     const when = e.target.closest('[data-fz-when]');
@@ -4381,7 +4476,10 @@ function bindFocus() {
     if (e.target.closest('#fzLift')) { focusLift(); return; }
     if (e.target.closest('#fzPower')) { saveFocus({ ...f, on: !f.on, release: 0 }); return; }
     if (e.target.closest('#fzGrant')) { api.focusGrant(); return; }
-    if (e.target.closest('#fzA11y')) { api.focusSetup && api.focusSetup(); return; }
+    if (e.target.closest('#fzA11y')) { api.focusSetup && api.focusSetup('a11y'); return; }
+    if (e.target.closest('#fzNotify')) { api.focusSetup && api.focusSetup('notify'); return; }
+    if (e.target.closest('#fzAppInfo')) { api.focusSetup && api.focusSetup('appinfo'); return; }
+    if (e.target.closest('#fzAuto')) { api.focusSetup && api.focusSetup('autostart'); if (fzPhone) fzPhone.autostart = true; renderFocusDevices(); return; }
     if (e.target.closest('#fzAddWin')) { fzSchedEdit = { id: newId(), days: [1, 2, 3, 4, 5], from: '09:00', to: '13:00', fresh: true }; renderFocus(); return; }
     const ed = e.target.closest('[data-fz-edit]');
     if (ed) { const w = (f.sched || []).find(x => x.id === ed.dataset.fzEdit); if (w) { fzSchedEdit = { ...w, days: [...w.days] }; renderFocus(); } return; }
@@ -4406,24 +4504,18 @@ function bindFocus() {
     const strict = e.target.closest('#fzStrict button');
     if (strict && !strict.disabled) saveFocus({ ...f, strict: strict.dataset.val });
   });
-  v.addEventListener('submit', e => {
-    if (e.target.id !== 'fzAdd') return;
-    e.preventDefault();
-    const d = cleanDomain($('#fzAddIn').value), f = focusCfg();
-    if (!isDomain(d)) { toast(t('fzBadSite')); return; }
-    if ((f.custom || []).includes(d) || FOCUS_SITES.some(s => s.d.includes(d))) {
-      const s = FOCUS_SITES.find(x => x.d.includes(d));
-      if (s) saveFocus({ ...f, sites: { ...f.sites, [s.id]: true } });
-      $('#fzAddIn').value = '';
-      return;
-    }
-    saveFocus({ ...f, custom: [...(f.custom || []), d] });
-    setTimeout(() => $('#fzAddIn')?.focus(), 0);
-  });
+  bindFocusFind();
   if (api.onFocusPerm) api.onFocusPerm(ok => { if (focusPc) focusPc.writable = !!ok; focusSent = ''; focusTick(true); renderFocusDevices(); toast(t(ok ? 'fzPermOk' : 'fzPermNo')); });
   if (api.onFocusHit) api.onFocusHit(focusHit);
   if (ANDROID && api.focusStatus) {
-    const look = () => api.focusStatus().then(s => { fzPhone = s || null; if (view === 'focus') renderFocusDevices(); });
+    // "on but not running" only counts if it holds a moment later (the system may still be binding it)
+    const look = (again) => api.focusStatus().then(s => {
+      if (s && s.a11y && s.running === false && !again) { setTimeout(() => look(true), 1500); }
+      if (s && again) s.stopped = true;
+      fzPhone = s || null;
+      focusTick(true);
+      if (view === 'focus') renderFocus();
+    });
     look();
     api.onWindowVisible(vis => { if (vis) look(); });
   }
