@@ -1568,6 +1568,8 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 
 /* Реакции внутри пузыря, как в Telegram: пилюля с эмодзи и аватарками, время справа */
 .r-bubble .r-reacts { display: inline-flex; margin: 4px 6px 0 0; vertical-align: bottom; }
+/* Реакции — отдельной строкой под текстом, время справа от них, как в Telegram */
+.r-bubble:has(.r-reacts) .r-msg-text { display: block; }
 .r-bubble .r-react { padding: 2px 4px 2px 7px; gap: 3px; border: 0; background: rgba(255, 255, 255, .1); }
 .r-msg.mine .r-bubble .r-react { background: rgba(255, 255, 255, .22); color: #fff; }
 .r-bubble .r-react.on { background: var(--link); color: #fff; }
