@@ -855,6 +855,15 @@ export const EN = {
   'Чтобы купить, войдите в аккаунт: Prime привязывается к нему. Цена фиксированная, оплата в рублях — без автопродления.': 'Sign in to buy: Prime is tied to your account. Fixed price, ruble payments do not auto-renew.',
   'каждый месяц': 'every month',
   'Подписка продлевается сама каждые 30 дней, отменить можно в любой момент в Telegram.': 'The subscription renews by itself every 30 days, cancel any time in Telegram.',
+  'Тема профиля': 'Profile theme',
+  'Цвет страницы профиля': 'Profile page color',
+  'Без темы': 'No theme',
+  'Узор': 'Pattern',
+  'Без узора': 'No pattern',
+  'Или своё эмодзи для узора': 'Or your own emoji for the pattern',
+  'Выберите цвет — страница вашего профиля окрасится в него.': 'Pick a color and your profile page will be tinted with it.',
+  'Страница профиля в вашем цвете, а в шапке — узор из любимого эмодзи, как в Telegram.': 'Your profile page in your color, with a pattern of your favorite emoji in the header, like in Telegram.',
+  'Яйцо Prime в профиле рядом с именем.': 'A Prime egg next to your name in your profile.',
 };
 
 

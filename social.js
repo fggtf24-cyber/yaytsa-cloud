@@ -42,6 +42,8 @@ const OLD_STICKERS = ['happy', 'laugh', 'love', 'cool', 'wink', 'party', 'think'
 const NAME_COLORS = [['blue', '#6FA8FF'], ['orange', '#FFB347'], ['violet', '#A58BFF'], ['pink', '#FF6F91'], ['mint', '#6BE3B4'], ['sky', '#5ED0F0'], ['coral', '#FF8A5B'], ['gold', '#FFC531'], ['rainbow', '']];
 const FRAMES = ['shell'];
 const HEX = /^#[0-9a-fA-F]{6}$/;
+// Цвета темы профиля: приглушённые, чтобы текст на них читался и в тёмной, и в светлой теме.
+const THEME_COLORS = ['#7a3b52', '#2f5d8a', '#5b4a9e', '#2e7d6b', '#8a5a2b', '#9e3b3b', '#3d6e2f', '#4a4f5c'];
 const stickerSrc = id => (STICKERS.includes(id) ? `assets/stickers/${id}.webp` : OLD_STICKERS.includes(id) ? `assets/stickers/${id}.svg` : '');
 
 // Соцсеть узнаём по самой ссылке.
@@ -219,7 +221,30 @@ export function setupSocial(ctx) {
   }
   const nm = uid => deco(uid, esc(shownName(uid)));
   // У админов значка нет: рядом и так «Админ», а прем у них по умолчанию.
-  const premTag = uid => (premOf(uid) && !isAdminUid(uid) ? ` <span class="r-prem-egg" role="img" aria-label="Prime" title="${premOf(uid).until ? T('Prime до {date}', { date: day(premOf(uid).until) }) : T('Prime навсегда')}"></span>` : '');
+  // Тема профиля (Prime): страница в цвет человека и узор из эмодзи кольцами вокруг шапки, как в Telegram.
+  // Эмодзи серые и смешаны с фоном (soft-light), дальние кольца мельче и бледнее — узор тон в тон, а не наклейки.
+  const THEME_ICONS = ['🦇', '⭐', '❤️', '🌸', '🔥', '👻', '🎧', '🎮', '🍕', '🌙', '⚡', '🍀', '💎', '🥚', '🐣', '✨'];
+  const themeOf = uid => (premOf(uid) && HEX.test(people.get(uid)?.theme || '') ? people.get(uid) : null);
+  // Слой цвета под всей страницей профиля: сверху насыщеннее, книзу почти фон.
+  const themeLayer = uid => (themeOf(uid) ? `<div class="r-theme" style="--th:${themeOf(uid).theme}" aria-hidden="true"></div>` : '');
+  // Узор в шапке (если нет своей обложки): кольца вокруг аватарки, как в Telegram, дальние мельче и бледнее.
+  // В превью настроек аватарка по центру, узор там же, но мельче.
+  function themeDots(uid, mini = false) {
+    const icon = String(themeOf(uid)?.pattern || '').slice(0, 16);
+    if (!icon) return '';
+    const [cx, cy, k] = mini ? ['50%', '50% - 8px', 0.55] : ['78px', '100% + 6px', 1];
+    let dots = '';
+    for (let r = 1; r <= 6; r++) {
+      const n = 6 + r * 5;
+      for (let i = 0; i < n; i++) {
+        const a = ((i + (r % 2) / 2) / n) * 2 * Math.PI;
+        dots += `<i style="left:calc(${cx} + ${Math.round(Math.cos(a) * (30 + r * 82) * k)}px);top:calc(${cy} + ${Math.round(Math.sin(a) * (30 + r * 58) * k)}px);font-size:${Math.round((31 - r * 2.5) * k)}px;opacity:${(0.4 - r * 0.045).toFixed(2)}">${esc(icon)}</i>`;
+      }
+    }
+    return `<span class="r-theme-dots" aria-hidden="true">${dots}</span>`;
+  }
+  // Яйцо Prime у ника — только если нет статуса: статус встаёт на его место, как в Telegram.
+  const premTag = uid => (premOf(uid) && !isAdminUid(uid) && !statusHtml(uid) ? ` <span class="r-prem-egg" role="img" aria-label="Prime" title="${premOf(uid).until ? T('Prime до {date}', { date: day(premOf(uid).until) }) : T('Prime навсегда')}"></span>` : '');
 
   // Шапка профиля: своя картинка поверх цвета логотипа.
   function bannerStyle(uid) {
@@ -1353,7 +1378,7 @@ export function setupSocial(ctx) {
     const base = `#u/${esc(p.username)}`;
     const main = `
       <div class="r-profile" data-uid="${esc(uid)}">
-        <div class="r-hero" style="${bannerStyle(uid)}">${isMe ? `<a class="r-iconbtn r-hero-edit" href="#account" aria-label="${T('Изменить шапку')}">${ICON.edit}</a>` : ''}</div>
+        <div class="r-hero${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? ' themed' : ''}" style="${bannerStyle(uid)}">${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? themeDots(uid) : ''}${isMe ? `<a class="r-iconbtn r-hero-edit" href="#account" aria-label="${T('Изменить шапку')}">${ICON.edit}</a>` : ''}</div>
         <header class="r-phead">
           <div class="r-pava">
             ${ava(uid, 116)}
@@ -1397,7 +1422,7 @@ export function setupSocial(ctx) {
         </div>
       </section>
       ${ctx.authorApps(uid)}`;
-    view.innerHTML = page(main, aside);
+    view.innerHTML = themeLayer(uid) + page(main, aside);
   }
 
   async function renderUid(uid) {
@@ -2899,6 +2924,21 @@ export function setupSocial(ctx) {
             </div>
             <label class="prem-own">${T('Или своё эмодзи')}<input data-s-pown maxlength="24" value="${!stickerSrc(status) ? esc(status) : ''}" placeholder="🥚"></label>
           </div>
+          <div class="field"><span>${T('Тема профиля')}</span>
+            <div class="prem-row" role="group" aria-label="${T('Цвет страницы профиля')}">
+              <button type="button" class="prem-sw none" data-s-pset="theme" data-v="" aria-pressed="${!cur('theme')}" title="${T('Без темы')}"></button>
+              ${THEME_COLORS.map(c => `<button type="button" class="prem-sw" data-s-pset="theme" data-v="${c}" aria-pressed="${cur('theme') === c}" style="--sw:${c}"></button>`).join('')}
+              <label class="prem-sw custom${HEX.test(cur('theme')) && !THEME_COLORS.includes(cur('theme')) ? ' on' : ''}" title="${T('Свой цвет')}" style="${HEX.test(cur('theme')) ? `--sw:${cur('theme')}` : ''}">
+                <input type="color" data-s-ptheme value="${HEX.test(cur('theme')) ? cur('theme') : '#7a3b52'}" aria-label="${T('Свой цвет')}">
+              </label>
+            </div>
+            <div class="prem-row status" role="group" aria-label="${T('Узор')}">
+              <button type="button" class="prem-st" data-s-pset="pattern" data-v="" aria-pressed="${!cur('pattern')}" title="${T('Без узора')}">✕</button>
+              ${THEME_ICONS.map(x => `<button type="button" class="prem-st" data-s-pset="pattern" data-v="${x}" aria-pressed="${cur('pattern') === x}">${x}</button>`).join('')}
+            </div>
+            <label class="prem-own">${T('Или своё эмодзи для узора')}<input data-s-ppat maxlength="16" value="${THEME_ICONS.includes(cur('pattern')) ? '' : esc(cur('pattern'))}" placeholder="🦇"></label>
+            ${cur('theme') ? `<div class="prem-theme-prev">${themeLayer(me())}${themeDots(me(), true)}<span>${ava(me(), 40)}<b>${nm(me())}</b></span></div>` : `<p class="r-hint">${T('Выберите цвет — страница вашего профиля окрасится в него.')}</p>`}
+          </div>
           <p class="prem-preview">${T('Так видят другие:')} ${ava(me(), 28)} <b>${nm(me())}</b></p>
           ${buy ? `<div class="field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
         </div>
@@ -2906,8 +2946,8 @@ export function setupSocial(ctx) {
   }
 
   async function setPremiumLook(field, value) {
-    if (!pub || !premOf(me()) || !['nameColor', 'frame', 'status'].includes(field)) return;
-    value = String(value).trim().slice(0, 24);
+    if (!pub || !premOf(me()) || !['nameColor', 'frame', 'status', 'theme', 'pattern'].includes(field)) return;
+    value = String(value).trim().slice(0, field === 'pattern' ? 16 : 24);
     try {
       await F().updateDoc(ref('profiles', me()), { [field]: value || F().deleteField() });
       pub = { ...pub, [field]: value };
@@ -3261,6 +3301,8 @@ export function setupSocial(ctx) {
     if (e.target.matches('[data-s-privacy]')) setPrivacy(e.target.dataset.sPrivacy, e.target.value);
     if (e.target.matches('[data-s-pown]')) setPremiumLook('status', e.target.value);
     if (e.target.matches('[data-s-pcolor]') && HEX.test(e.target.value)) setPremiumLook('nameColor', e.target.value.toLowerCase());
+    if (e.target.matches('[data-s-ptheme]') && HEX.test(e.target.value)) setPremiumLook('theme', e.target.value.toLowerCase());
+    if (e.target.matches('[data-s-ppat]')) setPremiumLook('pattern', e.target.value);
     if (e.target.matches('[data-s-bday]')) setBirthdayPublic(e.target);
     if (e.target.matches('[data-s-sort]')) { commentSort = e.target.value; drawPost(true); }
     if (e.target.matches('[data-attach]')) attach(e.target);
