@@ -180,7 +180,7 @@ h1, h2, p, ul { margin: 0; }
   max-width: 1280px; margin: 0 auto; padding: 32px 28px;
 }
 .app-side {
-  flex: 0 1 320px; min-width: 0; position: sticky; top: calc(var(--top-h) + 16px); display: flex; flex-direction: column; gap: 16px;
+  flex: 0 1 320px; min-width: 0; position: sticky; top: calc(var(--top-h) + 32px); /* = верхний отступ .app-page */ display: flex; flex-direction: column; gap: 16px;
   padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
 }
 .app-title { display: flex; align-items: center; gap: 20px; }
@@ -329,7 +329,8 @@ a.avatar { color: #141414; }
   padding: 20px 24px 48px;
 }
 .r-main { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.r-aside { position: sticky; top: calc(var(--top-h) + 16px); display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* top = верхний отступ .r-page (20px): колонка прилипает ровно там, где стоит, и не проезжает несколько пикселей */
+.r-aside { position: sticky; top: calc(var(--top-h) + 20px); display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .r-note { padding: 24px 16px; text-align: center; }
 .r-muted { color: var(--faint); }
 

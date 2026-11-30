@@ -3685,7 +3685,8 @@ addEventListener('hashchange', () => {
 
 // Шапка на узком экране переносится на две строки, поэтому её высоту меряем, а не угадываем.
 const topBar = document.querySelector('.top');
-new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', `${topBar.offsetHeight}px`)).observe(topBar);
+// Точная высота, не округлённая offsetHeight: иначе липкие колонки сдвигаются на доли пикселя.
+new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', `${topBar.getBoundingClientRect().height}px`)).observe(topBar);
 
 applyStaticText();
 drawCookieBar();
