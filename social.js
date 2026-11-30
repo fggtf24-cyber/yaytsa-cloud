@@ -2374,8 +2374,8 @@ export function setupSocial(ctx) {
     pick.innerHTML = `
       <div class="r-react-bar">
         <div class="r-react-row">${REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}"${m.reactions?.[me()] === v ? ' class="on"' : ''}>${v}</button>`).join('')}
-          <button type="button" class="r-react-more" data-s-react-more aria-label="${T('Ещё реакции')}">⌄</button></div>
-        <div class="r-react-row eggs${isPrem() ? '' : ' locked'}" hidden>${PREM_REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}"><img src="${stickerSrc(v)}" alt="" loading="lazy"></button>`).join('')}
+          <button type="button" class="r-react-more" data-s-react-more aria-label="${T('Ещё реакции')}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="r-react-row r-react-eggs${isPrem() ? '' : ' locked'}" hidden>${PREM_REACTIONS.map(v => `<button type="button" role="menuitem" data-s-react-pick="${v}" data-mid="${esc(mid)}"><img src="${stickerSrc(v)}" alt="" loading="lazy"></button>`).join('')}
           ${isPrem() ? '' : `<small class="r-react-lock">${T('Реакции стикерами-яйцами — с Prime')}</small>`}</div>
       </div>
       <div class="r-ctx">
@@ -2430,10 +2430,10 @@ export function setupSocial(ctx) {
   document.addEventListener('click', e => { if (!e.target.closest('#react-pick, [data-s-react]')) closePick(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closePick(); });
   document.addEventListener('scroll', closePick, true);
-  // Правый клик по сообщению — меню вместо браузерного. По ссылке, картинке и выделенному тексту — обычное меню браузера.
+  // Правый клик по сообщению (и по стикеру) — меню вместо браузерного. По ссылке, фото и выделенному тексту — обычное меню браузера.
   view.addEventListener('contextmenu', e => {
     const msg = e.target.closest('.r-msg[data-mid]');
-    if (!msg || e.target.closest('a, img, .r-media') || getSelection()?.toString()) return;
+    if (!msg || e.target.closest('a, .r-media') || getSelection()?.toString()) return;
     e.preventDefault();
     openReactPicker({ x: e.clientX, y: e.clientY }, msg.dataset.mid);
   });
@@ -3201,7 +3201,7 @@ export function setupSocial(ctx) {
     else if (d.sUnschedule) F().deleteDoc(ref('scheduled', d.sUnschedule)).then(() => ctx.toast(T('Отменено.'))).catch(fail);
     else if (d.sReact) openReactPicker(t, d.sReact);
     else if (d.sReactPick) react(d.mid, d.sReactPick);
-    else if (d.sReactMore !== undefined) { const eggs = t.closest('.r-react-bar').querySelector('.eggs'); eggs.hidden = !eggs.hidden; }
+    else if (d.sReactMore !== undefined) { const eggs = t.closest('.r-react-bar').querySelector('.r-react-eggs'); eggs.hidden = !eggs.hidden; }
     else if (d.sMsgReply) { closePick(); startReply(d.sMsgReply); }
     else if (d.sReplyCancel !== undefined) stopReply();
     else if (d.sGoto) gotoMsg(d.sGoto);
