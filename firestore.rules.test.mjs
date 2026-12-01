@@ -432,7 +432,7 @@ await no('прем от чужого имени', updateDoc(doc(admin, 'profiles
 await ok('с премом цвет, рамка и статус', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: 'gold', frame: 'shell', status: 'egg07' }));
 await ok('с премом тема профиля', updateDoc(doc(bob, 'profiles', 'bob'), { theme: '#7a3b52', pattern: '🦇' }));
 await ok('с премом стиль профиля', updateDoc(doc(bob, 'profiles', 'bob'), { skin: 'win95' }));
-await ok('стиль и рамка «под водой»', updateDoc(doc(bob, 'profiles', 'bob'), { skin: 'ocean', frame: 'ocean' }));
+await ok('старый стиль «под водой» не блокирует профиль', updateDoc(doc(bob, 'profiles', 'bob'), { skin: 'ocean', frame: 'ocean' }));
 await ok('стиль и рамка «подводный городок»', updateDoc(doc(bob, 'profiles', 'bob'), { skin: 'town', frame: 'town' }));
 await no('неизвестный стиль', updateDoc(doc(bob, 'profiles', 'bob'), { skin: 'xp' }));
 await no('тема не hex', updateDoc(doc(bob, 'profiles', 'bob'), { theme: 'url(x)' }));

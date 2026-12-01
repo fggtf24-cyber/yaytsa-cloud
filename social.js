@@ -41,10 +41,10 @@ const OLD_STICKERS = ['happy', 'laugh', 'love', 'cool', 'wink', 'party', 'think'
 // Яйца Prime: цвета ника (те же, что у яиц-аватарок) и рамки аватарки. id совпадают со списками в firestore.rules.
 const NAME_COLORS = [['blue', '#6FA8FF'], ['orange', '#FFB347'], ['violet', '#A58BFF'], ['pink', '#FF6F91'], ['mint', '#6BE3B4'], ['sky', '#5ED0F0'], ['coral', '#FF8A5B'], ['gold', '#FFC531'], ['rainbow', '']];
 // Рамки аватарки: «Скорлупа» и по одной под каждый стиль профиля.
-const FRAMES = ['shell', 'win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel', 'ocean', 'town'];
+const FRAMES = ['shell', 'win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel', 'town'];
 const HEX = /^#[0-9a-fA-F]{6}$/;
 // Стили профиля (Prime): страница профиля целиком в стиле. Стиль важнее темы (цвет + узор).
-const SKINS = [['win95', 'Windows 95'], ['aero', 'Frutiger Aero'], ['glass', 'Liquid Glass'], ['terminal', 'Терминал'], ['y2k', 'Y2K'], ['neon', 'Неон'], ['pixel', 'Пиксели'], ['ocean', 'Под водой'], ['town', 'Подводный городок']];
+const SKINS = [['win95', 'Windows 95'], ['aero', 'Frutiger Aero'], ['glass', 'Liquid Glass'], ['terminal', 'Терминал'], ['y2k', 'Y2K'], ['neon', 'Неон'], ['pixel', 'Пиксели'], ['town', 'Подводный городок']];
 // Цвета темы профиля: приглушённые, чтобы текст на них читался и в тёмной, и в светлой теме.
 const THEME_COLORS = ['#7a3b52', '#2f5d8a', '#5b4a9e', '#2e7d6b', '#8a5a2b', '#9e3b3b', '#3d6e2f', '#4a4f5c'];
 const stickerSrc = id => (STICKERS.includes(id) ? `assets/stickers/${id}.webp` : OLD_STICKERS.includes(id) ? `assets/stickers/${id}.svg` : '');
@@ -259,13 +259,10 @@ export function setupSocial(ctx) {
       y2k: many(12, i => `<i style="left:${Math.round(r(i, 5) * 96)}%;top:${Math.round(r(i, 6) * 90)}%;--d:${Math.round(10 + r(i, 7) * 14)}px;--dl:-${(r(i, 8) * 3).toFixed(1)}s"></i>`),
       neon: '<i class="sun"></i><i class="grid"></i>',
       pixel: many(4, i => `<i style="top:${8 + i * 19}%;--t:${40 + i * 13}s;--dl:-${i * 11}s"></i>`),
-      // Под водой: лучи света сверху, водоросли на дне, мелкие пузыри
-      ocean: many(4, i => `<i class="ray" style="left:${8 + i * 24}%;--dl:-${i * 2.5}s"></i>`)
-        + many(9, i => `<i class="weed" style="left:${Math.round(3 + i * 11 + r(i, 9) * 5)}%;--h:${Math.round(60 + r(i, 10) * 90)}px;--dl:-${(r(i, 11) * 4).toFixed(1)}s"></i>`)
+      // Подводный городок: сцена улицы — картинкой в CSS, поверх неба плывут цветы-облака (крупный синий размыт, как вдали) и поднимаются пузыри
+      town: [[34, 6, 96, 'p'], [46, 1, 240, 'b', 4], [41, 30, 64, 'g'], [68, 15, 120, 'p'], [79, 3, 84, 'g', 1], [56, 24, 70, 'b'], [62, 34, 50, 'g']]
+        .map(([x, y, d, c, bl], i) => `<i class="fl ${c}" style="left:${x}%;top:${y}%;--d:${d}px;--t:${18 + i * 3}s;--dl:-${i * 4}s${bl ? `;filter:blur(${bl}px)` : ''}"></i>`).join('')
         + many(22, i => `<i class="bub" style="--x:${Math.round(r(i, 12) * 100)}%;--d:${Math.round(5 + r(i, 13) * 12)}px;--t:${Math.round(7 + r(i, 14) * 9)}s;--dl:-${Math.round(r(i, 15) * 16)}s"></i>`),
-      // Подводный городок: сцена улицы — картинкой в CSS, поверх неба плывут цветы-облака (крупный синий размыт, как вдали)
-      town: [[18, 6, 96, 'p'], [46, 1, 240, 'b', 4], [31, 27, 64, 'g'], [68, 15, 120, 'p'], [86, 3, 84, 'g', 1], [7, 24, 70, 'b'], [58, 31, 50, 'g']]
-        .map(([x, y, d, c, bl], i) => `<i class="fl ${c}" style="left:${x}%;top:${y}%;--d:${d}px;--t:${18 + i * 3}s;--dl:-${i * 4}s${bl ? `;filter:blur(${bl}px)` : ''}"></i>`).join(''),
     }[s] || '';
     // Liquid Glass — в одном цвете: свой цвет темы профиля или спокойный синий.
     const th = s === 'glass' ? ` style="--th:${HEX.test(people.get(uid)?.theme || '') ? people.get(uid).theme : '#4a5fa8'}"` : '';
@@ -2975,7 +2972,7 @@ export function setupSocial(ctx) {
   }
 
   // Яйца Prime в редактировании профиля: сохраняется сразу, как приватность.
-  const FRAME_NAMES = { shell: 'Скорлупа', win95: 'Windows 95', aero: 'Frutiger Aero', glass: 'Liquid Glass', terminal: 'Терминал', y2k: 'Y2K', neon: 'Неон', pixel: 'Пиксели', ocean: 'Спасательный круг', town: 'Цветок' };
+  const FRAME_NAMES = { shell: 'Скорлупа', win95: 'Windows 95', aero: 'Frutiger Aero', glass: 'Liquid Glass', terminal: 'Терминал', y2k: 'Y2K', neon: 'Неон', pixel: 'Пиксели', town: 'Цветок' };
   const BUY = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
   const STATUS_EMOJI = ['🥚', '🐣', '🍳', '🔥', '✨', '💯', '🚀', '🎧', '🎬', '💻', '🎮', '😴', '🤒', '🏖️', '❤️', '👑'];
   function premiumFields() {
