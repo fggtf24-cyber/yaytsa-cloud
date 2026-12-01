@@ -1878,7 +1878,7 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 /* --- Подводный городок: лагуна с цветами-облаками, домики-бочки с иллюминаторами, тротуар и дорога в перспективе; карточки мультяшные с обводкой --- */
 .content:has(> [data-skin=town]) {
   --text: #13263F; --muted: #2C4566; --sub: #4A6383; --faint: #6F86A3; --strong: #0B1A2E; --link: #C2307E;
-  --card: #F2FBFF; --card2: #F2FBFF; --pill: #FFFFFF; --pill-hover: #D8F4FA; --hover: #C9EEF6;
+  --card: #F2FBFF; --card2: #F2FBFF; --pill: #FFFFFF; --pill-hover: #D8F4FA; --hover: #C9EEF6; --fill: rgba(0, 140, 180, .16);
   --line: #1D3557; --rule: rgba(29, 53, 87, .18); --edge: #1D3557; --accent: #E8409A; --panel: #3CCFD6;
   --up: #E8409A; --down: #2E7DD6; --icon-filter: none;
 }
