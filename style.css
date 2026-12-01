@@ -1883,7 +1883,10 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
   --up: #E8409A; --down: #2E7DD6; --icon-filter: none;
 }
 /* Улица — нарисованная картинка (небо в ней пустое): цветы и пузыри плывут поверх. Под ней тот же цвет воды, пока грузится */
-[data-skin=town].r-skin, [data-skin=town] .r-skin-fx { background: url(assets/skins/town.webp?v=1) center bottom / cover no-repeat, linear-gradient(#04C3ED, #5CEDE8); }
+[data-skin=town] .r-skin-fx { background: url(assets/skins/town.webp?v=1) center bottom / cover no-repeat, linear-gradient(#04C3ED, #5CEDE8); }
+/* Под картинкой — цвет её левого верхнего угла: при прокрутке он виден в скруглённом углу окна. На узком экране там небо, на широком — оливковая стена */
+[data-skin=town].r-skin { background: #04C3ED; }
+@media (min-aspect-ratio: 5/4) { [data-skin=town].r-skin { background: #4B5F1D; } }
 [data-skin=town] .r-skin-fx .bub { left: var(--x); bottom: -30px; width: var(--d); height: var(--d); border-radius: 50%; z-index: 2; opacity: .8;
   background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .95) 0 14%, rgba(255, 255, 255, .2) 40%, rgba(255, 255, 255, .5) 100%);
   animation: skin-rise var(--t) linear var(--dl) infinite; }
@@ -1899,9 +1902,13 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 @keyframes skin-bloom { from { transform: translate(-3vw, 0) rotate(-10deg); } to { transform: translate(3vw, 2vh) rotate(12deg); } }
 .content:has(> [data-skin=town]) :is(.r-card, .r-list > .r-post) { border-radius: 18px; background: #F2FBFF; border: 3px solid #1D3557; box-shadow: 5px 5px 0 #1D3557; }
 .content:has(> [data-skin=town]) .r-pill { border: 2px solid #1D3557; box-shadow: 2px 2px 0 #1D3557; }
+/* Прозрачные кнопки («Создать пост») на картинке сливаются с домами — даём им белую подложку */
+.content:has(> [data-skin=town]) .r-pill.ghost { background: #FFF; color: #13263F; }
 .content:has(> [data-skin=town]) .r-pill.primary { background: #E8409A; color: #FFF; }
 .content:has(> [data-skin=town]) .r-tabs a { color: #0B3A5C; font-weight: 700; }
 .content:has(> [data-skin=town]) .r-tabs a[aria-current=page] { background: #FFF; color: #13263F; box-shadow: 0 0 0 2px #1D3557; }
+/* На белой плашке обычная подсветка почти не видна — наводка бирюзовая */
+.content:has(> [data-skin=town]) .r-tabs a:not([aria-current=page]):hover { background: #BDEFF7; color: #0B1A2E; }
 .content:has(> [data-skin=town]) :is(.r-phead-text h1, .r-card-title) { font-family: Comfortaa, "Trebuchet MS", sans-serif; }
 .content:has(> [data-skin=town]) .r-phead-text h1 { color: #FFF; text-shadow: 2px 2px 0 #1D3557, -1px -1px 0 #1D3557, 1px -1px 0 #1D3557, -1px 1px 0 #1D3557; }
 .content:has(> [data-skin=town]) .r-phead-text .r-sub { color: #0B3A5C; }
