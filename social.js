@@ -2976,8 +2976,9 @@ export function setupSocial(ctx) {
   const BUY = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
   const STATUS_EMOJI = ['🥚', '🐣', '🍳', '🔥', '✨', '💯', '🚀', '🎧', '🎬', '💻', '🎮', '😴', '🤒', '🏖️', '❤️', '👑'];
   function premiumFields() {
-    if (!pub) return '';
+    // Раздел есть у всех. Без Prime настройки видно, но они заблокированы, а сверху плашка с покупкой.
     const prem = premOf(me());
+    if (!pub && prem) return '';
     const head = `<div class="edit-title"><h2>${T('Яйца Prime')}</h2><p>${prem ? (prem.until ? T('Действует до {date}. Сохраняется сразу.', { date: day(prem.until) }) : T('Навсегда. Сохраняется сразу.')) : T('Цвет ника, рамка аватарки и статус рядом с именем.')}</p></div>`;
     // Купить или продлить: оплата через ЮKassa, прем ставит сервер после оплаты. Навсегда — продлевать нечего.
     // Рубли и звёзды — две одинаковые карточки друг под другом, на всю ширину раздела.
@@ -2991,13 +2992,18 @@ export function setupSocial(ctx) {
         </section>
         ${ctx.starsRow()}
       </div>`;
-    if (!prem) return `<section class="edit-card prem-card">${head}<div class="edit-fields">${buy}</div></section>`;
-    const cur = (k) => pub[k] || '';
+    const lock = prem ? '' : `
+      <div class="prem-lock">
+        <div class="prem-lock-head"><b>${T('Всё это — с Prime')}</b><small>${T('Цвет ника, статус, рамки аватарки и стили профиля. Ниже можно посмотреть, а после оплаты всё сразу включится.')}</small></div>
+        ${buy}
+      </div>`;
+    if (!pub) return `<section class="edit-card prem-card locked">${head}${lock}</section>`;
+    const cur = (k) => (prem && pub[k]) || '';
     const status = cur('status');
     return `
-      <section class="edit-card prem-card" id="prem-card">
-        ${head}
-        <div class="edit-fields">
+      <section class="edit-card prem-card${prem ? '' : ' locked'}" id="prem-card">
+        ${head}${lock}
+        <div class="edit-fields"${prem ? '' : ' inert'}>
           <div class="prem-col">
           <div class="field"><span>${T('Цвет ника')}</span>
             <div class="prem-row" role="group" aria-label="${T('Цвет ника')}">
@@ -3061,7 +3067,7 @@ export function setupSocial(ctx) {
                     </div>
 `}
           </div>
-          ${buy ? `<div class="field prem-pay-field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
+          ${prem && buy ? `<div class="field prem-pay-field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
         </div>
       </section>`;
   }

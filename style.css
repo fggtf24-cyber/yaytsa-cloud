@@ -1920,3 +1920,10 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 /* Оплата в разделе Prime: карточки рублей и звёзд на всю ширину, одна под другой */
 .prem-card .prem-pay, .prem-card .prem-pay-field { grid-column: 1 / -1; }
 .prem-pay { display: flex; flex-direction: column; gap: 12px; }
+/* Prime без подписки: плашка с покупкой сверху, настройки под ней видны, но не нажимаются */
+.prem-lock { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 20px; padding: 16px; border: 1px solid #EAD9B8; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(234, 217, 184, .14), rgba(234, 217, 184, .03)); }
+.prem-lock-head { display: flex; flex-direction: column; gap: 2px; }
+.prem-lock-head b { font-size: 16px; }
+.prem-lock-head small { color: var(--sub); font-size: 13px; }
+.prem-card.locked > .edit-fields { opacity: .45; filter: saturate(.6); pointer-events: none; user-select: none; }

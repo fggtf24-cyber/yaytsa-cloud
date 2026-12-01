@@ -728,6 +728,8 @@ export const EN = {
   'выгодно': 'best value',
   'Продлить': 'Extend',
   'Картой или СБП': 'Card or SBP',
+  'Всё это — с Prime': 'All of this comes with Prime',
+  'Цвет ника, статус, рамки аватарки и стили профиля. Ниже можно посмотреть, а после оплаты всё сразу включится.': 'Name color, status, avatar frames and profile styles. Have a look below — everything turns on right after payment.',
   'Новый срок добавится к текущему. Оплата картой или через СБП в ЮKassa.': 'The new term is added to the current one. Pay by card or SBP via YooKassa.',
   'Оплата картой или через СБП в ЮKassa. Prime включится сразу после оплаты.': 'Pay by card or SBP via YooKassa. Prime turns on right after payment.',
   'Не получилось открыть оплату. Попробуйте ещё раз.': 'Could not open the payment page. Try again.',
