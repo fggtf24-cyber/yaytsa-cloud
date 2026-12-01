@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=109';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=91';
+import { EN, TERMS } from './i18n.js?v=110';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=93';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -704,6 +704,7 @@ const icon = a => (/^data:image\/(png|jpeg|webp);base64,/.test(a.icon || '') ? e
 // Профили, посты, подписки и чаты живут в social.js. Модулю отдаём доступ к общему состоянию через геттеры.
 const social = setupSocial({
   T, esc, view, nm, icon,
+  starsRow: (...a) => starsRow(...a), // те же кнопки звёзд Telegram, что на странице Prime
   get fs() { return fs; },
   get db() { return db; },
   get user() { return user; },

@@ -1917,3 +1917,6 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .prem-skin-prev[data-skin=town] b { border-radius: 10px; background: #F2FBFF; color: #13263F; font-family: Comfortaa, sans-serif; border: 2px solid #1D3557; box-shadow: 2px 2px 0 #1D3557; }
 /* Рамка «Цветок»: розовые лепестки по кругу */
 .r-ava.f-town::before { background: repeating-conic-gradient(#E8409A 0 18deg, #FF9CCB 18deg 36deg); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .3)); animation: frame-spin 16s linear infinite; }
+/* Оплата в разделе Prime: карточки рублей и звёзд на всю ширину, одна под другой */
+.prem-card .prem-pay, .prem-card .prem-pay-field { grid-column: 1 / -1; }
+.prem-pay { display: flex; flex-direction: column; gap: 12px; }

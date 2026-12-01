@@ -2980,11 +2980,17 @@ export function setupSocial(ctx) {
     const prem = premOf(me());
     const head = `<div class="edit-title"><h2>${T('Яйца Prime')}</h2><p>${prem ? (prem.until ? T('Действует до {date}. Сохраняется сразу.', { date: day(prem.until) }) : T('Навсегда. Сохраняется сразу.')) : T('Цвет ника, рамка аватарки и статус рядом с именем.')}</p></div>`;
     // Купить или продлить: оплата через ЮKassa, прем ставит сервер после оплаты. Навсегда — продлевать нечего.
+    // Рубли и звёзды — две одинаковые карточки друг под другом, на всю ширину раздела.
     const buy = prem && !prem.until ? '' : `
-      <div class="prem-buy">
-        ${BUY.map(([id, rub, label]) => `<button type="button" class="prem-plan${id === 'year' ? ' best' : ''}" data-prem-buy="${id}"><b>${rub} ₽</b><small>${T(label)}</small>${id === 'year' ? `<span>${T('выгодно')}</span>` : ''}</button>`).join('')}
-      </div>
-      <p class="r-hint">${T(prem ? 'Новый срок добавится к текущему. Оплата картой или через СБП в ЮKassa.' : 'Оплата картой или через СБП в ЮKassa. Prime включится сразу после оплаты.')}</p>`;
+      <div class="prem-pay">
+        <section class="prem-stars">
+          <div class="prem-stars-head"><span><b>${T('Картой или СБП')}</b><small>${T(prem ? 'Новый срок добавится к текущему. Оплата картой или через СБП в ЮKassa.' : 'Оплата картой или через СБП в ЮKassa. Prime включится сразу после оплаты.')}</small></span></div>
+          <div class="prem-buy">
+            ${BUY.map(([id, rub, label]) => `<button type="button" class="prem-plan${id === 'year' ? ' best' : ''}" data-prem-buy="${id}"><b>${rub} ₽</b><small>${T(label)}</small>${id === 'year' ? `<span>${T('выгодно')}</span>` : ''}</button>`).join('')}
+          </div>
+        </section>
+        ${ctx.starsRow()}
+      </div>`;
     if (!prem) return `<section class="edit-card prem-card">${head}<div class="edit-fields">${buy}</div></section>`;
     const cur = (k) => pub[k] || '';
     const status = cur('status');
@@ -3055,7 +3061,7 @@ export function setupSocial(ctx) {
                     </div>
 `}
           </div>
-          ${buy ? `<div class="field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
+          ${buy ? `<div class="field prem-pay-field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
         </div>
       </section>`;
   }
