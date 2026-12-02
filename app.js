@@ -2250,7 +2250,7 @@ function giftDialog(name = '') {
   dlg.innerHTML = `
     <form method="dialog" class="r-crop-box gift-box">
       <h2>🎁 ${T('Подарить Prime')}</h2>
-      <label class="field">${T('Кому')}<input name="who" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" required></label>
+      <label class="field">${T('Кому')}<input name="who" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" data-suggest="@" required></label>
       <p class="r-hint" data-gift-who></p>
       <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
       ${starsRow(false)}
@@ -2275,7 +2275,15 @@ function giftDialog(name = '') {
     hint.textContent = T('Получит: {name}', { name: social.nameOf(uid) || `@${handle}` });
     btns.forEach(b => { b.disabled = false; b.dataset.to = uid; });
   };
-  who.addEventListener('input', () => { clearTimeout(check.t); check.t = setTimeout(check, 350); });
+  who.addEventListener('input', () => {
+    // Подсказки @имён (data-suggest) ловят слово с @, поэтому подставляем его сами, если начали печатать без @.
+    if (who.value && !who.value.startsWith('@')) {
+      const at = who.selectionStart + 1;
+      who.value = `@${who.value}`;
+      who.setSelectionRange(at, at);
+    }
+    clearTimeout(check.t); check.t = setTimeout(check, 350);
+  });
   dlg.addEventListener('close', () => dlg.remove());
   view.append(dlg);
   dlg.showModal();
