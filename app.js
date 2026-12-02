@@ -20,6 +20,11 @@ const APPS = [
     sizeEn: '1 MB',
     repo: 'https://github.com/fggtf24-cyber/yaytsa-cloud-desktop',
     features: [
+      'Обзор защиты: что включено, а что нет, и включение одной кнопкой. Гайд при первом запуске',
+      'Три браузера: Firefox на каждый день, Brave для приватного, Tor для полной скрытности. Ставит и настраивает сам',
+      'Приватные сайты не откроются в обычном браузере, только в приватном',
+      'Проверка VPN и утечек: слабые серверы, DNS, WebRTC, часовой пояс, постоянные или меняющиеся IP',
+      'Фото без места съёмки, текст без телефонов и почты, смена стиля письма локальной нейросетью',
       'Все программы сайта в одном окне: «Установить», «Открыть», «Обновить» и «Удалить» без поиска файлов',
       'Сам замечает новые версии программ и напоминает обновиться',
       'Лента, профиль и чаты как на сайте, со всеми новыми функциями сразу',
@@ -32,6 +37,11 @@ const APPS = [
       'Права администратора не нужны: ставится в папку пользователя',
     ],
     featuresEn: [
+      'Protection overview: what is on and off, with one-click fixes. A guide on first start',
+      'Three browsers: Firefox for every day, Brave for private, Tor for full stealth. Installs and sets them up itself',
+      'Private sites will not open in an ordinary browser, only in the private one',
+      'VPN and leak check: weak servers, DNS, WebRTC, time zone, fixed or changing IPs',
+      'Photos without location, text without phones and e-mail, writing style changed by a local AI',
       'Every program from the site in one window: Install, Open, Update and Remove without hunting for files',
       'Notices new versions of your programs and reminds you to update',
       'Feed, profile and chats just like on the site, with every new feature right away',
@@ -52,8 +62,8 @@ const APPS = [
     nameEn: 'Яйцегейт', // название всегда кириллицей, и в английской версии сайта
     icon: 'assets/yaytsegate.png',
     authorUid: 'qfbepVMklyO9EB81yuOG0iP5gaK2', // илья вебжаба (@webja), из authors
-    desc: 'Направляет нужные сайты и программы через выбранные серверы VPN, а всё остальное оставляет как есть. Работает с v2rayN, Hiddify и программами с Clash API.',
-    descEn: 'Sends the sites and apps you choose through the VPN servers you pick and leaves everything else as is. Works with v2rayN, Hiddify and apps with a Clash API.',
+    desc: 'Простой способ стать анонимнее в интернете. Сам проверит утечки и твой VPN, разведёт браузеры по задачам и проведёт по настройкам. Работает с v2rayN, Hiddify и программами с Clash API.',
+    descEn: 'A simple way to be more anonymous online. It checks for leaks and checks your VPN, gives each browser its own job and walks you through the setup. Works with v2rayN, Hiddify and apps with a Clash API.',
     file: 'https://github.com/jabailyushka-alt/yaytsegate/releases/latest/download/YaytsegateSetup.exe',
     size: '55 МБ',
     sizeEn: '55 MB',
