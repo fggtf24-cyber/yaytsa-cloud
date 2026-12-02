@@ -54,10 +54,10 @@ const APPS = [
     authorUid: 'qfbepVMklyO9EB81yuOG0iP5gaK2', // илья вебжаба (@webja), из authors
     desc: 'Направляет нужные сайты и программы через выбранные серверы VPN, а всё остальное оставляет как есть. Работает с v2rayN, Hiddify и программами с Clash API.',
     descEn: 'Sends the sites and apps you choose through the VPN servers you pick and leaves everything else as is. Works with v2rayN, Hiddify and apps with a Clash API.',
-    file: 'https://github.com/brlk33/shtefanov-gate/releases/latest/download/YaytsegateSetup.exe',
+    file: 'https://github.com/jabailyushka-alt/yaytsegate/releases/latest/download/YaytsegateSetup.exe',
     size: '55 МБ',
     sizeEn: '55 MB',
-    repo: 'https://github.com/brlk33/shtefanov-gate',
+    repo: 'https://github.com/jabailyushka-alt/yaytsegate',
     features: [
       'Свой сервер для каждого сайта и приложения: YouTube через одну страну, ChatGPT через другую — Яйцегейт сам переключит VPN',
       'Находит программы сайта на компьютере: добавили сайт — предложит и его приложение',
