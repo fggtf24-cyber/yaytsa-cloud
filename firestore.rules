@@ -603,6 +603,16 @@ service cloud.firestore {
     // Заявки на программу. Без селфи и согласия на его показ заявку не принять.
     // Селфи лежит отдельно: до одобрения его видят автор и админы, после одобрения все на странице программы.
     // Одобряет админ: его браузер сам переносит заявку в apps, поэтому новых прав на каталог здесь нет.
+    // Отчёты диагностики Яйцегейта: присылает любой (без входа, по кнопке в программе), читает и удаляет
+    // только админ. Только создание: перезаписать чужой отчёт нельзя; размер ограничен.
+    match /yaytsegateReports/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['text', 'version', 'sent'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 300000
+        && request.resource.data.version is string && request.resource.data.version.size() <= 20
+        && request.resource.data.sent == request.time;
+      allow read, delete: if isAdmin();
+    }
     match /submissions/{id} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow create: if signedIn() && hasProfile()
