@@ -69,8 +69,8 @@ const APPS = [
     desc: 'Простой способ стать анонимнее в интернете. Сам проверит утечки и твой VPN, разведёт браузеры по задачам и проведёт по настройкам. Работает с v2rayN, Hiddify и программами с Clash API.',
     descEn: 'A simple way to be more anonymous online. It checks for leaks and checks your VPN, gives each browser its own job and walks you through the setup. Works with v2rayN, Hiddify and apps with a Clash API.',
     file: 'https://github.com/jabailyushka-alt/yaytsegate/releases/latest/download/YaytsegateSetup.exe',
-    size: '55 МБ',
-    sizeEn: '55 MB',
+    size: '56 МБ',
+    sizeEn: '56 MB',
     repo: 'https://github.com/jabailyushka-alt/yaytsegate',
     features: [
       'Свой сервер для каждого сайта и приложения: YouTube через одну страну, ChatGPT через другую — Яйцегейт сам переключит VPN',
@@ -79,6 +79,7 @@ const APPS = [
       'Карточка сайта: чистые cookies перед открытием и регулярная очистка кэша',
       'Строгий режим и брандмауэр: без VPN сайты из правил просто не откроются',
       'Подписки v2rayN вкладками, сортировка серверов по задержке и избранный сервер',
+      'Лёгкий фон на Rust: около 20 МБ памяти и почти ноль процессора',
       'Тёмная и светлая тема, русский и английский, обновляется сам',
     ],
     needs: [
@@ -92,6 +93,7 @@ const APPS = [
       'Site cards: fresh cookies before opening and regular cache cleanup',
       'Strict mode and firewall: without the VPN, rule sites simply will not open',
       'v2rayN subscriptions as tabs, servers sorted by latency and a favourite server',
+      'A light background core in Rust: about 20 MB of memory and almost no CPU',
       'Dark and light theme, Russian and English, updates itself',
     ],
     needsEn: [
