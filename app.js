@@ -44,7 +44,7 @@ const APPS = [
       'Private sites will not open in an ordinary browser, only in the private one',
       'Warns about a leak risk before a site opens, such as a clock that does not match the VPN country',
       'Economy mode for modest computers: less disk and memory',
-      'VPN and leak check: weak servers, DNS, WebRTC, time zone (gate sites get the VPN country's zone inside the browser, the Windows clock stays yours). A trusted DNS for v2rayN in one click',
+      'VPN and leak check: weak servers, DNS, WebRTC, time zone (gate sites get the VPN country\'s zone inside the browser, the Windows clock stays yours). A trusted DNS for v2rayN in one click',
       'Photos without location, text without phones and e-mail, search across all settings',
       'Every program from the site in one window: Install, Open, Update and Remove without hunting for files',
       'Notices new versions of your programs and reminds you to update',
