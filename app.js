@@ -1,5 +1,5 @@
 import { EN, TERMS } from './i18n.js?v=111';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=94';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=95';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -2307,8 +2307,9 @@ function giftDialog(name = '') {
   dlg.innerHTML = `
     <form method="dialog" class="r-crop-box gift-box">
       <h2>🎁 ${T('Подарить Prime')}</h2>
-      <label class="field">${T('Кому')}<input name="who" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" data-suggest="@" required></label>
-      <p class="r-hint" data-gift-who></p>
+      <label class="field">${T('Кому')}<input name="who" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <div data-gift-options hidden></div>
+      <p class="r-hint" data-gift-who aria-live="polite"></p>
       <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
       ${starsRow(false)}
       <p class="r-hint">${T('Другу придёт уведомление и плашка, что Prime от вас. Оплата картой или через СБП в ЮKassa либо звёздами Telegram.')}</p>
@@ -2317,31 +2318,57 @@ function giftDialog(name = '') {
   const who = dlg.querySelector('[name=who]');
   const hint = dlg.querySelector('[data-gift-who]');
   const btns = [...dlg.querySelectorAll('[data-prem-buy], [data-stars-buy]')];
-  let n = 0;
-  const check = async () => {
-    const my = ++n;
-    const handle = who.value.trim().replace(/^@/, '').toLowerCase();
-    btns.forEach(b => { b.disabled = true; delete b.dataset.to; });
-    hint.textContent = '';
-    if (!handle) return;
-    const uid = await social.uidByName(handle).catch(() => null);
-    if (my !== n) return;
-    if (!uid) { hint.textContent = T('Нет такого @имени.'); return; }
-    if (uid === user.uid) { hint.textContent = T('Себе — через обычную покупку выше.'); return; }
-    await social.loadPeople([uid]);
-    hint.textContent = T('Получит: {name}', { name: social.nameOf(uid) || `@${handle}` });
+  const options = dlg.querySelector('[data-gift-options]');
+  let timer;
+  let revision = 0;
+
+  function setRecipient({ uid, name }) {
+    hint.textContent = T('Получит: {name}', { name: social.nameOf(uid) || `@${name}` });
     btns.forEach(b => { b.disabled = false; b.dataset.to = uid; });
-  };
-  who.addEventListener('input', () => {
-    // Подсказки @имён (data-suggest) ловят слово с @, поэтому подставляем его сами, если начали печатать без @.
-    if (who.value && !who.value.startsWith('@')) {
-      const at = who.selectionStart + 1;
-      who.value = `@${who.value}`;
-      who.setSelectionRange(at, at);
-    }
-    clearTimeout(check.t); check.t = setTimeout(check, 350);
-  });
-  dlg.addEventListener('close', () => dlg.remove());
+  }
+
+  function check() {
+    const current = ++revision;
+    clearTimeout(timer);
+    options.replaceChildren();
+    options.hidden = true;
+    hint.textContent = '';
+    btns.forEach(b => { b.disabled = true; delete b.dataset.to; });
+    const handle = who.value.trim().replace(/^@/, '').toLowerCase();
+    if (!handle) return;
+    timer = setTimeout(async () => {
+      try {
+        const people = await social.findPeople(handle);
+        if (current !== revision || !dlg.open) return;
+        const exact = people.find(p => p.name === handle);
+        const friends = people.filter(p => p.uid !== user.uid);
+        if (exact?.uid === user.uid) hint.textContent = T('Себе — через обычную покупку выше.');
+        else if (exact) setRecipient(exact);
+        else if (!friends.length) hint.textContent = T('Нет такого @имени.');
+        for (const person of friends) {
+          if (person === exact) continue;
+          const option = document.createElement('button');
+          option.type = 'button';
+          option.className = 's-item';
+          option.textContent = `@${person.name}`;
+          option.addEventListener('click', () => {
+            who.value = option.textContent;
+            options.replaceChildren();
+            options.hidden = true;
+            setRecipient(person);
+            who.focus();
+          });
+          options.append(option);
+        }
+        options.hidden = !options.childElementCount;
+      } catch (e) {
+        if (current === revision) hint.textContent = T('Не удалось загрузить данные. Обновите страницу.');
+        console.error(e);
+      }
+    }, 200);
+  }
+  who.addEventListener('input', check);
+  dlg.addEventListener('close', () => { clearTimeout(timer); dlg.remove(); });
   view.append(dlg);
   dlg.showModal();
   check();
