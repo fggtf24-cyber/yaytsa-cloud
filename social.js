@@ -3590,6 +3590,7 @@ export function setupSocial(ctx) {
     loadPeople,
     uidByName,
     findPeople,
+    personLine,
     likeBox: (appId, n) => voteBox('a', appId, n),
     uidsByNames,
     handleOf: handle,

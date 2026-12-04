@@ -1,5 +1,5 @@
 import { EN, TERMS } from './i18n.js?v=111';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=95';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=96';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -2308,8 +2308,8 @@ function giftDialog(name = '') {
     <form method="dialog" class="r-crop-box gift-box">
       <h2>🎁 ${T('Подарить Prime')}</h2>
       <div class="gift-recipient">
-        <label class="field">${T('Кому')}<input name="who" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-        <div class="pop gift-options" data-gift-options hidden></div>
+        <label class="field">${T('Кому')}<input name="who" role="combobox" aria-autocomplete="list" aria-controls="gift-people" aria-expanded="false" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+        <div id="gift-people" class="pop gift-options" role="listbox" aria-label="${T('Кому')}" data-gift-options hidden></div>
       </div>
       <p class="r-hint" data-gift-who aria-live="polite"></p>
       <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
@@ -2325,9 +2325,16 @@ function giftDialog(name = '') {
   let revision = 0;
   let showOptions = true;
   const recipient = who.closest('.gift-recipient');
+  function highlight(option) {
+    options.querySelector('[aria-selected=true]')?.setAttribute('aria-selected', 'false');
+    option.setAttribute('aria-selected', 'true');
+    who.setAttribute('aria-activedescendant', option.id);
+  }
   function dismissOptions() {
     showOptions = false;
     options.hidden = true;
+    who.setAttribute('aria-expanded', 'false');
+    who.removeAttribute('aria-activedescendant');
   }
   recipient.addEventListener('focusout', e => {
     if (!recipient.contains(e.relatedTarget)) dismissOptions();
@@ -2336,7 +2343,18 @@ function giftDialog(name = '') {
     if (!recipient.contains(e.target)) dismissOptions();
   });
   recipient.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !options.hidden) {
+    if (options.hidden || e.isComposing) return;
+    const active = options.querySelector('[aria-selected=true]');
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = e.key === 'ArrowDown' ? active.nextElementSibling || options.firstElementChild
+        : active.previousElementSibling || options.lastElementChild;
+      highlight(next);
+      next.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
+      e.preventDefault();
+      active.click();
+    } else if (e.key === 'Escape') {
       e.preventDefault();
       dismissOptions();
       who.focus();
@@ -2349,11 +2367,11 @@ function giftDialog(name = '') {
   }
 
   function check() {
+    dismissOptions();
     showOptions = true;
     const current = ++revision;
     clearTimeout(timer);
     options.replaceChildren();
-    options.hidden = true;
     hint.textContent = '';
     btns.forEach(b => { b.disabled = true; delete b.dataset.to; });
     const handle = who.value.trim().replace(/^@/, '').toLowerCase();
@@ -2372,17 +2390,25 @@ function giftDialog(name = '') {
           const option = document.createElement('button');
           option.type = 'button';
           option.className = 's-item';
-          option.textContent = `@${person.name}`;
+          option.id = `gift-option-${options.childElementCount}`;
+          option.tabIndex = -1;
+          option.setAttribute('role', 'option');
+          option.setAttribute('aria-selected', 'false');
+          option.innerHTML = social.personLine(person.uid, person.name);
           option.addEventListener('click', () => {
-            who.value = option.textContent;
+            who.value = `@${person.name}`;
+            dismissOptions();
             options.replaceChildren();
-            options.hidden = true;
             setRecipient(person);
             who.focus();
           });
           options.append(option);
         }
-        options.hidden = !showOptions || !options.childElementCount;
+        if (showOptions && options.firstElementChild) {
+          options.hidden = false;
+          who.setAttribute('aria-expanded', 'true');
+          highlight(options.firstElementChild);
+        }
       } catch (e) {
         if (current === revision) hint.textContent = T('Не удалось загрузить данные. Обновите страницу.');
         console.error(e);
