@@ -1476,6 +1476,15 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .r-react-row.locked { opacity: .45; }
 .r-react-lock { color: var(--sub); font-size: 12px; padding: 0 4px; }
 
+.gift-dialog { max-height: calc(100dvh - 24px); overflow: auto; }
+.gift-recipient { position: relative; }
+.gift-options {
+  inset: calc(100% + 4px) 0 auto; max-height: min(240px, 35dvh); overflow-y: auto;
+  padding: 6px; overscroll-behavior: contain;
+}
+.gift-box [data-gift-who] {
+  min-height: 1lh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .gift-box { max-width: 460px; }
 .gift-box .prem-buy { margin: 10px 0 4px; }
 

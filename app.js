@@ -2303,12 +2303,14 @@ const planBtn = ([id, rub, label]) => {
 function giftDialog(name = '') {
   if (!user) { location.hash = 'account'; return; }
   const dlg = document.createElement('dialog');
-  dlg.className = 'r-crop r-ask';
+  dlg.className = 'r-crop r-ask gift-dialog';
   dlg.innerHTML = `
     <form method="dialog" class="r-crop-box gift-box">
       <h2>🎁 ${T('Подарить Prime')}</h2>
-      <label class="field">${T('Кому')}<input name="who" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-      <div data-gift-options hidden></div>
+      <div class="gift-recipient">
+        <label class="field">${T('Кому')}<input name="who" value="${esc(name ? `@${name}` : '')}" placeholder="@${T('имя')}" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+        <div class="pop gift-options" data-gift-options hidden></div>
+      </div>
       <p class="r-hint" data-gift-who aria-live="polite"></p>
       <div class="prem-buy">${PLANS.map(planBtn).join('')}</div>
       ${starsRow(false)}
@@ -2321,6 +2323,25 @@ function giftDialog(name = '') {
   const options = dlg.querySelector('[data-gift-options]');
   let timer;
   let revision = 0;
+  let showOptions = true;
+  const recipient = who.closest('.gift-recipient');
+  function dismissOptions() {
+    showOptions = false;
+    options.hidden = true;
+  }
+  recipient.addEventListener('focusout', e => {
+    if (!recipient.contains(e.relatedTarget)) dismissOptions();
+  });
+  dlg.addEventListener('pointerdown', e => {
+    if (!recipient.contains(e.target)) dismissOptions();
+  });
+  recipient.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !options.hidden) {
+      e.preventDefault();
+      dismissOptions();
+      who.focus();
+    }
+  });
 
   function setRecipient({ uid, name }) {
     hint.textContent = T('Получит: {name}', { name: social.nameOf(uid) || `@${name}` });
@@ -2328,6 +2349,7 @@ function giftDialog(name = '') {
   }
 
   function check() {
+    showOptions = true;
     const current = ++revision;
     clearTimeout(timer);
     options.replaceChildren();
@@ -2360,7 +2382,7 @@ function giftDialog(name = '') {
           });
           options.append(option);
         }
-        options.hidden = !options.childElementCount;
+        options.hidden = !showOptions || !options.childElementCount;
       } catch (e) {
         if (current === revision) hint.textContent = T('Не удалось загрузить данные. Обновите страницу.');
         console.error(e);
