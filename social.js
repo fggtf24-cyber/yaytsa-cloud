@@ -1464,7 +1464,7 @@ export function setupSocial(ctx) {
     const base = `#u/${esc(p.username)}`;
     const overview = tab ? '' : `
       <section class="r-card r-pcard">
-        <h2 class="r-card-title">${esc(p.name || p.username)}</h2>
+        <h2 class="r-card-title">${T('О себе')}</h2>
         ${p.bio ? `<p class="r-card-text">${rich(p.bio)}</p>` : ''}
         ${birthdayLine(p)}
         <div class="r-stats">
