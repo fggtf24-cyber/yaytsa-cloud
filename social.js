@@ -1463,7 +1463,7 @@ export function setupSocial(ctx) {
     const stat = (n, label, href) => `<a class="r-stat" href="${href}"><b>${fmt(n)}</b><span>${T(label)}</span></a>`;
     const base = `#u/${esc(p.username)}`;
     const apps = ctx.authorApps(uid);
-    const overview = tab ? '' : `
+    const aside = `
       <section class="r-card r-pcard">
         <h2 class="r-card-title"><span class="r-overview-name">${esc(p.name || p.username)}</span><span class="r-overview-about">${T('О себе')}</span></h2>
         ${p.bio ? `<p class="r-card-text">${rich(p.bio)}</p>` : ''}
@@ -1476,9 +1476,8 @@ export function setupSocial(ctx) {
         </div>
       </section>
       ${apps}`;
-    const aside = tab ? apps : overview;
     const main = `
-      <div class="r-profile" data-uid="${esc(uid)}" data-tab="${esc(tab)}">
+      <div class="r-profile" data-uid="${esc(uid)}">
         <div class="r-hero${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? ' themed' : ''}" style="${bannerStyle(uid)}">${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? themeDots(uid) : ''}${isMe ? `<a class="r-iconbtn r-hero-edit" href="#account" aria-label="${T('Изменить шапку')}">${ICON.edit}</a>` : ''}</div>
         <header class="r-phead">
           <div class="r-pava">
