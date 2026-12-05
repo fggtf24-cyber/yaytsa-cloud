@@ -1475,8 +1475,8 @@ export function setupSocial(ctx) {
           <div class="r-stat"><b>${esc(day(p.createdAt) || '—')}</b><span>${T('На сайте с')}</span></div>
         </div>
       </section>
-      ${apps}
-      ${body ? `<div class="r-list r-overview-posts">${body}</div>` : ''}`;
+      ${apps}`;
+    const aside = tab ? apps : overview;
     const main = `
       <div class="r-profile" data-uid="${esc(uid)}" data-tab="${esc(tab)}">
         <div class="r-hero${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? ' themed' : ''}" style="${bannerStyle(uid)}">${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? themeDots(uid) : ''}${isMe ? `<a class="r-iconbtn r-hero-edit" href="#account" aria-label="${T('Изменить шапку')}">${ICON.edit}</a>` : ''}</div>
@@ -1505,7 +1505,7 @@ export function setupSocial(ctx) {
           ${PROFILE_TABS.map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
         </nav>
         ${isMe && tab === 'posts' ? `<a class="r-pill ghost r-create" href="#submit">${ICON.plus}<span>${T('Создать пост')}</span></a>` : ''}
-        ${tab ? `<div class="r-list">${body || `<p class="empty r-note">${T(emptyText)}</p>`}</div>` : overview}
+        ${tab ? `<div class="r-list">${body || `<p class="empty r-note">${T(emptyText)}</p>`}</div>` : body ? `<div class="r-list r-overview-posts">${body}</div>` : ''}
       </div>`;
     const skin = skinOf(uid);
     const currentSkin = view.querySelector(':scope > .r-skin');
@@ -1514,10 +1514,10 @@ export function setupSocial(ctx) {
       for (const child of [...view.children]) {
         if (child !== currentSkin) child.remove();
       }
-      view.insertAdjacentHTML('beforeend', page(main, tab ? apps : ''));
+      view.insertAdjacentHTML('beforeend', page(main, aside));
       if (skin === 'glass') currentSkin.style.setProperty('--th', glassTint(p));
     } else {
-      view.innerHTML = (skinLayer(uid) || themeLayer(uid)) + page(main, tab ? apps : '');
+      view.innerHTML = (skinLayer(uid) || themeLayer(uid)) + page(main, aside);
       const nextSkin = view.querySelector(':scope > .r-skin');
       if (nextSkin) nextSkin.dataset.uid = uid;
     }

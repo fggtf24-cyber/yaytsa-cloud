@@ -2046,7 +2046,7 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 
 @media (max-width: 640px) {
   .r-page:has(> .r-main > .r-profile:not([data-tab=""])) > .r-aside { display: none; }
-  .r-profile :is(.r-overview-name, .r-overview-posts) { display: none; }
+  :is(.r-pcard .r-overview-name, .r-profile .r-overview-posts) { display: none; }
   .r-overview-about { display: inline; }
 
   .content:has(> .r-skin) .r-profile .r-tabs {
