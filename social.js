@@ -1450,7 +1450,7 @@ export function setupSocial(ctx) {
 
     let body;
     moreQueue.clear();
-    if (tab === 'posts') body = chunked(posts.sort(byTime).map(x => postCard(x, { author: false })));
+    if (!tab || tab === 'posts') body = chunked(posts.sort(byTime).map(x => postCard(x, { author: false })));
     else if (tab === 'comments') body = chunked(comments.sort(byTime).map(commentCard));
     else if (tab) body = listed.length ? `<ul class="r-people big">${listed.map(personRow).join('')}</ul>` : '';
     const emptyText = {
@@ -1462,9 +1462,10 @@ export function setupSocial(ctx) {
 
     const stat = (n, label, href) => `<a class="r-stat" href="${href}"><b>${fmt(n)}</b><span>${T(label)}</span></a>`;
     const base = `#u/${esc(p.username)}`;
+    const apps = ctx.authorApps(uid);
     const overview = tab ? '' : `
       <section class="r-card r-pcard">
-        <h2 class="r-card-title">${T('О себе')}</h2>
+        <h2 class="r-card-title"><span class="r-overview-name">${esc(p.name || p.username)}</span><span class="r-overview-about">${T('О себе')}</span></h2>
         ${p.bio ? `<p class="r-card-text">${rich(p.bio)}</p>` : ''}
         ${birthdayLine(p)}
         <div class="r-stats">
@@ -1474,8 +1475,8 @@ export function setupSocial(ctx) {
           <div class="r-stat"><b>${esc(day(p.createdAt) || '—')}</b><span>${T('На сайте с')}</span></div>
         </div>
       </section>
-      `;
-    const apps = ctx.authorApps(uid);
+      ${apps}
+      ${body ? `<div class="r-list r-overview-posts">${body}</div>` : ''}`;
     const main = `
       <div class="r-profile" data-uid="${esc(uid)}" data-tab="${esc(tab)}">
         <div class="r-hero${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? ' themed' : ''}" style="${bannerStyle(uid)}">${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? themeDots(uid) : ''}${isMe ? `<a class="r-iconbtn r-hero-edit" href="#account" aria-label="${T('Изменить шапку')}">${ICON.edit}</a>` : ''}</div>
@@ -1513,10 +1514,10 @@ export function setupSocial(ctx) {
       for (const child of [...view.children]) {
         if (child !== currentSkin) child.remove();
       }
-      view.insertAdjacentHTML('beforeend', page(main, apps));
+      view.insertAdjacentHTML('beforeend', page(main, tab ? apps : ''));
       if (skin === 'glass') currentSkin.style.setProperty('--th', glassTint(p));
     } else {
-      view.innerHTML = (skinLayer(uid) || themeLayer(uid)) + page(main, apps);
+      view.innerHTML = (skinLayer(uid) || themeLayer(uid)) + page(main, tab ? apps : '');
       const nextSkin = view.querySelector(':scope > .r-skin');
       if (nextSkin) nextSkin.dataset.uid = uid;
     }
