@@ -1305,9 +1305,6 @@ h1 .r-tag { font-size: 12px; margin-left: 6px; }
 .ban-bar { padding: 10px 20px; background: rgba(255, 79, 122, .14); color: var(--text); font-size: 14px; text-align: center; }
 .mod-acts { display: flex; flex-direction: column; gap: 8px; }
 .table-box td .r-tag { margin-left: 6px; }
-.r-pcard-mod .r-menu, .r-pcard-mod summary { width: 100%; justify-content: center; }
-.r-pcard-mod { position: relative; z-index: 10; }
-.r-pcard-mod .r-menu-list { left: 0; right: 0; }
 summary.r-pill { list-style: none; cursor: pointer; }
 summary.r-pill::-webkit-details-marker { display: none; }
 .r-tag.admin { background: rgba(255, 197, 49, .18); color: #FFC531; vertical-align: middle; }
@@ -1878,7 +1875,9 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .content:has(> [data-skin=y2k]) { --up: #B23BF7; --down: #3D7BFF; }
 .content:has(> [data-skin=neon]) { --up: #FF2ECB; --down: #008C99; }
 .content:has(> [data-skin=neon]) .r-vote.up { box-shadow: 0 0 12px rgba(255, 46, 203, .6); }
-.content:has(> [data-skin=pixel]) { --up: #E63946; --down: #3D5AFE; }
+.content:has(> [data-skin=pixel]) { --up: #FFD23F; --down: #274B96; }
+.content:has(> [data-skin=pixel]) .r-vote.up :is(.r-arrow, .r-score) { color: #111; }
+.content:has(> [data-skin=pixel]) .r-c-actions .r-vote.up :is([data-dir="1"], .r-score) { color: #765400; }
 
 /* Рамки под стили профиля. Кольцо — тот же ::before с маской, что у «Скорлупы»; часть колец медленно вращается. */
 .r-ava.f-win95::before { background: linear-gradient(135deg, #FFF 0, #DFDFDF 35%, #C0C0C0 50%, #808080 65%, #0A0A0A 100%); }
@@ -1918,7 +1917,6 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
   animation: skin-rise var(--t) linear var(--dl) infinite; }
 /* Шапка профиля стоит прямо на сцене: вкладки — на белой плашке, ник с белым ореолом, чтобы читалось поверх домов */
 .content:has(> [data-skin=town]) .r-tabs { width: fit-content; max-width: 100%; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .9); border: 2px solid #1D3557; box-shadow: 2px 2px 0 #1D3557; }
-.content:has(> [data-skin=town]) .r-phead-text .r-sub { text-shadow: 0 0 3px #fff, 0 0 6px #fff, 0 0 10px #fff; }
 
 [data-skin=town] .r-skin-fx .fl { width: var(--d); height: var(--d); background: center / contain no-repeat; opacity: .88;
   animation: skin-bloom var(--t) ease-in-out var(--dl) infinite alternate; }
@@ -1936,8 +1934,6 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 /* На белой плашке обычная подсветка почти не видна — наводка бирюзовая */
 .content:has(> [data-skin=town]) .r-tabs a:not([aria-current=page]):hover { background: #BDEFF7; color: #0B1A2E; }
 .content:has(> [data-skin=town]) :is(.r-phead-text h1, .r-card-title) { font-family: Comfortaa, "Trebuchet MS", sans-serif; }
-.content:has(> [data-skin=town]) .r-phead-text h1 { color: #FFF; text-shadow: 2px 2px 0 #1D3557, -1px -1px 0 #1D3557, 1px -1px 0 #1D3557, -1px 1px 0 #1D3557; }
-.content:has(> [data-skin=town]) .r-phead-text .r-sub { color: #0B3A5C; }
 .content:has(> [data-skin=town]) .r-net { background: #FFF; box-shadow: 0 0 0 2px #1D3557; }
 .prem-skin-prev[data-skin=town] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23E35FA6' stroke='%23E35FA6' stroke-width='6' stroke-linejoin='round'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3C/g%3E%3Cg fill='%23F7A9D2'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3Ccircle cx='50' cy='50' r='9'/%3E%3C/g%3E%3C/svg%3E") 14% 18% / 30% no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%233D66D9' stroke='%233D66D9' stroke-width='6' stroke-linejoin='round'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3C/g%3E%3Cg fill='%237FA4F2'%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(0 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(72 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(144 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(216 50 50)'/%3E%3Cpath d='M50,50 C38,40 34,12 50,9 C66,12 62,40 50,50Z' transform='rotate(288 50 50)'/%3E%3Ccircle cx='50' cy='50' r='9'/%3E%3C/g%3E%3C/svg%3E") 86% 6% / 26% no-repeat, url(assets/skins/town.webp?v=1) center bottom / cover no-repeat; }
 .prem-skin-prev[data-skin=town] b { border-radius: 10px; background: #F2FBFF; color: #13263F; font-family: Comfortaa, sans-serif; border: 2px solid #1D3557; box-shadow: 2px 2px 0 #1D3557; }
@@ -1954,7 +1950,74 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .prem-lock-head small { color: var(--sub); font-size: 13px; }
 .prem-card.locked > .edit-fields { opacity: .45; filter: saturate(.6); pointer-events: none; user-select: none; }
 
+.r-page:has(> .r-main > .r-profile):not(:has(> .r-aside)) { grid-template-columns: minmax(0, 756px); }
+.r-profile .r-phead-actions { display: flex; }
+
+.content:has(> .r-skin) .r-profile .r-people.big {
+  gap: 0;
+  background: var(--card2);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+}
+.content:has(> .r-skin) .r-people.big > .r-person { padding: 12px 10px; }
+.content:has(> .r-skin) .r-person + .r-person { border-top: 1px solid var(--rule); border-radius: 0; }
+.content:has(> :is([data-skin=pixel], [data-skin=terminal], [data-skin=win95])) .r-profile .r-people.big { border-radius: 0; }
+.content:has(> [data-skin=pixel]) .r-profile .r-people.big {
+  border: 3px solid #000;
+  box-shadow: 3px 3px #000;
+}
+.content:has(> [data-skin=pixel]) .r-person .r-pill.ghost { background: var(--pill); }
+
+
+.content:has(> [data-skin=town]) .r-phead-text h1 {
+  color: #13263f;
+  text-shadow: none;
+}
+.content:has(> [data-skin=town]) .r-phead-text .n-rainbow {
+  background-image: linear-gradient(90deg, #79270d, #694600, #005331, #173b78, #53216f);
+}
+.content:has(> [data-skin=town]) .r-phead-text .r-tag.admin {
+  color: #513400;
+  background: #ffe398;
+}
+
+.content:has(> [data-skin=town]) .r-phead-text .r-sub {
+  color: #13263f;
+  text-shadow: 0 1px 2px #e3fbff, 0 0 4px #e3fbff;
+}
+.content:has(> [data-skin=town]) .r-phead-text :is(h1, .r-nm) {
+  filter: drop-shadow(0 0 2px #e3fbff);
+}
+
+.content:has(> .r-skin) .r-vote { box-shadow: inset 0 0 0 1px var(--edge); }
+.content:has(> :is([data-skin=pixel], [data-skin=win95], [data-skin=terminal])) .r-vote { border-radius: 0; }
+.content:has(> [data-skin=pixel]) .r-vote { box-shadow: 0 0 0 2px #000, 3px 3px #000; }
+.content:has(> [data-skin=terminal]) .r-vote.up { background: #39ff7a; }
+.content:has(> [data-skin=terminal]) .r-vote.up :is(.r-arrow, .r-score) { color: #021006; }
+.content:has(> [data-skin=terminal]) .r-c-actions .r-vote.up { background: none; }
+.content:has(> [data-skin=terminal]) .r-c-actions .r-vote.up :is([data-dir="1"], .r-score) { color: var(--up); }
+
+.content:has(> .r-skin) :is(.r-ask, .r-menu-list) {
+  background: color-mix(in srgb, var(--card) 88%, var(--panel));
+  border-color: var(--edge);
+}
+.content:has(> .r-skin) .r-ask .btn:not(.danger) {
+  color: var(--text);
+  border-color: var(--edge);
+  background: var(--pill);
+}
+.content:has(> .r-skin) .r-ask .btn.primary:not(.danger),
+.content:has(> .r-skin) .r-ask .btn:not(.danger):hover {
+  background: var(--text);
+  color: var(--panel);
+}
+.content:has(> :is([data-skin=pixel], [data-skin=win95], [data-skin=terminal])) :is(.r-ask, .r-menu-list, .r-ask .btn) {
+  border-radius: 0;
+}
+
 @media (max-width: 640px) {
+  .r-page:has(> .r-main > .r-profile:not([data-tab=""])) > .r-aside { display: none; }
+
   .content:has(> .r-skin) .r-profile .r-tabs {
     display: grid;
     width: 100%;
@@ -1993,21 +2056,6 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
     box-shadow: inset 0 0 0 2px #235e91;
   }
   .content:has(> [data-skin=pixel]) .r-tabs a[aria-current=page] { background: var(--pill); }
-
-  .content:has(> .r-skin) .r-profile .r-people.big {
-    gap: 0;
-    background: var(--card2);
-    border: 1px solid var(--edge);
-    border-radius: 16px;
-  }
-  .content:has(> .r-skin) .r-people.big > .r-person { padding: 12px 10px; }
-  .content:has(> .r-skin) .r-person + .r-person { border-top: 1px solid var(--rule); border-radius: 0; }
-  .content:has(> :is([data-skin=pixel], [data-skin=terminal], [data-skin=win95])) .r-profile .r-people.big { border-radius: 0; }
-  .content:has(> [data-skin=pixel]) .r-profile .r-people.big {
-    border: 3px solid #000;
-    box-shadow: 3px 3px #000;
-  }
-  .content:has(> [data-skin=pixel]) .r-person .r-pill.ghost { background: var(--pill); }
 
   /* Keep the cover overlap on the avatar alone. */
   .content:has(> .r-skin) .r-profile .r-phead {
@@ -2048,17 +2096,6 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 }
 
 @media (max-width: 640px) {
-  .content:has(> [data-skin=town]) .r-phead-text h1 {
-    color: #13263f;
-    text-shadow: none;
-  }
-  .content:has(> [data-skin=town]) .r-phead-text .n-rainbow {
-    background-image: linear-gradient(90deg, #79270d, #694600, #005331, #173b78, #53216f);
-  }
-  .content:has(> [data-skin=town]) .r-phead-text .r-tag.admin {
-    color: #513400;
-    background: #ffe398;
-  }
   .content:has(> [data-skin=town]) .r-phead-text .r-sub {
     display: block;
     font-size: 13px;

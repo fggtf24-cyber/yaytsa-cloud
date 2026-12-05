@@ -248,6 +248,7 @@ export function setupSocial(ctx) {
   const THEME_ICONS = ['🦇', '⭐', '❤️', '🌸', '🔥', '👻', '🎧', '🎮', '🍕', '🌙', '⚡', '🍀', '💎', '🥚', '✨'];
   const skinOf = uid => (premOf(uid) && SKINS.some(([id]) => id === people.get(uid)?.skin) ? people.get(uid).skin : '');
   // Фон стиля и украшения: пузыри Aero, пятна света Glass, блёстки Y2K, сетка неона, облака пикселей. Позиции детерминированы по номеру.
+  const glassTint = p => HEX.test(p?.theme || '') ? p.theme : '#4a5fa8';
   function skinLayer(uid) {
     const s = skinOf(uid);
     if (!s) return '';
@@ -265,7 +266,7 @@ export function setupSocial(ctx) {
         + many(22, i => `<i class="bub" style="--x:${Math.round(r(i, 12) * 100)}%;--d:${Math.round(5 + r(i, 13) * 12)}px;--t:${Math.round(7 + r(i, 14) * 9)}s;--dl:-${Math.round(r(i, 15) * 16)}s"></i>`),
     }[s] || '';
     // Liquid Glass — в одном цвете: свой цвет темы профиля или спокойный синий.
-    const th = s === 'glass' ? ` style="--th:${HEX.test(people.get(uid)?.theme || '') ? people.get(uid).theme : '#4a5fa8'}"` : '';
+    const th = s === 'glass' ? ` style="--th:${glassTint(people.get(uid))}"` : '';
     return `<div class="r-skin" data-skin="${s}"${th} aria-hidden="true"><div class="r-skin-fx">${fx}</div></div>`;
   }
   // Украшения стиля прибиты к окну, но только над областью страницы (не над боковым меню).
@@ -1396,7 +1397,7 @@ export function setupSocial(ctx) {
     try {
       [posts, comments, ins, outs] = await Promise.all([
         F().getDocs(F().query(col('posts'), F().where('uid', '==', uid))).then(rows),
-        F().getDocs(F().query(col('tcomments'), F().where('uid', '==', uid))).then(rows),
+        tab === 'comments' ? F().getDocs(F().query(col('tcomments'), F().where('uid', '==', uid))).then(rows) : [],
         F().getDocs(F().query(col('follows'), F().where('to', '==', uid))).then(s => rows(s).map(f => f.from)),
         F().getDocs(F().query(col('follows'), F().where('from', '==', uid))).then(s => rows(s).map(f => f.to)),
         people.has(uid) ? null : loadPeople([uid]),
@@ -1452,12 +1453,7 @@ export function setupSocial(ctx) {
     if (tab === 'posts') body = chunked(posts.sort(byTime).map(x => postCard(x, { author: false })));
     else if (tab === 'comments') body = chunked(comments.sort(byTime).map(commentCard));
     else if (tab) body = listed.length ? `<ul class="r-people big">${listed.map(personRow).join('')}</ul>` : '';
-    else {
-      body = chunked([...posts.map(x => ({ ...x, kind: 'p' })), ...comments.map(x => ({ ...x, kind: 'c' }))].sort(byTime)
-        .map(x => (x.kind === 'p' ? postCard(x, { author: false }) : commentCard(x))));
-    }
     const emptyText = {
-      '': isMe ? 'Вы ещё ничего не публиковали.' : 'Здесь пока пусто.',
       posts: isMe ? 'У вас пока нет постов.' : 'Постов пока нет.',
       comments: 'Комментариев пока нет.',
       followers: 'Подписчиков пока нет.',
@@ -1466,8 +1462,22 @@ export function setupSocial(ctx) {
 
     const stat = (n, label, href) => `<a class="r-stat" href="${href}"><b>${fmt(n)}</b><span>${T(label)}</span></a>`;
     const base = `#u/${esc(p.username)}`;
+    const overview = tab ? '' : `
+      <section class="r-card r-pcard">
+        <h2 class="r-card-title">${esc(p.name || p.username)}</h2>
+        ${p.bio ? `<p class="r-card-text">${rich(p.bio)}</p>` : ''}
+        ${birthdayLine(p)}
+        <div class="r-stats">
+          ${stat(ins.length, 'Подписчики', `${base}/followers`)}
+          ${stat(outs.length, 'Подписки', `${base}/following`)}
+          <div class="r-stat"><b>${fmt(posts.length)}</b><span>${T('Посты')}</span></div>
+          <div class="r-stat"><b>${esc(day(p.createdAt) || '—')}</b><span>${T('На сайте с')}</span></div>
+        </div>
+      </section>
+      `;
+    const apps = ctx.authorApps(uid);
     const main = `
-      <div class="r-profile" data-uid="${esc(uid)}">
+      <div class="r-profile" data-uid="${esc(uid)}" data-tab="${esc(tab)}">
         <div class="r-hero${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? ' themed' : ''}" style="${bannerStyle(uid)}">${themeOf(uid) && !DATA_IMAGE.test(p.banner || '') ? themeDots(uid) : ''}${isMe ? `<a class="r-iconbtn r-hero-edit" href="#account" aria-label="${T('Изменить шапку')}">${ICON.edit}</a>` : ''}</div>
         <header class="r-phead">
           <div class="r-pava">
@@ -1490,29 +1500,23 @@ export function setupSocial(ctx) {
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
           ${PROFILE_TABS.map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
         </nav>
-        ${isMe && ['', 'posts'].includes(tab) ? `<a class="r-pill ghost r-create" href="#submit">${ICON.plus}<span>${T('Создать пост')}</span></a>` : ''}
-        <div class="r-list">${body || `<p class="empty r-note">${T(emptyText)}</p>`}</div>
+        ${isMe && tab === 'posts' ? `<a class="r-pill ghost r-create" href="#submit">${ICON.plus}<span>${T('Создать пост')}</span></a>` : ''}
+        ${tab ? `<div class="r-list">${body || `<p class="empty r-note">${T(emptyText)}</p>`}</div>` : overview}
       </div>`;
-    const aside = `
-      <section class="r-card r-pcard">
-        <h2 class="r-card-title">${esc(p.name || p.username)}</h2>
-        <div class="r-author-actions">
-          ${isMe
-            ? `<a class="r-pill ghost wide" href="#account">${T('Изменить профиль')}</a>`
-            : `${followBtn(uid, 'wide', false)}${writeBtn(uid, p, ' wide')}`}
-        </div>
-        ${!isMe && modMenu(uid) ? `<div class="r-pcard-mod">${modMenu(uid)}</div>` : ''}
-        ${p.bio ? `<p class="r-card-text">${rich(p.bio)}</p>` : ''}
-        ${birthdayLine(p)}
-        <div class="r-stats">
-          ${stat(ins.length, 'Подписчики', `${base}/followers`)}
-          ${stat(outs.length, 'Подписки', `${base}/following`)}
-          <div class="r-stat"><b>${fmt(posts.length)}</b><span>${T('Посты')}</span></div>
-          <div class="r-stat"><b>${esc(day(p.createdAt) || '—')}</b><span>${T('На сайте с')}</span></div>
-        </div>
-      </section>
-      ${ctx.authorApps(uid)}`;
-    view.innerHTML = (skinLayer(uid) || themeLayer(uid)) + page(main, aside);
+    const skin = skinOf(uid);
+    const currentSkin = view.querySelector(':scope > .r-skin');
+    if (currentSkin && currentSkin.dataset.skin === skin && currentSkin.dataset.uid === uid) {
+      // Keep the animated layer connected across profile tab changes.
+      for (const child of [...view.children]) {
+        if (child !== currentSkin) child.remove();
+      }
+      view.insertAdjacentHTML('beforeend', page(main, apps));
+      if (skin === 'glass') currentSkin.style.setProperty('--th', glassTint(p));
+    } else {
+      view.innerHTML = (skinLayer(uid) || themeLayer(uid)) + page(main, apps);
+      const nextSkin = view.querySelector(':scope > .r-skin');
+      if (nextSkin) nextSkin.dataset.uid = uid;
+    }
     placeSkin();
   }
 
