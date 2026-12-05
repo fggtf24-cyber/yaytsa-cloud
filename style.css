@@ -1577,6 +1577,34 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 /* Меню сообщения как в Telegram: реакции сверху, действия ниже */
 .r-msg-acts .r-iconbtn { font-size: 18px; line-height: 1; }
 .r-react-pick { padding: 0; gap: 6px; background: none; border: 0; box-shadow: none; max-width: min(380px, calc(100vw - 16px)); }
+@media (prefers-reduced-motion: no-preference) {
+  .r-react-pick :is(.r-react-bar, .r-ctx) { animation: react-panel-in 150ms ease-out both; }
+  .r-react-pick .r-ctx { animation-delay: 105ms; }
+  .r-react-pick .r-react-row:first-child > button {
+    animation: react-emoji-in 220ms ease-out calc(15ms + var(--pick-step, 0) * 22ms) both;
+  }
+  .r-react-pick .r-ctx-item {
+    animation: react-panel-in 135ms ease-out calc(120ms + var(--pick-step, 0) * 22ms) both;
+  }
+  .r-react-pick :is(.r-react-row:first-child > button, .r-ctx-item):nth-child(2) { --pick-step: 1; }
+  .r-react-pick :is(.r-react-row:first-child > button, .r-ctx-item):nth-child(3) { --pick-step: 2; }
+  .r-react-pick :is(.r-react-row:first-child > button, .r-ctx-item):nth-child(4) { --pick-step: 3; }
+  .r-react-pick .r-react-row:first-child > button:nth-child(5) { --pick-step: 4; }
+  .r-react-pick .r-react-row:first-child > button:nth-child(6) { --pick-step: 5; }
+  .r-react-pick .r-react-row:first-child > button:nth-child(7) { --pick-step: 6; }
+  .r-react-pick .r-react-row:first-child > button:nth-child(8) { --pick-step: 7; }
+  .r-react-pick .r-react-row:first-child > button:nth-child(9) { --pick-step: 8; }
+
+  @keyframes react-panel-in {
+    from { opacity: 0; transform: translateY(-4px) scale(.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes react-emoji-in {
+    0% { opacity: 0; transform: translateY(3px) scale(.78); }
+    65% { opacity: 1; transform: translateY(-2px) scale(1.09); }
+    100% { opacity: 1; transform: none; }
+  }
+}
 .r-react-bar { padding: 6px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px var(--shadow); display: flex; flex-direction: column; gap: 6px; }
 .r-react-bar .r-react-row button.on { background: rgba(20, 115, 230, .2); }
 .r-react-more { color: var(--sub); font-size: 16px !important; }
