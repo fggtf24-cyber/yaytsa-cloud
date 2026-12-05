@@ -1163,10 +1163,19 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-nets { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 45%; padding-bottom: 12px; }
 @media (max-width: 640px) {
   .r-profile .r-phead { flex-wrap: wrap; gap: 8px 14px; margin-top: -40px; padding: 0 8px; }
-  .r-pava .r-ava { --s: 92px !important; font-size: 40px; }
+  .r-pava .r-ava { --s: 84px !important; font-size: 36px; }
   .r-online { right: 5px; bottom: 5px; width: 16px; height: 16px; }
-  .r-profile .r-phead { flex-wrap: nowrap; }
-  .r-profile .r-phead-text { min-width: 0; flex: 1 1 0; padding-bottom: 2px; }
+  /* Имя и кнопки не накладываются: текст на первой строке, кнопки на второй */
+  .r-profile .r-phead { flex-wrap: wrap; align-items: flex-start; }
+  .r-profile .r-phead-text { order: 1; flex: 0 0 100%; width: 100%; min-width: 0; padding-bottom: 0; }
+  .r-profile .r-phead-text h1 { white-space: normal; overflow-wrap: break-word; line-height: 1.2; }
+  .r-profile .r-phead-actions { order: 2; display: flex; flex-wrap: wrap; gap: 8px 10px; width: 100%; padding: 0; }
+  .r-profile .r-phead-actions .r-sub { order: -1; flex-basis: 100%; margin: 0; }
+  .r-phead-actions .r-pill,
+  .r-phead-actions .r-pill.small { height: 36px; padding: 0 14px; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+  .r-phead-actions .r-pill span { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .r-profile .r-tabs { gap: 6px; }
+  .r-tabs a { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* Соцсети в строке с аватаркой справа от имени, много значков переносится внутри своего блока */
   .r-nets { max-width: 40%; gap: 4px; padding-bottom: 4px; }
   .r-net { width: 30px; height: 30px; }
@@ -1943,3 +1952,76 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .prem-lock-head b { font-size: 16px; }
 .prem-lock-head small { color: var(--sub); font-size: 13px; }
 .prem-card.locked > .edit-fields { opacity: .45; filter: saturate(.6); pointer-events: none; user-select: none; }
+
+@media (max-width: 640px) {
+  .content:has(> .r-skin) .r-profile .r-tabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+  }
+  .content:has(> .r-skin) .r-profile .r-tabs a {
+    padding-inline: 1px;
+    text-align: center;
+    align-content: center;
+    white-space: nowrap;
+  }
+  .content:has(> .r-skin) .r-tabs a:first-child { grid-column: span 4; }
+  .content:has(> .r-skin) .r-tabs a:nth-child(2) { grid-column: span 3; }
+  .content:has(> .r-skin) .r-tabs a:nth-child(3) { grid-column: span 5; }
+  .content:has(> .r-skin) .r-tabs a:nth-child(n+4) { grid-column: span 6; }
+  .content:has(> [data-skin=town]) .r-profile .r-tabs { border-radius: 20px; }
+
+  .content:has(> :is([data-skin=aero], [data-skin=glass], [data-skin=terminal], [data-skin=y2k], [data-skin=neon], [data-skin=town])) .r-tabs a:not([aria-current=page]) {
+    background: color-mix(in srgb, var(--panel) 68%, var(--pill));
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 32%, transparent);
+  }
+  .content:has(> [data-skin=aero]) .r-tabs a:not([aria-current=page]) {
+    background: linear-gradient(#d5efffbb, #84c8f4cc);
+    box-shadow: inset 0 1px #effaffcc, inset 0 0 0 1px #3176a6;
+  }
+  .content:has(> [data-skin=aero]) .r-tabs a[aria-current=page] {
+    background: #fff;
+    box-shadow: inset 0 0 0 2px #235e91;
+  }
+  .content:has(> [data-skin=pixel]) .r-tabs a[aria-current=page] { background: var(--pill); }
+
+  /* Keep the cover overlap on the avatar alone. */
+  .content:has(> .r-skin) .r-profile .r-phead {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+    margin-top: 0;
+  }
+  .content:has(> .r-skin) .r-pava { grid-area: 1 / 1 / 3 / 2; align-self: start; margin-top: -40px; }
+  .content:has(> .r-skin) .r-profile .r-phead-text { display: contents; }
+  .content:has(> .r-skin) .r-phead-text h1 { grid-area: 1 / 2 / 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .content:has(> .r-skin) .r-phead-text .r-sub { grid-area: 2 / 2; min-width: 0; overflow-wrap: anywhere; }
+  .content:has(> .r-skin) .r-phead-text :is(.r-tag, .r-prem-egg) { flex: none; margin: 0; }
+  .content:has(> .r-skin) .r-phead-text .r-deco { white-space: normal; overflow-wrap: anywhere; }
+  .content:has(> .r-skin) .r-phead-text .r-status { flex: none; }
+  .content:has(> .r-skin) .r-phead .r-nets {
+    grid-area: 2 / 3;
+    max-width: min(28vw, 150px);
+    justify-content: flex-end;
+    padding: 0;
+  }
+  .content:has(> .r-skin) .r-profile .r-phead-actions { order: 0; }
+  .content:has(> .r-skin) .r-profile .r-phead-actions .r-sub {
+    order: 0;
+    flex-basis: auto;
+    color: var(--text);
+    font-weight: 600;
+    -webkit-text-stroke: 2px var(--panel);
+    paint-order: stroke fill;
+  }
+  .content:has(> [data-skin=pixel]) .r-profile .r-phead-actions .r-sub {
+    color: #fff;
+    -webkit-text-stroke-color: #111;
+    text-shadow: 1px 1px #111;
+  }
+  .content:has(> [data-skin=pixel]) .r-profile .r-phead-actions .r-sub b { color: #ffd23f; }
+}
