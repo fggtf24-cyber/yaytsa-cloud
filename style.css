@@ -1988,6 +1988,21 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
   }
   .content:has(> [data-skin=pixel]) .r-tabs a[aria-current=page] { background: var(--pill); }
 
+  .content:has(> .r-skin) .r-profile .r-people.big {
+    gap: 0;
+    background: var(--card2);
+    border: 1px solid var(--edge);
+    border-radius: 16px;
+  }
+  .content:has(> .r-skin) .r-people.big > .r-person { padding: 12px 10px; }
+  .content:has(> .r-skin) .r-person + .r-person { border-top: 1px solid var(--rule); border-radius: 0; }
+  .content:has(> :is([data-skin=pixel], [data-skin=terminal], [data-skin=win95])) .r-profile .r-people.big { border-radius: 0; }
+  .content:has(> [data-skin=pixel]) .r-profile .r-people.big {
+    border: 3px solid #000;
+    box-shadow: 3px 3px #000;
+  }
+  .content:has(> [data-skin=pixel]) .r-person .r-pill.ghost { background: var(--pill); }
+
   /* Keep the cover overlap on the avatar alone. */
   .content:has(> .r-skin) .r-profile .r-phead {
     display: grid;
