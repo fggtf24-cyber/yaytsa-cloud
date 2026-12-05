@@ -494,6 +494,7 @@ button.r-sort { border: 0; background: none; font: inherit; cursor: pointer; }
 .r-composer textarea { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 /* «Создать пост» в ленте: на узком экране боковая колонка с этой кнопкой уезжает под все посты */
 .r-feed-new { display: none; flex: none; margin-left: auto; }
+.r-mod-icon { display: none; }
 .r-menu { position: relative; }
 .r-menu-list {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; min-width: 170px; padding: 6px 0;
@@ -1173,7 +1174,7 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
   .r-profile .r-phead-actions .r-sub { order: -1; flex-basis: 100%; margin: 0; }
   .r-phead-actions .r-pill,
   .r-phead-actions .r-pill.small { height: 36px; padding: 0 14px; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
-  .r-phead-actions .r-pill span { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .r-phead-actions .r-pill span:not(.r-mod-icon) { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .r-profile .r-tabs { gap: 6px; }
   .r-tabs a { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* Соцсети в строке с аватаркой справа от имени, много значков переносится внутри своего блока */
@@ -1971,7 +1972,12 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
   .content:has(> .r-skin) .r-tabs a:nth-child(2) { grid-column: span 3; }
   .content:has(> .r-skin) .r-tabs a:nth-child(3) { grid-column: span 5; }
   .content:has(> .r-skin) .r-tabs a:nth-child(n+4) { grid-column: span 6; }
-  .content:has(> [data-skin=town]) .r-profile .r-tabs { border-radius: 20px; }
+  .content:has(> [data-skin=town]) .r-profile .r-tabs {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
 
   .content:has(> :is([data-skin=aero], [data-skin=glass], [data-skin=terminal], [data-skin=y2k], [data-skin=neon], [data-skin=town])) .r-tabs a:not([aria-current=page]) {
     background: color-mix(in srgb, var(--panel) 68%, var(--pill));
@@ -2039,4 +2045,54 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
     text-shadow: 1px 1px #111;
   }
   .content:has(> [data-skin=pixel]) .r-profile .r-phead-actions .r-sub b { color: #ffd23f; }
+}
+
+@media (max-width: 640px) {
+  .content:has(> [data-skin=town]) .r-phead-text h1 {
+    color: #13263f;
+    text-shadow: none;
+  }
+  .content:has(> [data-skin=town]) .r-phead-text .n-rainbow {
+    background-image: linear-gradient(90deg, #79270d, #694600, #005331, #173b78, #53216f);
+  }
+  .content:has(> [data-skin=town]) .r-phead-text .r-tag.admin {
+    color: #513400;
+    background: #ffe398;
+  }
+  .content:has(> [data-skin=town]) .r-phead-text .r-sub {
+    display: block;
+    font-size: 13px;
+    line-height: 1.35;
+    text-shadow: 0 1px 2px #e3fbff;
+  }
+  .content:has(> [data-skin=town]) .r-phead-text .r-sub .r-dot { display: none; }
+  .content:has(> [data-skin=town]) .r-phead-text .r-dot + span { display: block; }
+  .content:has(> .r-skin) .r-profile .r-phead-actions:has([data-gift]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 40px;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .content:has(> .r-skin) .r-profile .r-phead-actions:has([data-gift]):has(.r-menu) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 40px 40px;
+  }
+  .content:has(> .r-skin) .r-phead-actions:has([data-gift]) .r-pill {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    height: auto;
+    padding: 5px 3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  .content:has(> .r-skin) .r-phead-actions .r-menu summary { height: 100%; }
+  .content:has(> .r-skin) .r-phead-actions .r-pill .r-mod-label { display: none; }
+  .content:has(> .r-skin) .r-phead-actions .r-pill .r-mod-icon { display: inline-flex; }
+  .content:has(> .r-skin) .r-phead-actions:has([data-gift]) .r-sub { grid-column: 1 / -1; }
+}
+
+@media (max-width: 380px) {
+  .content:has(> .r-skin) .r-phead-actions:has(.r-menu) > .r-pill:has(span) svg { display: none; }
+  .content:has(> .r-skin) .r-phead-actions > .r-pill span { white-space: normal; overflow-wrap: anywhere; }
 }

@@ -710,11 +710,11 @@ export function setupSocial(ctx) {
 
   /* ---------- Подписки ---------- */
 
-  function followBtn(uid, extra = '') {
+  function followBtn(uid, extra = '', showIncoming = true) {
     if (uid === me()) return '';
     const mine = following.has(uid);
     const theirs = followers.has(uid);
-    const label = mine && theirs ? 'Подписан(а) на вас' : mine ? 'Вы подписаны' : theirs ? 'Подписаться в ответ' : 'Подписаться';
+    const label = mine && theirs && showIncoming ? 'Подписан(а) на вас' : mine ? 'Вы подписаны' : theirs ? 'Подписаться в ответ' : 'Подписаться';
     return `<button type="button" class="r-pill ${mine ? 'ghost' : 'primary'} ${extra}" data-s-follow="${esc(uid)}" aria-pressed="${mine}">${T(label)}</button>`;
   }
 
@@ -1484,7 +1484,7 @@ export function setupSocial(ctx) {
         <div class="r-phead-actions">
           ${isMe
             ? `<a class="r-pill ghost" href="#account">${T('Изменить профиль')}</a>`
-            : `${followBtn(uid)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Prime')}" aria-label="${T('Подарить Prime')}">🎁</button>${modMenu(uid)}`}
+            : `${followBtn(uid, '', false)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Prime')}" aria-label="${T('Подарить Prime')}">🎁</button>${modMenu(uid)}`}
           <span class="r-sub">${T('Подписчики')}: <b>${fmt(ins.length)}</b> · ${T('Подписки')}: <b>${fmt(outs.length)}</b></span>
         </div>
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
@@ -1499,7 +1499,7 @@ export function setupSocial(ctx) {
         <div class="r-author-actions">
           ${isMe
             ? `<a class="r-pill ghost wide" href="#account">${T('Изменить профиль')}</a>`
-            : `${followBtn(uid, 'wide')}${writeBtn(uid, p, ' wide')}`}
+            : `${followBtn(uid, 'wide', false)}${writeBtn(uid, p, ' wide')}`}
         </div>
         ${!isMe && modMenu(uid) ? `<div class="r-pcard-mod">${modMenu(uid)}</div>` : ''}
         ${p.bio ? `<p class="r-card-text">${rich(p.bio)}</p>` : ''}
@@ -2725,7 +2725,7 @@ export function setupSocial(ctx) {
     if (!canRestrict(uid) && !ctx.isAdmin) return '';
     return `
       <details class="r-menu">
-        <summary class="r-pill ghost">${T('Модерация')}</summary>
+        <summary class="r-pill ghost" aria-label="${T('Модерация')}" title="${T('Модерация')}"><span class="r-mod-label">${T('Модерация')}</span><span class="r-mod-icon">${ICON.dots}</span></summary>
         <div class="r-menu-list">
           ${!canRestrict(uid) ? '' : banOf(uid) ? `<button type="button" data-s-unrestrict="${esc(uid)}">${T('Снять ограничение')}</button>` : `<button type="button" class="r-menu-danger" data-s-restrict="${esc(uid)}">${T('Отстранить или забанить…')}</button>`}
           ${ctx.isAdmin && !isAdminUid(uid) ? `<button type="button" data-s-mod="${esc(uid)}">${T(isModUid(uid) ? 'Снять модератора' : 'Сделать модератором')}</button>` : ''}
