@@ -1495,7 +1495,10 @@ export function setupSocial(ctx) {
           ${isMe
             ? `<a class="r-pill ghost" href="#account">${T('Изменить профиль')}</a>`
             : `${followBtn(uid, '', false)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Prime')}" aria-label="${T('Подарить Prime')}">🎁</button>${modMenu(uid)}`}
-          <span class="r-sub">${T('Подписчики')}: <b>${fmt(ins.length)}</b> · ${T('Подписки')}: <b>${fmt(outs.length)}</b></span>
+          <span class="r-sub r-phead-counts">
+            <span>${T('Подписчики')}: <b>${fmt(ins.length)}</b></span>
+            <span>${T('Подписки')}: <b>${fmt(outs.length)}</b></span>
+          </span>
         </div>
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
           ${PROFILE_TABS.map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
