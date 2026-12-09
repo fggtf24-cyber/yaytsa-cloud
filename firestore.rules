@@ -763,12 +763,15 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid;
       }
       match /taskEntries/{eid} {
+        function validCommentText(text) {
+          return str(text, 1, 2000) && text.trim().size() > 0;
+        }
         function validEntry(d) {
-          return str(d.taskId, 20, 20) && d.taskId.matches('^[A-Za-z0-9]{20}$')
+          return d.taskId is string && d.taskId.matches('^[A-Za-z0-9_-]{1,128}$')
             && exists(/databases/$(database)/documents/chats/$(id)/tasks/$(d.taskId))
             && d.from == request.auth.uid && d.createdAt == request.time
             && ((d.kind == 'comment' && d.keys().hasOnly(['kind', 'taskId', 'from', 'createdAt', 'text'])
-                && str(d.text, 1, 2000) && d.text.trim().size() > 0)
+                && validCommentText(d.text))
               || (d.kind == 'file' && d.keys().hasOnly(['kind', 'taskId', 'from', 'createdAt', 'name', 'size', 'parts'])
                 && str(d.name, 1, 240) && d.size is int && d.size >= 1 && d.size <= 3145728
                 && d.parts is int && d.parts >= 1 && d.parts <= 5
@@ -780,8 +783,16 @@ service cloud.firestore {
         allow create: if signedIn() && !restricted()
           && canWriteTask(get(/databases/$(database)/documents/chats/$(id)).data)
           && validEntry(request.resource.data);
+        allow update: if signedIn() && !restricted()
+          && resource.data.kind == 'comment' && resource.data.from == request.auth.uid
+          && canWriteTask(get(/databases/$(database)/documents/chats/$(id)).data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          && validCommentText(request.resource.data.text)
+          && request.resource.data.editedAt == request.time;
         allow delete: if signedIn()
-          && get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid;
+          && (get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid
+            || (resource.data.kind == 'comment' && resource.data.from == request.auth.uid
+              && request.auth.uid in get(/databases/$(database)/documents/chats/$(id)).data.members));
         match /chunks/{part} {
           function validChunk(d) {
             let entry = getAfter(/databases/$(database)/documents/chats/$(id)/taskEntries/$(eid)).data;

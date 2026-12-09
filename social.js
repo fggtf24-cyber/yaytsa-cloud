@@ -156,17 +156,21 @@ export function chatTasksPanel(T, canAdd = true) {
           <h4>${T('Комментарии')}</h4>
           <ol class="r-task-comments"></ol>
         </div>
-        <p class="r-task-feedback" role="status" hidden></p>
-        ${canAdd ? `<form class="r-task-comment">
-          <textarea name="comment" rows="2" maxlength="2000" required aria-label="${T('Комментарий к задаче')}" placeholder="${T('Написать комментарий…')}"></textarea>
-          <button type="submit" class="r-send" aria-label="${T('Отправить комментарий')}">${ICON.send}</button>
-        </form>` : ''}
       </div>
+      <p class="r-task-feedback" role="status" hidden></p>
+      ${canAdd ? `<form class="r-task-comment">
+        <div class="r-task-editing" hidden>
+          <span>${T('Редактирование комментария')}</span>
+          <button type="button" class="link linkbtn">${T('Отмена')}</button>
+        </div>
+        <textarea name="comment" rows="1" maxlength="2000" required aria-label="${T('Комментарий к задаче')}" placeholder="${T('Написать комментарий…')}"></textarea>
+        <button type="submit" class="r-send" aria-label="${T('Отправить комментарий')}">${ICON.send}</button>
+      </form>` : ''}
     </section>
   </aside>`;
 }
 
-export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, attach, download, identify }) {
+export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
   const panel = chat.querySelector('.r-tasks');
   const opener = chat.querySelector('.r-tasks-toggle');
   const back = panel.querySelector('.r-tasks-back');
@@ -177,16 +181,45 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
   const detail = panel.querySelector('.r-task-detail');
   const detailBack = detail.querySelector('.r-task-back');
   const taskName = detail.querySelector('h3');
+  const content = detail.querySelector('.r-task-content');
   const files = detail.querySelector('.r-task-files');
   const comments = detail.querySelector('.r-task-comments');
   const commentForm = detail.querySelector('.r-task-comment');
+  const commentInput = commentForm?.elements.comment;
+  const commentSubmit = commentForm?.querySelector('[type=submit]');
+  const editingBar = commentForm?.querySelector('.r-task-editing');
   const pick = detail.querySelector('[type=file]');
   const attachBtn = detail.querySelector('.r-task-attach');
   const feedback = detail.querySelector('.r-task-feedback');
   let items = [];
   let active = null;
+  let editing = null;
   let stopEntries;
   const report = text => { feedback.textContent = text; feedback.hidden = !text; };
+  const growComment = () => {
+    if (!commentInput?.getClientRects().length || CSS.supports('field-sizing', 'content')) return;
+    commentInput.style.blockSize = '0px';
+    commentInput.style.blockSize = `${commentInput.scrollHeight}px`;
+  };
+  commentInput?.addEventListener('input', growComment);
+  const observer = commentInput && new ResizeObserver(growComment);
+  observer?.observe(detail);
+  const setEditing = entry => {
+    if (!commentInput) return;
+    const draft = editing?.draft ?? commentInput.value;
+    editing = entry ? { id: entry.id, draft } : null;
+    editingBar.hidden = !editing;
+    commentInput.value = entry?.text ?? draft;
+    commentSubmit.innerHTML = editing ? ICON.check : ICON.send;
+    commentSubmit.setAttribute('aria-label', T(editing ? 'Сохранить комментарий' : 'Отправить комментарий'));
+    growComment();
+  };
+  const commentError = error => {
+    console.error(error);
+    if (error?.code === 'permission-denied') return T('Нет доступа к комментариям этой задачи.');
+    if (['unavailable', 'deadline-exceeded'].includes(error?.code)) return T('Связь с сервером прервалась. Попробуйте ещё раз.');
+    return T('Не удалось сохранить комментарий. Текст остался в поле.');
+  };
   const closeDetail = () => {
     const previous = active;
     active = null;
@@ -194,9 +227,11 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
     stopEntries = null;
     detail.hidden = true;
     overview.hidden = false;
+    editing = null;
     list.querySelector(`button[data-task="${CSS.escape(previous?.id || '')}"]`)?.focus({ preventScroll: true });
   };
-  const paintEntries = (entries, error) => {
+  const paintEntries = (entries, error, follow = false) => {
+    const nearEnd = follow && content.scrollHeight - content.scrollTop - content.clientHeight < 40;
     const note = text => {
       const row = document.createElement('li');
       row.className = 'r-task-empty';
@@ -229,12 +264,45 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
           row.querySelector('time').dateTime = time.toISOString();
           row.querySelector('time').textContent = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' }).format(time);
         }
+        if (entry.editedAt) row.querySelector('time').textContent += ` · ${T('изменено')}`;
         row.querySelector('p').textContent = entry.text;
+        if (entry.from === uid) {
+          const menu = document.createElement('details');
+          menu.className = 'r-task-comment-menu';
+          menu.name = 'task-comment-actions';
+          menu.innerHTML = `<summary class="r-iconbtn" aria-label="${T('Действия с комментарием')}">${ICON.dots}</summary>
+            <div class="r-task-comment-actions">
+              ${commentForm ? `<button type="button" data-edit>${T('Изменить')}</button>` : ''}
+              <button type="button" data-remove>${T('Удалить')}</button>
+            </div>`;
+          menu.querySelector('[data-edit]')?.addEventListener('click', () => {
+            if (commentInput.readOnly) return;
+            menu.open = false;
+            setEditing(entry);
+            commentInput.focus();
+          });
+          menu.querySelector('[data-remove]').onclick = async () => {
+            if (commentInput?.readOnly) return;
+            menu.open = false;
+            const session = active;
+            const ok = await askDialog(T, { title: T('Удалить комментарий?'), ok: 'Удалить', danger: true });
+            if (!ok || active !== session) return;
+            try {
+              await deleteComment(entry.id);
+              if (editing?.id === entry.id && active === session) setEditing(null);
+            } catch (error) {
+              if (active === session) report(error?.code === 'permission-denied'
+                ? T('Нет доступа к комментариям этой задачи.') : T('Не удалось удалить комментарий.'));
+            }
+          };
+          row.querySelector('header').append(menu);
+        }
         commentRows.push(row);
       }
     }
     files.replaceChildren(...(fileRows.length ? fileRows : [note(error || T('Вложений пока нет.'))]));
     comments.replaceChildren(...(commentRows.length ? commentRows : [note(error || T('Комментариев пока нет.'))]));
+    if (nearEnd) content.scrollTop = content.scrollHeight;
   };
   const openDetail = task => {
     const session = active = { id: task.id };
@@ -244,23 +312,29 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
     report('');
     if (commentForm) {
       commentForm.reset();
-      commentForm.elements.comment.readOnly = commentForm.querySelector('button').disabled = false;
+      editing = null;
+      setEditing(null);
+      commentInput.readOnly = commentSubmit.disabled = false;
       attachBtn.disabled = false;
     }
     paintEntries([], T('Загрузка…'));
+    content.scrollTop = 0;
     detailBack.focus();
+    let loaded = false;
     stopEntries = subscribe(task.id, (entries, error) => {
-      if (active === session) paintEntries(entries, error);
+      if (active !== session) return;
+      paintEntries(entries, error, loaded);
+      loaded = !error;
     });
   };
-  const submitDetail = async (control, action, field) => {
+  const submitDetail = async (control, action, field, onError = fail) => {
     const session = active;
     if (!session) return;
     control.disabled = true;
     if (field) field.readOnly = true;
     report('');
     try { await action(session.id); }
-    catch (error) { if (active === session) fail(error); }
+    catch (error) { if (active === session) onError(error); }
     finally {
       if (active === session) {
         control.disabled = false;
@@ -269,16 +343,28 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
     }
   };
   detailBack.addEventListener('click', closeDetail);
+  editingBar?.querySelector('button').addEventListener('click', () => {
+    if (commentInput.readOnly) return;
+    setEditing(null);
+    commentInput.focus();
+  });
   commentForm?.addEventListener('submit', event => {
     event.preventDefault();
-    const input = commentForm.elements.comment;
-    const text = input.value.trim();
-    if (!text || input.readOnly) return;
+    const text = commentInput.value.trim();
+    if (!text || commentInput.readOnly) return;
     const session = active;
-    submitDetail(commentForm.querySelector('button'), async id => {
-      await comment(id, text);
-      if (active === session) input.value = '';
-    }, input);
+    const edit = editing;
+    submitDetail(commentSubmit, async id => {
+      if (edit) await editComment(edit.id, text);
+      else await comment(id, text);
+      if (active !== session) return;
+      if (edit) setEditing(null);
+      else {
+        commentInput.value = '';
+        growComment();
+        content.scrollTop = content.scrollHeight;
+      }
+    }, commentInput, error => report(commentError(error)));
   });
   attachBtn?.addEventListener('click', () => pick.click());
   pick?.addEventListener('change', () => {
@@ -370,7 +456,7 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
       fail(error);
     }
   });
-  return { paint, dispose: () => { stopEntries?.(); active = null; } };
+  return { paint, dispose: () => { observer?.disconnect(); stopEntries?.(); active = null; } };
 }
 
 export function setupSocial(ctx) {
@@ -2374,7 +2460,7 @@ export function setupSocial(ctx) {
     const entries = col('chats', id, 'taskEntries');
     const uid = me();
     const { paint, dispose } = bindChatTasks(view.querySelector('.r-chat'), {
-      T, fail,
+      T, fail, uid,
       identify: from => from === uid ? T('Вы') : shownName(from),
       subscribe: (taskId, draw) => {
         let revision = 0;
@@ -2391,7 +2477,9 @@ export function setupSocial(ctx) {
         });
         return () => { revision++; stop(); };
       },
-      comment: (taskId, text) => F().addDoc(entries, { kind: 'comment', taskId, text, from: uid, createdAt: F().serverTimestamp() }),
+      comment: (taskId, text) => F().setDoc(F().doc(entries), { kind: 'comment', taskId, text, from: uid, createdAt: F().serverTimestamp() }),
+      editComment: (entry, text) => F().updateDoc(ref('chats', id, 'taskEntries', entry), { text, editedAt: F().serverTimestamp() }),
+      deleteComment: entry => F().deleteDoc(ref('chats', id, 'taskEntries', entry)),
       attach: async (taskId, file) => {
         const entry = F().doc(entries);
         const parts = Math.ceil(file.size / TASK_CHUNK);

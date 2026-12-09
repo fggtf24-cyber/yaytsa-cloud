@@ -107,13 +107,22 @@ await no('отметка должна быть логической', updateDoc(
 await no('задачу нельзя создать от другого', setDoc(taskRef(alice, 'alice_bob', 'fake'), taskData('bob')));
 await no('текст задачи ограничен', setDoc(taskRef(alice, 'alice_bob', 'long'), taskData('alice', 'x'.repeat(241))));
 {
-  const taskId = 't'.repeat(20);
+  const taskId = 'task';
   const entry = (db, id) => doc(db, 'chats', 'alice_bob', 'taskEntries', id);
   const chunk = (db, id, part) => doc(db, 'chats', 'alice_bob', 'taskEntries', id, 'chunks', String(part));
   const comment = (from, text, target = taskId) => ({ kind: 'comment', taskId: target, from, text, createdAt: serverTimestamp() });
   const file = (size, parts) => ({ kind: 'file', taskId, from: 'alice', name: 'test.txt', size, parts, createdAt: serverTimestamp() });
-  await ok('задача для обсуждения', setDoc(taskRef(alice, 'alice_bob', taskId), taskData('alice')));
-  await ok('участник комментирует задачу', setDoc(entry(bob, 'comment'), comment('bob', 'Комментарий')));
+  const multiline = 'Что сделал\n- Создал [файл запуска]\n- Проверил чат с телефона';
+  await ok('участник оставляет многострочный комментарий', setDoc(entry(bob, 'comment'), comment('bob', multiline)));
+  await ok('автор меняет комментарий', updateDoc(entry(bob, 'comment'), { text: multiline + '\n- Добавил скриншот', editedAt: serverTimestamp() }));
+  const saved = (await getDoc(entry(alice, 'comment'))).data();
+  assert.equal(saved.text, multiline + '\n- Добавил скриншот');
+  assert.equal(saved.from, 'bob');
+  assert.ok(saved.editedAt);
+  await no('другой участник не редактирует комментарий', updateDoc(entry(alice, 'comment'), { text: 'Чужой текст', editedAt: serverTimestamp() }));
+  await no('редактирование не меняет задачу', updateDoc(entry(bob, 'comment'), { text: 'Другой текст', taskId: 'other', editedAt: serverTimestamp() }));
+  await no('редактирование не оставляет пустой комментарий', updateDoc(entry(bob, 'comment'), { text: '  \n ', editedAt: serverTimestamp() }));
+  await no('другой участник не удаляет комментарий', deleteDoc(entry(alice, 'comment')));
   await no('комментарий от чужого имени', setDoc(entry(alice, 'forged'), comment('bob', 'Текст')));
   await no('комментарий к отсутствующей задаче', setDoc(entry(alice, 'absent'), comment('alice', 'Текст', 'x'.repeat(20))));
   await no('комментарий из пробелов', setDoc(entry(alice, 'empty'), comment('alice', '   ')));
@@ -136,7 +145,11 @@ await no('текст задачи ограничен', setDoc(taskRef(alice, 'al
     assert.equal(end.data().data.toUint8Array().length, size - (parts - 1) * maxChunk);
     await no('посторонний не скачивает вложение', getDoc(chunk(admin, 'attachment', 0)));
     await no('часть файла нельзя изменить', updateDoc(chunk(alice, 'attachment', 0), { data: Bytes.fromUint8Array(new Uint8Array(1)) }));
+    await no('вложение нельзя изменить через правила комментариев', updateDoc(entry(alice, 'attachment'), { text: 'Комментарий', editedAt: serverTimestamp() }));
+    await no('вложение нельзя удалить через правила комментариев', deleteDoc(entry(alice, 'attachment')));
   }
+  await ok('автор удаляет комментарий', deleteDoc(entry(bob, 'comment')));
+  assert.equal((await getDoc(entry(alice, 'comment'))).exists(), false);
 }
 {
   const first = writeBatch(admin);

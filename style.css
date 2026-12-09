@@ -1317,6 +1317,7 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 }
 .r-tasks-list li:has(input:checked) .r-task-open span { text-decoration: line-through; color: var(--sub); }
 .r-tasks-overview, .r-task-detail { display: flex; flex-direction: column; min-height: 0; }
+.r-task-detail { flex: 1; }
 .r-task-open {
   flex: 1;
   min-width: 0;
@@ -1339,7 +1340,7 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-task-open svg { flex: none; margin-top: 2px; color: var(--sub); }
 .r-task-detail .r-tasks-head { margin: -4px 0 8px -6px; color: var(--sub); }
 .r-task-detail .r-tasks-head button { flex: none; }
-.r-task-content { overflow-y: auto; min-height: 0; padding: 2px 3px 4px; }
+.r-task-content { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 2px 3px 4px; }
 .r-task-content h3 { margin: 0 0 14px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
 .r-task-content h4 { margin: 0; font-size: 13px; font-weight: 700; }
 .r-task-section { border-top: 1px solid var(--rule); padding: 11px 0; }
@@ -1360,14 +1361,31 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-task-comments header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; justify-content: space-between; }
 .r-task-comments b { font-size: 12px; overflow-wrap: anywhere; }
 .r-task-comments p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
-.r-task-feedback { margin: 0 0 8px; }
+.r-task-comment-menu { flex: none; }
+.r-task-comment-menu summary { list-style: none; width: 26px; height: 26px; color: var(--sub); }
+.r-task-comment-menu summary::-webkit-details-marker { display: none; }
+.r-task-comment-actions { display: flex; gap: 4px; }
+.r-task-comment-actions button {
+  border: 0; border-radius: 6px; background: var(--bg); color: var(--text); padding: 5px 7px; font-size: 12px;
+}
+.r-task-comment-actions button:last-child { color: var(--err); }
+.r-task-comment-actions button:hover { background: var(--hover); }
+.r-task-feedback { flex: none; padding: 5px 3px; }
 .r-task-comment {
-  display: flex; align-items: end; gap: 6px; padding: 4px;
+  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end; column-gap: 6px; margin-top: 6px; padding: 4px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
 }
 .r-task-comment:focus-within { border-color: var(--link); }
+.r-task-editing {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 3px 6px 5px; border-bottom: 1px solid var(--rule); font-size: 12px; color: var(--sub);
+}
+.r-task-editing button { color: var(--link); }
 .r-task-comment textarea {
-  flex: 1; min-width: 0; resize: vertical; border: 0; outline: 0; background: transparent;
+  width: 100%; min-width: 0; min-block-size: 36px; max-block-size: clamp(36px, 38dvh, 9lh);
+  resize: none; overscroll-behavior: contain; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent;
+  field-sizing: content; border: 0; outline: 0; background: transparent;
   color: var(--text); font: inherit; font-size: 13px; padding: 4px 3px 3px 6px;
 }
 .r-task-comment .r-send { flex: none; width: 29px; height: 29px; margin: 1px; }
@@ -1375,6 +1393,7 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-task-detail button:disabled { opacity: .56; }
 @media (min-width: 1081px) {
   .r-chat.has-tasks { max-width: 1440px; grid-template-columns: minmax(210px, 23%) minmax(0, 1fr) clamp(242px, 21vw, 292px); }
+  .r-tasks:has(.r-task-detail:not([hidden])) { block-size: min(31rem, calc(100dvh - var(--top-h) - 48px)); }
 }
 @media (max-width: 1080px) {
   .r-room-head .r-tasks-toggle, .r-tasks-head .r-tasks-back { display: inline-flex; flex: none; }

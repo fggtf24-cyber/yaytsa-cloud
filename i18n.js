@@ -26,6 +26,13 @@ export const EN = {
   'МБ': 'MB',
   'КБ': 'KB',
   'Вы': 'You',
+  'Редактирование комментария': 'Editing comment',
+  'Сохранить комментарий': 'Save comment',
+  'Действия с комментарием': 'Comment actions',
+  'Нет доступа к комментариям этой задачи.': 'You don’t have access to this task’s comments.',
+  'Связь с сервером прервалась. Попробуйте ещё раз.': 'The connection was interrupted. Try again.',
+  'Не удалось сохранить комментарий. Текст остался в поле.': 'Could not save your comment. Your text is still in the field.',
+  'Не удалось удалить комментарий.': 'Could not delete the comment.',
   // Шапка и меню
   'Яйца Cloud — на главную': 'Яйца Cloud home',
   'Яйца Cloud — все приложения': 'Яйца Cloud: all apps',
