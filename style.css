@@ -1380,14 +1380,15 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
   .r-room-head .r-tasks-toggle, .r-tasks-head .r-tasks-back { display: inline-flex; flex: none; }
   .r-tasks-icon { display: none; }
   .r-tasks { display: none; grid-area: 1 / 2; align-self: stretch; }
-  .r-chat.tasks-open .r-room { visibility: hidden; }
+  .r-chat.tasks-open .r-room { grid-area: 1 / 2; visibility: hidden; }
   .r-chat.tasks-open .r-tasks { display: flex; }
 }
 @media (max-width: 760px) {
   /* minmax(0, …): иначе колонка растягивается под самое длинное «последнее сообщение» и страница шире экрана */
   .r-chat { width: 100%; height: calc(100vh - 150px); margin: 0; grid-template-columns: minmax(0, 1fr); gap: 0; }
   .r-room { border: 0; border-radius: 0; }
-  .r-tasks { grid-column: 1; border: 0; border-radius: 0; }
+  .r-chat.tasks-open :is(.r-room, .r-tasks) { grid-column: 1; }
+  .r-tasks { border: 0; border-radius: 0; }
 }
 
 /* Время и галочки внутри сообщения, как в Telegram */
