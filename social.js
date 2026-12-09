@@ -89,7 +89,289 @@ const ICON = {
   bell: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" stroke-linecap="round"/></svg>',
   muted: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4M4 4l16 16" stroke-linecap="round"/></svg>',
   trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" stroke-linejoin="round"/></svg>',
+  tasks: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 2.5 2.5L16 9"/></svg>',
+  clip: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9"/></svg>',
+  file: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h5"/></svg>',
+  right: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
 };
+
+const TASK_CHUNK = 700 * 1024;
+const TASK_FILE_MAX = 3 * 1024 * 1024;
+
+export function chatComposer(T, emoji = '', stickers = '') {
+  const tool = (label, icon) => `<button type="button" class="r-iconbtn" aria-label="${T(label)}">${icon}</button>`;
+  return `<form class="r-chat-form" data-s-form="chat">
+    ${emoji || tool('Эмодзи', ICON.smile)}
+    ${stickers || tool('Стикеры', ICON.sticker)}
+    <label class="r-iconbtn r-chat-photo" title="${T('Отправить фото')}">${ICON.image}<span class="sr">${T('Отправить фото')}</span>
+      <input class="sr" type="file" accept="image/*,.heic,.heif" data-chat-photo></label>
+    <span class="r-chat-staged" hidden></span>
+    <textarea name="text" rows="1" maxlength="4000" aria-label="${T('Сообщение')}" placeholder="${T('Сообщение')}"></textarea>
+    <span class="r-rec"><i></i><b data-rec-time>0:00</b><button type="button" class="link linkbtn" data-rec-cancel>${T('Отмена')}</button></span>
+    <button type="button" class="r-iconbtn r-mic" data-rec-start title="${T('Записать голосовое')}" aria-label="${T('Записать голосовое')}">${ICON.mic}</button>
+    <button type="button" class="r-iconbtn r-later" data-s-later title="${T('Отправить позже')}" aria-label="${T('Отправить позже')}">${ICON.clock}</button>
+    <button class="r-send" aria-label="${T('Отправить')}">${ICON.send}</button>
+  </form>`;
+}
+
+export function chatTasksButton(T) {
+  return `<button type="button" class="r-iconbtn r-tasks-toggle" aria-label="${T('Задачи чата')}" title="${T('Задачи чата')}" aria-controls="chat-tasks" aria-expanded="false">${ICON.tasks}</button>`;
+}
+
+export function chatReceipt(T, read) {
+  return `<span class="r-ticks${read ? ' read' : ''}" role="img" aria-label="${T(read ? 'Прочитано' : 'Отправлено')}">${read ? ICON.ticks : ICON.tick}</span>`;
+}
+
+export function chatTasksPanel(T, canAdd = true) {
+  return `<aside class="r-tasks" id="chat-tasks" aria-labelledby="chat-tasks-title">
+    <div class="r-tasks-overview">
+    <header class="r-tasks-head">
+      <button type="button" class="r-iconbtn r-tasks-back" aria-label="${T('Назад к переписке')}">${ICON.back}</button>
+      <span class="r-tasks-icon">${ICON.tasks}</span>
+      <h2 id="chat-tasks-title">${T('Задачи чата')}</h2>
+    </header>
+    ${canAdd ? `<form class="r-tasks-form">
+      <input name="task" type="text" maxlength="240" required autocomplete="off" aria-label="${T('Новая задача')}" placeholder="${T('Новая задача')}">
+      <button type="submit" class="r-iconbtn" aria-label="${T('Добавить задачу')}" title="${T('Добавить задачу')}">${ICON.plus}</button>
+    </form>` : ''}
+    <p class="r-tasks-status" role="status"></p>
+    <ul class="r-tasks-list"></ul>
+    </div>
+    <section class="r-task-detail" aria-labelledby="chat-task-name" hidden>
+      <header class="r-tasks-head">
+        <button type="button" class="r-iconbtn r-task-back" aria-label="${T('К списку задач')}">${ICON.back}</button>
+        <span>${T('Задачи чата')}</span>
+      </header>
+      <div class="r-task-content">
+        <h3 id="chat-task-name"></h3>
+        <div class="r-task-section">
+          <div class="r-task-section-head">
+            <h4>${T('Вложения')}</h4>
+            ${canAdd ? `<button type="button" class="r-iconbtn r-task-attach" aria-label="${T('Прикрепить файлы')}" title="${T('Прикрепить файлы')}">${ICON.clip}</button>
+            <input type="file" multiple hidden>` : ''}
+          </div>
+          <ul class="r-task-files"></ul>
+        </div>
+        <div class="r-task-section">
+          <h4>${T('Комментарии')}</h4>
+          <ol class="r-task-comments"></ol>
+        </div>
+        <p class="r-task-feedback" role="status" hidden></p>
+        ${canAdd ? `<form class="r-task-comment">
+          <textarea name="comment" rows="2" maxlength="2000" required aria-label="${T('Комментарий к задаче')}" placeholder="${T('Написать комментарий…')}"></textarea>
+          <button type="submit" class="r-send" aria-label="${T('Отправить комментарий')}">${ICON.send}</button>
+        </form>` : ''}
+      </div>
+    </section>
+  </aside>`;
+}
+
+export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, attach, download, identify }) {
+  const panel = chat.querySelector('.r-tasks');
+  const opener = chat.querySelector('.r-tasks-toggle');
+  const back = panel.querySelector('.r-tasks-back');
+  const form = panel.querySelector('.r-tasks-form');
+  const list = panel.querySelector('.r-tasks-list');
+  const status = panel.querySelector('.r-tasks-status');
+  const overview = panel.querySelector('.r-tasks-overview');
+  const detail = panel.querySelector('.r-task-detail');
+  const detailBack = detail.querySelector('.r-task-back');
+  const taskName = detail.querySelector('h3');
+  const files = detail.querySelector('.r-task-files');
+  const comments = detail.querySelector('.r-task-comments');
+  const commentForm = detail.querySelector('.r-task-comment');
+  const pick = detail.querySelector('[type=file]');
+  const attachBtn = detail.querySelector('.r-task-attach');
+  const feedback = detail.querySelector('.r-task-feedback');
+  let items = [];
+  let active = null;
+  let stopEntries;
+  const report = text => { feedback.textContent = text; feedback.hidden = !text; };
+  const closeDetail = () => {
+    const previous = active;
+    active = null;
+    stopEntries?.();
+    stopEntries = null;
+    detail.hidden = true;
+    overview.hidden = false;
+    list.querySelector(`button[data-task="${CSS.escape(previous?.id || '')}"]`)?.focus({ preventScroll: true });
+  };
+  const paintEntries = (entries, error) => {
+    const note = text => {
+      const row = document.createElement('li');
+      row.className = 'r-task-empty';
+      row.textContent = text;
+      return row;
+    };
+    const fileRows = [];
+    const commentRows = [];
+    for (const entry of entries) {
+      const row = document.createElement('li');
+      if (entry.kind === 'file') {
+        row.innerHTML = `<button type="button" class="r-task-file">${ICON.file}<span></span><small></small></button>`;
+        const button = row.firstElementChild;
+        const size = entry.size >= 1048576 ? `${(entry.size / 1048576).toFixed(1)} ${T('МБ')}` : `${Math.ceil(entry.size / 1024)} ${T('КБ')}`;
+        button.querySelector('span').textContent = entry.name;
+        button.querySelector('small').textContent = size;
+        button.title = entry.name;
+        button.onclick = async () => {
+          button.disabled = true;
+          try { await download(entry); } catch (e) { fail(e); }
+          finally { button.disabled = false; }
+        };
+        fileRows.push(row);
+      } else {
+        const who = identify(entry.from);
+        row.innerHTML = '<header><b></b><time></time></header><p></p>';
+        row.querySelector('b').textContent = who;
+        const time = entry.createdAt?.toDate?.() || entry.date;
+        if (time) {
+          row.querySelector('time').dateTime = time.toISOString();
+          row.querySelector('time').textContent = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' }).format(time);
+        }
+        row.querySelector('p').textContent = entry.text;
+        commentRows.push(row);
+      }
+    }
+    files.replaceChildren(...(fileRows.length ? fileRows : [note(error || T('Вложений пока нет.'))]));
+    comments.replaceChildren(...(commentRows.length ? commentRows : [note(error || T('Комментариев пока нет.'))]));
+  };
+  const openDetail = task => {
+    const session = active = { id: task.id };
+    taskName.textContent = task.text;
+    overview.hidden = true;
+    detail.hidden = false;
+    report('');
+    if (commentForm) {
+      commentForm.reset();
+      commentForm.elements.comment.readOnly = commentForm.querySelector('button').disabled = false;
+      attachBtn.disabled = false;
+    }
+    paintEntries([], T('Загрузка…'));
+    detailBack.focus();
+    stopEntries = subscribe(task.id, (entries, error) => {
+      if (active === session) paintEntries(entries, error);
+    });
+  };
+  const submitDetail = async (control, action, field) => {
+    const session = active;
+    if (!session) return;
+    control.disabled = true;
+    if (field) field.readOnly = true;
+    report('');
+    try { await action(session.id); }
+    catch (error) { if (active === session) fail(error); }
+    finally {
+      if (active === session) {
+        control.disabled = false;
+        if (field) field.readOnly = false;
+      }
+    }
+  };
+  detailBack.addEventListener('click', closeDetail);
+  commentForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    const input = commentForm.elements.comment;
+    const text = input.value.trim();
+    if (!text || input.readOnly) return;
+    const session = active;
+    submitDetail(commentForm.querySelector('button'), async id => {
+      await comment(id, text);
+      if (active === session) input.value = '';
+    }, input);
+  });
+  attachBtn?.addEventListener('click', () => pick.click());
+  pick?.addEventListener('change', () => {
+    const chosen = Array.from(pick.files);
+    pick.value = '';
+    if (!chosen.length) return;
+    if (chosen.some(file => !file.size || file.size > TASK_FILE_MAX)) {
+      report(T('Размер файла должен быть от 1 байта до 3 МБ.'));
+      return;
+    }
+    submitDetail(attachBtn, async id => {
+      report(T('Загружаем файлы…'));
+      const session = active;
+      try { for (const file of chosen) await attach(id, file); }
+      finally { if (active === session) report(''); }
+    });
+  });
+  const show = open => {
+    chat.classList.toggle('tasks-open', open);
+    opener.setAttribute('aria-expanded', String(open));
+    (open ? back : opener).focus();
+  };
+  opener.addEventListener('click', () => show(true));
+  back.addEventListener('click', () => show(false));
+  panel.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && (active || back.getClientRects().length)) {
+      event.preventDefault();
+      if (active) closeDetail();
+      else show(false);
+    }
+  });
+  form?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const input = form.elements.task;
+    const button = form.querySelector('button');
+    const text = input.value.trim();
+    if (!text || input.readOnly) return;
+    input.readOnly = button.disabled = true;
+    try {
+      await add(text);
+      input.value = '';
+    } catch (error) {
+      fail(error);
+    } finally {
+      input.readOnly = button.disabled = false;
+    }
+  });
+  const paint = (tasks, message) => {
+    items = tasks;
+    const focused = list.contains(document.activeElement) ? document.activeElement : null;
+    status.textContent = message || (tasks.length
+      ? T('Готово: {done} из {total}', { done: tasks.filter(task => task.done).length, total: tasks.length })
+      : T('Задач пока нет.'));
+    list.replaceChildren(...tasks.map(task => {
+      const row = document.createElement('li');
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      const mark = document.createElement('span');
+      const details = document.createElement('button');
+      checkbox.type = 'checkbox';
+      checkbox.value = task.id;
+      checkbox.checked = task.done;
+      checkbox.disabled = !form;
+      checkbox.setAttribute('aria-label', task.text);
+      mark.className = 'r-task-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.innerHTML = ICON.check;
+      label.append(checkbox, mark);
+      details.type = 'button';
+      details.className = 'r-task-open';
+      details.dataset.task = task.id;
+      details.setAttribute('aria-label', T('Открыть задачу: {name}', { name: task.text }));
+      details.title = T('Комментарии и вложения');
+      details.innerHTML = `<span></span>${ICON.right}`;
+      details.querySelector('span').textContent = task.text;
+      details.onclick = () => openDetail(task);
+      row.append(label, details);
+      return row;
+    }));
+    if (focused) list.querySelector(`[value="${CSS.escape(focused.value)}"], [data-task="${CSS.escape(focused.dataset.task || '')}"]`)?.focus({ preventScroll: true });
+    if (active && !tasks.some(task => task.id === active.id)) closeDetail();
+  };
+  list.addEventListener('change', async event => {
+    const checkbox = event.target;
+    try {
+      await toggle(checkbox.value, checkbox.checked);
+    } catch (error) {
+      paint(items);
+      fail(error);
+    }
+  });
+  return { paint, dispose: () => { stopEntries?.(); active = null; } };
+}
 
 export function setupSocial(ctx) {
   const { T, esc, view } = ctx;
@@ -111,6 +393,7 @@ export function setupSocial(ctx) {
   let chats = [];
   let stopChats = null;
   let stopMsgs = null;
+  let roomTasks = null;
   let roomId = null;           // открытый чат
   let roomPeer = null;
   let roomGroup = null;        // открытая группа
@@ -1823,19 +2106,8 @@ export function setupSocial(ctx) {
   const chatId = (a, b) => [a, b].sort().join('_');
   const groupAva = (g, size) => `<span class="r-ava" style="--s:${size}px;--c:${color(g.id)}" aria-hidden="true">${DATA_IMAGE.test(g.photo || '') ? `<img src="${g.photo}" alt="">` : esc((g.name[0] || '?').toUpperCase())}</span>`;
 
-  const chatForm = () => (pub ? `
-    <form class="r-chat-form" data-s-form="chat">
-      ${emojiBtn()}
-      ${stickerBtn()}
-      <label class="r-iconbtn r-chat-photo" title="${T('Отправить фото')}">${ICON.image}<span class="sr">${T('Отправить фото')}</span>
-        <input class="sr" type="file" accept="image/*,.heic,.heif" data-chat-photo></label>
-      <span class="r-chat-staged" hidden></span>
-      <textarea name="text" rows="1" maxlength="4000" aria-label="${T('Сообщение')}" placeholder="${T('Сообщение')}"></textarea>
-      <span class="r-rec"><i></i><b data-rec-time>0:00</b><button type="button" class="link linkbtn" data-rec-cancel>${T('Отмена')}</button></span>
-      <button type="button" class="r-iconbtn r-mic" data-rec-start title="${T('Записать голосовое')}" aria-label="${T('Записать голосовое')}">${ICON.mic}</button>
-      <button type="button" class="r-iconbtn r-later" data-s-later title="${T('Отправить позже')}" aria-label="${T('Отправить позже')}">${ICON.clock}</button>
-      <button class="r-send" aria-label="${T('Отправить')}">${ICON.send}</button>
-    </form>` : `<a class="r-composer-stub" href="#account">${T('Выберите @имя в профиле, чтобы писать сообщения')}</a>`);
+  const chatForm = () => pub ? chatComposer(T, emojiBtn(), stickerBtn())
+    : `<a class="r-composer-stub" href="#account">${T('Выберите @имя в профиле, чтобы писать сообщения')}</a>`;
 
   const newGroupForm = () => `
     <form class="r-group-new" data-s-form="group">
@@ -1855,6 +2127,7 @@ export function setupSocial(ctx) {
       ${groupAva(g, 36)}
       <span class="r-group-who"><b>${esc(g.name)}</b><small data-room-default>${g.members.map(uid => `<a href="${profileHref(uid)}">${userLabel(uid)}</a>`).join(', ')}</small>${roomStatusTag}</span>
       ${muteBtn()}
+      ${chatTasksButton(T)}
       <details class="r-menu">
         <summary class="r-iconbtn" aria-label="${T('Ещё')}">${ICON.dots}</summary>
         <div class="r-menu-list">
@@ -1935,7 +2208,16 @@ export function setupSocial(ctx) {
       const msgs = await F().getDocs(col('chats', id, 'msgs'));
       const files = await F().getDocs(col('chats', id, 'media'));
       const typing = await F().getDocs(col('chats', id, 'typing')).catch(() => ({ docs: [] }));
-      await Promise.all([...msgs.docs, ...files.docs, ...typing.docs].map(d => F().deleteDoc(d.ref)));
+      const tasks = await F().getDocs(col('chats', id, 'tasks'));
+      const entries = await F().getDocs(col('chats', id, 'taskEntries'));
+      await Promise.all(entries.docs.map(async entry => {
+        const parts = entry.data().parts || 0;
+        const batch = F().writeBatch(ctx.db);
+        for (let part = 0; part < parts; part++) batch.delete(ref('chats', id, 'taskEntries', entry.id, 'chunks', String(part)));
+        batch.delete(entry.ref);
+        await batch.commit();
+      }));
+      await Promise.all([...msgs.docs, ...files.docs, ...typing.docs, ...tasks.docs].map(d => F().deleteDoc(d.ref)));
       await F().deleteDoc(ref('chats', id));
       location.hash = 'chat';
     } catch (e) {
@@ -1991,6 +2273,7 @@ export function setupSocial(ctx) {
           // Пока чат не дошёл до базы, читать его сообщения нельзя: подписка сразу оборвалась бы.
           if (roomId && !stopMsgs && !snap.metadata.hasPendingWrites && chats.some(c => c.id === roomId)) openRoomStream();
           if (roomId && liveRoom !== roomId && !snap.metadata.hasPendingWrites && chats.some(c => c.id === roomId)) openRoomLive();
+          if (!snap.metadata.hasPendingWrites || chats.some(c => c.id === roomId)) watchRoomTasks(chats.some(c => c.id === roomId));
           markSeen();
         }
       },
@@ -2036,7 +2319,7 @@ export function setupSocial(ctx) {
     chatQuery = '';
     chatPeople = [];
     view.innerHTML = `
-      <div class="r-chat${peer || group ? ' has-room' : ''}">
+      <div class="r-chat${peer || group ? ' has-room' : ''}${nextRoom ? ' has-tasks' : ''}">
         <aside class="r-chat-list">
           <div class="r-chat-top">
             <h1>${T('Чаты')}</h1>
@@ -2055,12 +2338,15 @@ export function setupSocial(ctx) {
               <a class="r-iconbtn r-room-back" href="#chat" aria-label="${T('Все чаты')}">${ICON.back}</a>
               <a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
               ${muteBtn()}
+              ${chatTasksButton(T)}
             </header>
             <div class="r-msgs" id="chat-msgs" aria-live="polite"></div>
             ${allows(peer, 'dm') ? chatForm() : `<p class="r-composer-stub">${T('Этот человек не принимает сообщения от вас.')}</p>`}`
             : `<div class="r-room-empty"><p class="empty">${T('Выберите чат слева или откройте профиль человека и нажмите «Написать».')}</p></div>`}
         </section>
+        ${nextRoom ? chatTasksPanel(T, !!pub && (!!nextGroup || allows(peer, 'dm'))) : ''}
       </div>`;
+    mountRoomTasks(nextRoom, peer);
     drawChatList();
     drawMsgs();
     ctx.drawInboxCount();
@@ -2073,6 +2359,115 @@ export function setupSocial(ctx) {
       input.dispatchEvent(new Event('input', { bubbles: true })); // подогнать высоту поля
     }
     input?.focus();
+  }
+
+  function closeRoomTasks() {
+    roomTasks?.stop?.();
+    roomTasks?.dispose();
+    roomTasks = null;
+  }
+
+  function mountRoomTasks(id, peer) {
+    closeRoomTasks();
+    if (!id) return;
+    const tasks = col('chats', id, 'tasks');
+    const entries = col('chats', id, 'taskEntries');
+    const uid = me();
+    const { paint, dispose } = bindChatTasks(view.querySelector('.r-chat'), {
+      T, fail,
+      identify: from => from === uid ? T('Вы') : shownName(from),
+      subscribe: (taskId, draw) => {
+        let revision = 0;
+        const stop = F().onSnapshot(F().query(entries, F().where('taskId', '==', taskId)), async snap => {
+          const current = ++revision;
+          const list = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
+            .sort((a, b) => ms(a.createdAt) - ms(b.createdAt) || a.id.localeCompare(b.id));
+          await loadPeople(list.filter(entry => entry.kind === 'comment').map(entry => entry.from));
+          if (current === revision) draw(list);
+        }, error => {
+          revision++;
+          console.error(error);
+          draw([], T('Не удалось загрузить задачу.'));
+        });
+        return () => { revision++; stop(); };
+      },
+      comment: (taskId, text) => F().addDoc(entries, { kind: 'comment', taskId, text, from: uid, createdAt: F().serverTimestamp() }),
+      attach: async (taskId, file) => {
+        const entry = F().doc(entries);
+        const parts = Math.ceil(file.size / TASK_CHUNK);
+        const batch = F().writeBatch(ctx.db);
+        batch.set(entry, {
+          kind: 'file', taskId, from: uid, createdAt: F().serverTimestamp(),
+          name: Array.from(file.name).slice(0, 240).join(''), size: file.size, parts,
+        });
+        for (let part = 0; part < parts; part++) {
+          const bytes = await file.slice(part * TASK_CHUNK, (part + 1) * TASK_CHUNK).arrayBuffer();
+          batch.set(ref('chats', id, 'taskEntries', entry.id, 'chunks', String(part)),
+            { data: F().Bytes.fromUint8Array(new Uint8Array(bytes)) });
+        }
+        await batch.commit();
+      },
+      download: async entry => {
+        const parts = await Promise.all(Array.from({ length: entry.parts }, (_, part) =>
+          F().getDoc(ref('chats', id, 'taskEntries', entry.id, 'chunks', String(part)))));
+        const chunks = parts.map(part => part.data()?.data?.toUint8Array());
+        if (chunks.some(chunk => !chunk) || chunks.reduce((size, chunk) => size + chunk.length, 0) !== entry.size) {
+          ctx.toast(T('Не удалось скачать вложение.'));
+          return;
+        }
+        const url = URL.createObjectURL(new Blob(chunks, { type: 'application/octet-stream' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = entry.name;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      },
+      add: async text => {
+        const chat = ref('chats', id);
+        const task = F().doc(tasks);
+        const data = { text, done: false, from: uid, createdAt: F().serverTimestamp() };
+        if (chats.some(c => c.id === id)) {
+          await F().setDoc(task, data);
+        } else {
+          await F().runTransaction(ctx.db, async tx => {
+            const snap = await tx.get(chat);
+            if (!snap.exists() && peer) tx.set(chat, {
+              members: [uid, peer].sort(), lastText: '', lastFrom: uid,
+              lastAt: F().serverTimestamp(), seen: { [uid]: F().serverTimestamp() },
+            });
+            tx.set(task, data);
+          });
+        }
+        if (roomTasks?.id === id && me() === uid) watchRoomTasks(true);
+      },
+      toggle: (task, done) => F().updateDoc(ref('chats', id, 'tasks', task), { done }),
+    });
+    roomTasks = { id, tasks, paint, dispose, stop: null };
+    watchRoomTasks(!!roomGroup || chats.some(c => c.id === id));
+  }
+
+  function watchRoomTasks(exists) {
+    const state = roomTasks;
+    if (!state) return;
+    if (!exists) {
+      state.stop?.();
+      state.stop = null;
+      state.paint([]);
+      return;
+    }
+    if (state.stop) return;
+    state.paint([], T('Загружаем задачи…'));
+    state.stop = F().onSnapshot(F().query(state.tasks, F().orderBy('createdAt')), snap => {
+      if (state === roomTasks) state.paint(rows(snap));
+    }, error => {
+      if (state === roomTasks) {
+        state.stop = null;
+        state.paint([], T('Не удалось загрузить задачи.'));
+      }
+      console.error(error);
+    });
   }
 
   function drawChatList() {
@@ -2314,8 +2709,6 @@ export function setupSocial(ctx) {
     }
   }
 
-  const ticks = read => `<span class="r-ticks${read ? ' read' : ''}" role="img" aria-label="${T(read ? 'Прочитано' : 'Отправлено')}">${read ? ICON.ticks : ICON.tick}</span>`;
-
   function drawMsgs() {
     const box = document.getElementById('chat-msgs');
     if (!box) return;
@@ -2351,7 +2744,7 @@ export function setupSocial(ctx) {
               ${stickerTag(m.sticker)}
               ${m.media === 'voice' ? voiceTag(m) : ''}
               ${reactionsHtml(m)}
-              <span class="r-msg-info">${m.edited ? `${T('изменено')} ` : ''}${new Date(t).toLocaleTimeString(ctx.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })}${m.from === me() ? ticks(ms(m.createdAt) && ms(m.createdAt) <= peerSeen) : ''}</span>
+              <span class="r-msg-info">${m.edited ? `${T('изменено')} ` : ''}${new Date(t).toLocaleTimeString(ctx.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })}${m.from === me() ? chatReceipt(T, ms(m.createdAt) && ms(m.createdAt) <= peerSeen) : ''}</span>
             </div>
           </div>
         </div>`;
@@ -3265,6 +3658,7 @@ export function setupSocial(ctx) {
   /* ---------- Вход и выход ---------- */
 
   async function onUser(u) {
+    closeRoomTasks();
     closeRoomLive();
     stopMsgs?.();
     stopMsgs = null;
@@ -3309,7 +3703,7 @@ export function setupSocial(ctx) {
   }
 
   function render(r) {
-    if (r.name !== 'chat') { stopMsgs?.(); stopMsgs = null; roomId = null; }
+    if (r.name !== 'chat') { stopMsgs?.(); stopMsgs = null; roomId = null; closeRoomTasks(); }
     finishRecording(false);
     playing?.audio.pause();
     playing = null;

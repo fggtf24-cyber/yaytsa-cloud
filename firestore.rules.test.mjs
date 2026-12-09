@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, collection, query, where, serverTimestamp, deleteField, increment, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, collection, query, where, serverTimestamp, deleteField, increment, arrayUnion, arrayRemove, Bytes } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-yaytsa',
@@ -92,6 +92,60 @@ await ok('собеседник видит файл', getDoc(doc(bob, 'chats', 'a
 await no('посторонний не видит файл', getDoc(doc(admin, 'chats', 'alice_bob', 'media', 'm1')));
 await no('пустое сообщение', setDoc(doc(collection(alice, 'chats', 'alice_bob', 'msgs')), { from: 'alice', text: '', createdAt: serverTimestamp() }));
 
+// Общий список задач не меняет переписку и закрыт от посторонних.
+const taskRef = (db, chat, id = 'task') => doc(db, 'chats', chat, 'tasks', id);
+const taskData = (from, text = 'Проверить чат') => ({ from, text, done: false, createdAt: serverTimestamp() });
+await ok('задача в существующем чате', setDoc(taskRef(alice, 'alice_bob'), taskData('alice')));
+await ok('собеседник читает задачи', getDocs(collection(bob, 'chats', 'alice_bob', 'tasks')));
+await ok('собеседник отмечает задачу', updateDoc(taskRef(bob, 'alice_bob'), { done: true }));
+assert.equal((await getDoc(taskRef(alice, 'alice_bob'))).data().done, true);
+await ok('можно снять отметку', updateDoc(taskRef(alice, 'alice_bob'), { done: false }));
+await no('посторонний не видит задачи', getDocs(collection(admin, 'chats', 'alice_bob', 'tasks')));
+await no('посторонний не отмечает задачу', updateDoc(taskRef(admin, 'alice_bob'), { done: true }));
+await no('отметкой нельзя изменить текст', updateDoc(taskRef(bob, 'alice_bob'), { done: true, text: 'Другой текст' }));
+await no('отметка должна быть логической', updateDoc(taskRef(bob, 'alice_bob'), { done: 'да' }));
+await no('задачу нельзя создать от другого', setDoc(taskRef(alice, 'alice_bob', 'fake'), taskData('bob')));
+await no('текст задачи ограничен', setDoc(taskRef(alice, 'alice_bob', 'long'), taskData('alice', 'x'.repeat(241))));
+{
+  const taskId = 't'.repeat(20);
+  const entry = (db, id) => doc(db, 'chats', 'alice_bob', 'taskEntries', id);
+  const chunk = (db, id, part) => doc(db, 'chats', 'alice_bob', 'taskEntries', id, 'chunks', String(part));
+  const comment = (from, text, target = taskId) => ({ kind: 'comment', taskId: target, from, text, createdAt: serverTimestamp() });
+  const file = (size, parts) => ({ kind: 'file', taskId, from: 'alice', name: 'test.txt', size, parts, createdAt: serverTimestamp() });
+  await ok('задача для обсуждения', setDoc(taskRef(alice, 'alice_bob', taskId), taskData('alice')));
+  await ok('участник комментирует задачу', setDoc(entry(bob, 'comment'), comment('bob', 'Комментарий')));
+  await no('комментарий от чужого имени', setDoc(entry(alice, 'forged'), comment('bob', 'Текст')));
+  await no('комментарий к отсутствующей задаче', setDoc(entry(alice, 'absent'), comment('alice', 'Текст', 'x'.repeat(20))));
+  await no('комментарий из пробелов', setDoc(entry(alice, 'empty'), comment('alice', '   ')));
+  await no('посторонний не читает обсуждение', getDoc(entry(admin, 'comment')));
+  await no('посторонний не комментирует', setDoc(entry(admin, 'external'), comment('adm', 'Чужой чат')));
+  await no('вложение без данных', setDoc(entry(alice, 'missing-data'), file(1, 1)));
+  {
+    const upload = writeBatch(alice);
+    const size = 3 * 1024 * 1024;
+    const maxChunk = 700 * 1024;
+    const parts = Math.ceil(size / maxChunk);
+    upload.set(entry(alice, 'attachment'), file(size, parts));
+    for (let part = 0; part < parts; part++) {
+      const length = Math.min(maxChunk, size - part * maxChunk);
+      upload.set(chunk(alice, 'attachment', part), { data: Bytes.fromUint8Array(new Uint8Array(length)) });
+    }
+    await ok('вложение до 3 МБ сохраняется частями', upload.commit());
+    await ok('участник читает файлы и комментарии задачи', getDocs(query(collection(bob, 'chats', 'alice_bob', 'taskEntries'), where('taskId', '==', taskId))));
+    const end = await getDoc(chunk(bob, 'attachment', parts - 1));
+    assert.equal(end.data().data.toUint8Array().length, size - (parts - 1) * maxChunk);
+    await no('посторонний не скачивает вложение', getDoc(chunk(admin, 'attachment', 0)));
+    await no('часть файла нельзя изменить', updateDoc(chunk(alice, 'attachment', 0), { data: Bytes.fromUint8Array(new Uint8Array(1)) }));
+  }
+}
+{
+  const first = writeBatch(admin);
+  first.set(doc(admin, 'chats', 'adm_alice'), { members: ['adm', 'alice'], lastText: '', lastFrom: 'adm', lastAt: serverTimestamp(), seen: {} });
+  first.set(taskRef(admin, 'adm_alice'), taskData('adm'));
+  await ok('первая задача создаёт личный чат', first.commit());
+  await ok('собеседник видит самую первую задачу', getDoc(taskRef(alice, 'adm_alice')));
+}
+
 await ok('отмечаю себя в сети', setDoc(doc(alice, 'presence', 'alice'), { at: serverTimestamp() }));
 await no('время нельзя подделать', setDoc(doc(alice, 'presence', 'alice'), { at: new Date(2030, 0, 1) }));
 await no('за другого нельзя', setDoc(doc(bob, 'presence', 'alice'), { at: serverTimestamp() }));
@@ -130,8 +184,11 @@ await ok('участник выключает звук у себя', updateDoc(d
 await ok('и включает обратно', updateDoc(doc(bob, 'chats', 'g1'), { 'muted.bob': false }));
 await no('чужую отметку не менять', updateDoc(doc(bob, 'chats', 'g1'), { 'muted.alice': true }));
 await no('посторонний не выключает звук', updateDoc(doc(as('zed'), 'chats', 'g1'), { 'muted.zed': true }));
+await ok('участник добавляет задачу в группу', setDoc(taskRef(bob, 'g1'), taskData('bob')));
 await ok('участник выходит', updateDoc(doc(bob, 'chats', 'g1'), { members: ['alice', 'adm', 'eve'] }));
 await no('вышедший не читает', getDoc(doc(bob, 'chats', 'g1')));
+await no('вышедший не читает задачи группы', getDoc(taskRef(bob, 'g1')));
+await ok('создатель чистит задачи при удалении группы', deleteDoc(taskRef(alice, 'g1')));
 await no('участник не удаляет группу', deleteDoc(doc(eve, 'chats', 'g1')));
 { let msgs; await env.withSecurityRulesDisabled(async c => { msgs = await getDocs(collection(c.firestore(), 'chats', 'g1', 'msgs')); });
   await no('участник не удаляет сообщения', deleteDoc(doc(eve, 'chats', 'g1', 'msgs', msgs.docs[0].id)));

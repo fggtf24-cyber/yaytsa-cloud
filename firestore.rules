@@ -741,6 +741,63 @@ service cloud.firestore {
           && request.resource.data.members == resource.data.members.removeAll([request.auth.uid])));
       // Группу удаляет только её создатель: сначала сообщения, потом сам чат.
       allow delete: if signedIn() && resource.data.get('group', false) == true && resource.data.owner == request.auth.uid;
+      function canWriteTask(chat) {
+        return request.auth.uid in chat.members
+          && (chat.get('group', false) || allowsDm(peerOf(chat.members)));
+      }
+      match /tasks/{tid} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(id)).data.members;
+        allow create: if signedIn() && !restricted()
+          && canWriteTask(getAfter(/databases/$(database)/documents/chats/$(id)).data)
+          && request.resource.data.keys().hasOnly(['text', 'done', 'from', 'createdAt'])
+          && str(request.resource.data.text, 1, 240)
+          && request.resource.data.done == false
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if signedIn() && !restricted()
+          && canWriteTask(get(/databases/$(database)/documents/chats/$(id)).data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done'])
+          && request.resource.data.done is bool;
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid;
+      }
+      match /taskEntries/{eid} {
+        function validEntry(d) {
+          return str(d.taskId, 20, 20) && d.taskId.matches('^[A-Za-z0-9]{20}$')
+            && exists(/databases/$(database)/documents/chats/$(id)/tasks/$(d.taskId))
+            && d.from == request.auth.uid && d.createdAt == request.time
+            && ((d.kind == 'comment' && d.keys().hasOnly(['kind', 'taskId', 'from', 'createdAt', 'text'])
+                && str(d.text, 1, 2000) && d.text.trim().size() > 0)
+              || (d.kind == 'file' && d.keys().hasOnly(['kind', 'taskId', 'from', 'createdAt', 'name', 'size', 'parts'])
+                && str(d.name, 1, 240) && d.size is int && d.size >= 1 && d.size <= 3145728
+                && d.parts is int && d.parts >= 1 && d.parts <= 5
+                && (d.parts - 1) * 716800 < d.size && d.size <= d.parts * 716800
+                && existsAfter(/databases/$(database)/documents/chats/$(id)/taskEntries/$(eid)/chunks/0)));
+        }
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(id)).data.members;
+        allow create: if signedIn() && !restricted()
+          && canWriteTask(get(/databases/$(database)/documents/chats/$(id)).data)
+          && validEntry(request.resource.data);
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid;
+        match /chunks/{part} {
+          function validChunk(d) {
+            let entry = getAfter(/databases/$(database)/documents/chats/$(id)/taskEntries/$(eid)).data;
+            return entry.kind == 'file' && entry.from == request.auth.uid && entry.createdAt == request.time
+              && part.matches('^[0-4]$') && int(part) < entry.parts
+              && d.keys().hasOnly(['data']) && d.data is bytes
+              && d.data.size() == (int(part) + 1 == entry.parts ? entry.size - int(part) * 716800 : 716800);
+          }
+          allow get: if signedIn()
+            && request.auth.uid in get(/databases/$(database)/documents/chats/$(id)).data.members
+            && exists(/databases/$(database)/documents/chats/$(id)/taskEntries/$(eid));
+          allow create: if signedIn() && validChunk(request.resource.data);
+          allow delete: if signedIn()
+            && get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid;
+        }
+      }
       // Фото и голосовые лежат отдельно от сообщений и грузятся только когда нужны. id такой же, как у сообщения.
       // Длинное голосовое занимает несколько документов: <id>, <id>_1, <id>_2.
       match /media/{mid} {

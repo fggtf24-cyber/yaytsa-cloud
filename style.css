@@ -1191,10 +1191,203 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-chat { flex: none; width: calc(100% - 48px); max-width: 1120px; height: calc(100vh - var(--top-h) - 48px); margin: 24px auto; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; }
 .r-chat-list { border-right: 0; }
 .r-room { background: var(--card2); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+.r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sub) 44%, transparent) transparent;
+}
+@supports selector(::-webkit-scrollbar) {
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content)::-webkit-scrollbar { width: 8px; }
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content)::-webkit-scrollbar-track { background: transparent; }
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content)::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--sub) 44%, transparent);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 8px;
+  }
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content)::-webkit-scrollbar-button { display: none; }
+}
+.r-tasks {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  align-self: start;
+  max-height: 100%;
+  padding: 16px;
+  background: var(--card2);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.r-room-head .r-tasks-toggle, .r-tasks-head .r-tasks-back { display: none; }
+.r-tasks-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.r-tasks-head h2 { margin: 0; font-size: 15px; font-weight: 750; }
+.r-tasks-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--link);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.r-tasks-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 12px;
+}
+.r-tasks-form:focus-within { border-color: var(--link); }
+.r-tasks-form input {
+  flex: 1;
+  width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 8px;
+  outline: none;
+}
+.r-tasks-form input::placeholder { color: var(--sub); }
+.r-tasks-form .r-iconbtn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+}
+.r-tasks-form .r-iconbtn:hover { filter: brightness(1.12); }
+.r-tasks-form .r-iconbtn:disabled { opacity: .56; }
+.r-tasks-status { margin: 14px 0 6px; color: var(--sub); font-size: 12px; }
+.r-tasks-list { min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.r-tasks-list:empty { display: none; }
+.r-tasks-list li { display: flex; align-items: flex-start; }
+.r-tasks-list li + li { border-top: 1px solid var(--rule); }
+.r-tasks-list label {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 42px;
+  margin-left: -3px;
+  cursor: pointer;
+}
+.r-tasks-list input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.r-task-mark {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid color-mix(in srgb, var(--sub) 62%, var(--edge));
+  border-radius: 6px;
+  background: var(--card2);
+  color: var(--link);
+  pointer-events: none;
+}
+.r-task-mark svg { visibility: hidden; }
+.r-tasks-list input:enabled:hover + .r-task-mark { border-color: var(--link); }
+.r-tasks-list input:checked + .r-task-mark {
+  border-color: color-mix(in srgb, var(--link) 65%, var(--edge));
+  background: color-mix(in srgb, var(--accent) 15%, var(--card2));
+}
+.r-tasks-list input:checked + .r-task-mark svg { visibility: visible; }
+.r-tasks-list input:focus-visible + .r-task-mark { outline: 2px solid var(--accent); outline-offset: 3px; }
+.r-tasks-list input:disabled { cursor: default; }
+.r-tasks-list input:disabled + .r-task-mark { opacity: .6; }
+@media (forced-colors: active) {
+  .r-tasks-list input { position: static; width: 18px; height: 18px; opacity: 1; }
+  .r-task-mark { display: none; }
+}
+.r-tasks-list li:has(input:checked) .r-task-open span { text-decoration: line-through; color: var(--sub); }
+.r-tasks-overview, .r-task-detail { display: flex; flex-direction: column; min-height: 0; }
+.r-task-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 2px 0;
+  padding: 9px 3px 9px 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.r-task-open span { min-width: 0; }
+.r-task-open svg { flex: none; margin-top: 2px; color: var(--sub); }
+.r-task-detail .r-tasks-head { margin: -4px 0 8px -6px; color: var(--sub); }
+.r-task-detail .r-tasks-head button { flex: none; }
+.r-task-content { overflow-y: auto; min-height: 0; padding: 2px 3px 4px; }
+.r-task-content h3 { margin: 0 0 14px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.r-task-content h4 { margin: 0; font-size: 13px; font-weight: 700; }
+.r-task-section { border-top: 1px solid var(--rule); padding: 11px 0; }
+.r-task-section-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 22px; }
+.r-task-attach { width: 32px; height: 32px; margin: -5px 0; color: var(--link); }
+.r-task-files, .r-task-comments { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.r-task-file {
+  width: 100%; display: flex; align-items: center; gap: 7px;
+  padding: 7px 8px; text-align: left; border: 1px solid var(--rule); border-radius: 9px;
+  background: var(--bg); color: var(--text); font-size: 12px;
+}
+.r-task-file:hover, .r-task-open:hover { background: var(--hover); }
+.r-task-file svg { flex: none; color: var(--link); }
+.r-task-file span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.r-task-file small, .r-task-comments time, .r-task-empty, .r-task-feedback { color: var(--sub); font-size: 11px; }
+.r-task-file small { flex: none; }
+.r-task-comments li:not(.r-task-empty) { border-radius: 9px; padding: 8px; background: var(--fill); min-width: 0; }
+.r-task-comments header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; justify-content: space-between; }
+.r-task-comments b { font-size: 12px; overflow-wrap: anywhere; }
+.r-task-comments p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.r-task-feedback { margin: 0 0 8px; }
+.r-task-comment {
+  display: flex; align-items: end; gap: 6px; padding: 4px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+}
+.r-task-comment:focus-within { border-color: var(--link); }
+.r-task-comment textarea {
+  flex: 1; min-width: 0; resize: vertical; border: 0; outline: 0; background: transparent;
+  color: var(--text); font: inherit; font-size: 13px; padding: 4px 3px 3px 6px;
+}
+.r-task-comment .r-send { flex: none; width: 29px; height: 29px; margin: 1px; }
+.r-task-comment .r-send svg { width: 15px; height: 15px; }
+.r-task-detail button:disabled { opacity: .56; }
+@media (min-width: 1081px) {
+  .r-chat.has-tasks { max-width: 1440px; grid-template-columns: minmax(210px, 23%) minmax(0, 1fr) clamp(242px, 21vw, 292px); }
+}
+@media (max-width: 1080px) {
+  .r-room-head .r-tasks-toggle, .r-tasks-head .r-tasks-back { display: inline-flex; flex: none; }
+  .r-tasks-icon { display: none; }
+  .r-tasks { display: none; grid-area: 1 / 2; align-self: stretch; }
+  .r-chat.tasks-open .r-room { visibility: hidden; }
+  .r-chat.tasks-open .r-tasks { display: flex; }
+}
 @media (max-width: 760px) {
   /* minmax(0, …): иначе колонка растягивается под самое длинное «последнее сообщение» и страница шире экрана */
   .r-chat { width: 100%; height: calc(100vh - 150px); margin: 0; grid-template-columns: minmax(0, 1fr); gap: 0; }
   .r-room { border: 0; border-radius: 0; }
+  .r-tasks { grid-column: 1; border: 0; border-radius: 0; }
 }
 
 /* Время и галочки внутри сообщения, как в Telegram */
