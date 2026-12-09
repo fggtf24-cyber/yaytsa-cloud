@@ -1,5 +1,5 @@
 import { EN, TERMS } from './i18n.js?v=114';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=107';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=108';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -3686,7 +3686,7 @@ view.addEventListener('click', e => {
 });
 
 view.addEventListener('submit', e => {
-  if (e.target.method === 'dialog') return; // окно вопроса закрывается само
+  if (e.defaultPrevented || e.target.method === 'dialog') return;
   e.preventDefault();
   if (e.target.id === 'mic-form') return; // проверку микрофона запускает setupMicSettings
   if (e.target.id === 'root-form' || e.target.id === 'root-ask') return desktop?.postMessage({ type: 'set-root', path: e.target.querySelector('[data-root]').value });
@@ -3705,6 +3705,7 @@ view.addEventListener('submit', e => {
       await saveProfile({ name, birthday: f.birthday.value });
     });
   }
+  if (e.target.id !== 'auth-form') return;
   const { email, password, birthday } = Object.fromEntries(new FormData(e.target));
   const reg = authMode === 'register';
   const go = reg ? fb.createUserWithEmailAndPassword : fb.signInWithEmailAndPassword;

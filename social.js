@@ -122,6 +122,45 @@ export function chatReceipt(T, read) {
   return `<span class="r-ticks${read ? ' read' : ''}" role="img" aria-label="${T(read ? 'Прочитано' : 'Отправлено')}">${read ? ICON.ticks : ICON.tick}</span>`;
 }
 
+function chatMenuItem(icon, label, attrs, danger = false) {
+  return `<button type="button" role="menuitem" class="r-ctx-item${danger ? ' danger' : ''}" ${attrs}>${icon}<span>${label}</span></button>`;
+}
+
+function placeChatMenu(menu, at) {
+  const anchor = at.getBoundingClientRect?.();
+  const x = anchor ? anchor.left : at.x;
+  const y = anchor ? anchor.bottom : at.y;
+  menu.style.left = `${Math.min(innerWidth - menu.offsetWidth - 8, Math.max(8, x))}px`;
+  menu.style.top = `${y + menu.offsetHeight + 8 > innerHeight ? Math.max(8, y - menu.offsetHeight) : y}px`;
+  menu.querySelector('button')?.focus({ preventScroll: true });
+}
+
+function bindChatContextMenu(scope, findItem, open, ignoreMouse = () => false) {
+  let hold;
+  const cancel = () => clearTimeout(hold);
+  scope.addEventListener('contextmenu', event => {
+    const item = findItem(event.target);
+    if (!item || ignoreMouse(event.target) || getSelection()?.toString()) return;
+    event.preventDefault();
+    cancel();
+    open(item, { x: event.clientX, y: event.clientY });
+  });
+  scope.addEventListener('touchstart', event => {
+    const item = findItem(event.target);
+    cancel();
+    if (!item || event.touches.length !== 1) return;
+    const { clientX: x, clientY: y } = event.touches[0];
+    hold = setTimeout(() => {
+      if (!item.isConnected) return;
+      navigator.vibrate?.(10);
+      open(item, { x, y });
+    }, 450);
+  }, { passive: true });
+  for (const type of ['touchend', 'touchmove', 'touchcancel']) {
+    scope.addEventListener(type, cancel, { passive: true });
+  }
+}
+
 export function chatTasksPanel(T, canAdd = true) {
   return `<aside class="r-tasks" id="chat-tasks" aria-labelledby="chat-tasks-title">
     <div class="r-tasks-overview">
@@ -195,6 +234,8 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
   let active = null;
   let editing = null;
   let stopEntries;
+  let dismissActions;
+  let actionsFor;
   const report = text => { feedback.textContent = text; feedback.hidden = !text; };
   const growComment = () => {
     if (!commentInput?.getClientRects().length || CSS.supports('field-sizing', 'content')) return;
@@ -220,7 +261,73 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
     if (['unavailable', 'deadline-exceeded'].includes(error?.code)) return T('Связь с сервером прервалась. Попробуйте ещё раз.');
     return T('Не удалось сохранить комментарий. Текст остался в поле.');
   };
+  const openActions = (entry, row, at = row) => {
+    if (actionsFor === row) return;
+    dismissActions?.();
+    const popup = document.createElement('div');
+    popup.className = 'r-react-pick r-task-context';
+    popup.setAttribute('role', 'menu');
+    popup.setAttribute('aria-label', T('Действия с комментарием'));
+    popup.innerHTML = `<div class="r-ctx">
+      ${commentForm ? chatMenuItem(ICON.edit, T('Изменить'), 'data-edit') : ''}
+      ${chatMenuItem(ICON.trash, T('Удалить'), 'data-remove', true)}
+    </div>`;
+    const controller = new AbortController();
+    const { signal } = controller;
+    dismissActions = restore => {
+      controller.abort();
+      popup.remove();
+      actionsFor = null;
+      dismissActions = null;
+      if (restore) row.focus({ preventScroll: true });
+    };
+    document.addEventListener('pointerdown', event => {
+      if (!popup.contains(event.target)) dismissActions?.();
+    }, { signal });
+    document.addEventListener('scroll', () => dismissActions?.(), { capture: true, signal });
+    window.addEventListener('resize', () => dismissActions?.(), { signal });
+    popup.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        dismissActions?.(true);
+        return;
+      }
+      if (event.key === 'Tab') {
+        dismissActions?.(true);
+        return;
+      }
+      if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+      event.preventDefault();
+      const buttons = Array.from(popup.querySelectorAll('button'));
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      buttons.at((buttons.indexOf(document.activeElement) + step) % buttons.length).focus({ preventScroll: true });
+    });
+    popup.querySelector('[data-edit]')?.addEventListener('click', () => {
+      dismissActions?.();
+      if (commentInput.readOnly) return;
+      setEditing(entry);
+      commentInput.focus();
+    });
+    popup.querySelector('[data-remove]').onclick = async () => {
+      dismissActions?.(true);
+      if (commentInput?.readOnly) return;
+      const session = active;
+      const ok = await askDialog(T, { title: T('Удалить комментарий?'), ok: 'Удалить', danger: true });
+      if (!ok || active !== session) return;
+      try {
+        await deleteComment(entry.id);
+        if (editing?.id === entry.id && active === session) setEditing(null);
+      } catch (error) {
+        if (active === session) report(error?.code === 'permission-denied'
+          ? T('Нет доступа к комментариям этой задачи.') : T('Не удалось удалить комментарий.'));
+      }
+    };
+    actionsFor = row;
+    document.body.append(popup);
+    placeChatMenu(popup, at);
+  };
   const closeDetail = () => {
+    dismissActions?.();
     const previous = active;
     active = null;
     stopEntries?.();
@@ -231,6 +338,7 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
     list.querySelector(`button[data-task="${CSS.escape(previous?.id || '')}"]`)?.focus({ preventScroll: true });
   };
   const paintEntries = (entries, error, follow = false) => {
+    dismissActions?.();
     const nearEnd = follow && content.scrollHeight - content.scrollTop - content.clientHeight < 40;
     const note = text => {
       const row = document.createElement('li');
@@ -267,35 +375,15 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
         if (entry.editedAt) row.querySelector('time').textContent += ` · ${T('изменено')}`;
         row.querySelector('p').textContent = entry.text;
         if (entry.from === uid) {
-          const menu = document.createElement('details');
-          menu.className = 'r-task-comment-menu';
-          menu.name = 'task-comment-actions';
-          menu.innerHTML = `<summary class="r-iconbtn" aria-label="${T('Действия с комментарием')}">${ICON.dots}</summary>
-            <div class="r-task-comment-actions">
-              ${commentForm ? `<button type="button" data-edit>${T('Изменить')}</button>` : ''}
-              <button type="button" data-remove>${T('Удалить')}</button>
-            </div>`;
-          menu.querySelector('[data-edit]')?.addEventListener('click', () => {
-            if (commentInput.readOnly) return;
-            menu.open = false;
-            setEditing(entry);
-            commentInput.focus();
+          row.tabIndex = 0;
+          row.setAttribute('aria-haspopup', 'menu');
+          row.setAttribute('aria-keyshortcuts', 'Shift+F10 ContextMenu');
+          bindChatContextMenu(row, () => row, (_, at) => openActions(entry, row, at));
+          row.addEventListener('keydown', event => {
+            if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+            event.preventDefault();
+            openActions(entry, row);
           });
-          menu.querySelector('[data-remove]').onclick = async () => {
-            if (commentInput?.readOnly) return;
-            menu.open = false;
-            const session = active;
-            const ok = await askDialog(T, { title: T('Удалить комментарий?'), ok: 'Удалить', danger: true });
-            if (!ok || active !== session) return;
-            try {
-              await deleteComment(entry.id);
-              if (editing?.id === entry.id && active === session) setEditing(null);
-            } catch (error) {
-              if (active === session) report(error?.code === 'permission-denied'
-                ? T('Нет доступа к комментариям этой задачи.') : T('Не удалось удалить комментарий.'));
-            }
-          };
-          row.querySelector('header').append(menu);
         }
         commentRows.push(row);
       }
@@ -456,7 +544,7 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
       fail(error);
     }
   });
-  return { paint, dispose: () => { observer?.disconnect(); stopEntries?.(); active = null; } };
+  return { paint, dispose: () => { dismissActions?.(); observer?.disconnect(); stopEntries?.(); active = null; } };
 }
 
 export function setupSocial(ctx) {
@@ -2970,7 +3058,7 @@ export function setupSocial(ctx) {
     const m = roomMsgs.find(x => x.id === mid);
     if (!m) return;
     const mine = m.from === me();
-    const item = (attr, icon, label, cls = '') => `<button type="button" role="menuitem" class="r-ctx-item${cls}" ${attr}="${esc(mid)}">${icon}<span>${T(label)}</span></button>`;
+    const item = (attr, icon, label, danger) => chatMenuItem(icon, T(label), `${attr}="${esc(mid)}"`, danger);
     const pick = document.createElement('div');
     pick.id = 'react-pick';
     pick.className = 'r-react-pick';
@@ -2986,14 +3074,10 @@ export function setupSocial(ctx) {
         ${item('data-s-msg-reply', ICON.reply, 'Ответить')}
         ${m.text ? item('data-s-msg-copy', ICON.copy, 'Копировать текст') : ''}
         ${mine && m.text ? item('data-s-msg-edit', ICON.edit, 'Изменить') : ''}
-        ${mine || roomGroup?.owner === me() ? item('data-s-msg-del', ICON.trash, 'Удалить', ' danger') : ''}
+        ${mine || roomGroup?.owner === me() ? item('data-s-msg-del', ICON.trash, 'Удалить', true) : ''}
       </div>`;
     view.append(pick);
-    const r = at.getBoundingClientRect ? at.getBoundingClientRect() : { left: at.x, top: at.y, right: at.x, bottom: at.y };
-    const x = at.getBoundingClientRect ? r.left : at.x, y = at.getBoundingClientRect ? r.bottom : at.y;
-    pick.style.left = `${Math.min(innerWidth - pick.offsetWidth - 8, Math.max(8, x))}px`;
-    pick.style.top = `${y + pick.offsetHeight + 8 > innerHeight ? Math.max(8, y - pick.offsetHeight) : y}px`;
-    pick.querySelector('button')?.focus({ preventScroll: true });
+    placeChatMenu(pick, at);
   }
 
   // Ответ на сообщение: полоска над полем ввода, в сообщении — цитата с именем, по клику прокрутка к исходному.
@@ -3034,22 +3118,8 @@ export function setupSocial(ctx) {
   document.addEventListener('click', e => { if (!e.target.closest('#react-pick, [data-s-react]')) closePick(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closePick(); });
   document.addEventListener('scroll', closePick, true);
-  // Правый клик по сообщению (и по стикеру) — меню вместо браузерного. По ссылке, фото и выделенному тексту — обычное меню браузера.
-  view.addEventListener('contextmenu', e => {
-    const msg = e.target.closest('.r-msg[data-mid]');
-    if (!msg || e.target.closest('a, .r-media') || getSelection()?.toString()) return;
-    e.preventDefault();
-    openReactPicker({ x: e.clientX, y: e.clientY }, msg.dataset.mid);
-  });
-  // Долгое нажатие на телефоне.
-  let press = null;
-  view.addEventListener('touchstart', e => {
-    const msg = e.target.closest('.r-msg[data-mid]');
-    if (!msg || e.touches.length > 1) return;
-    const t = e.touches[0];
-    press = setTimeout(() => { press = null; navigator.vibrate?.(10); openReactPicker({ x: t.clientX, y: t.clientY }, msg.dataset.mid); }, 450);
-  }, { passive: true });
-  ['touchend', 'touchmove', 'touchcancel'].forEach(ev => view.addEventListener(ev, () => { clearTimeout(press); press = null; }, { passive: true }));
+  bindChatContextMenu(view, target => target.closest('.r-msg[data-mid]'),
+    (msg, at) => openReactPicker(at, msg.dataset.mid), target => target.closest('a, .r-media'));
   // Двойной клик по сообщению — 👍, как быстрая реакция в Telegram.
   view.addEventListener('dblclick', e => {
     const msg = e.target.closest('.r-msg');
