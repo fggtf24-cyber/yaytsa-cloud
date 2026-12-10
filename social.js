@@ -948,11 +948,16 @@ export function setupSocial(ctx) {
       const cloud = snap.data()?.posts || [];
       let list = cloud;
       if (first) { // первый раз сливаем с тем, что лежало только в этом браузере
+        // Черновик, которого нет в базе и который не менялся с прошлой синхронизации, удалили на другом устройстве — не воскрешаем его.
+        const synced = getDraft('postsSync');
         const byId = new Map(cloud.map(d => [d.id, d]));
-        postDrafts().forEach(d => { if (!byId.has(d.id) || byId.get(d.id).at < d.at) byId.set(d.id, d); });
+        postDrafts().forEach(d => {
+          if (byId.has(d.id) ? byId.get(d.id).at < d.at : !synced || d.at > synced) byId.set(d.id, d);
+        });
         list = [...byId.values()].sort((a, b) => b.at - a.at).slice(0, 50);
       }
       setDraft('posts', list.length ? list : null);
+      setDraft('postsSync', Date.now());
       if (first && JSON.stringify(list) !== JSON.stringify(cloud)) pushDrafts();
       first = false;
       if (view.querySelector('.r-drafts')) renderDrafts();
