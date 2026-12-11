@@ -457,12 +457,29 @@ service cloud.firestore {
         && (get(/databases/$(database)/documents/apps/$(data.appId)).data.authorUid == request.auth.uid
           || request.auth.uid in get(/databases/$(database)/documents/apps/$(data.appId)).data.get('coauthors', [])));
     }
+    function videoPart(id, v, part) {
+      return /databases/$(database)/documents/posts/$(id)/videos/$(v.id)/chunks/$(part);
+    }
+    function postVideoOk(id, data) {
+      let v = data.get('video', null);
+      return !('video' in data) || (v is map && v.keys().hasOnly(['id', 'type', 'size', 'parts'])
+        && v.id is string && v.id.matches('^[A-Za-z0-9]{20}$')
+        && v.type in ['video/mp4', 'video/webm']
+        && v.size is int && v.size >= 1 && v.size <= 3145728
+        && v.parts is int && v.parts >= 1 && v.parts <= 5
+        && (v.parts - 1) * 716800 < v.size && v.size <= v.parts * 716800
+        && existsAfter(videoPart(id, v, string(v.parts - 1))));
+    }
+    function postVideoRemoved(id, v) {
+      return !existsAfter(videoPart(id, v, '0'));
+    }
     // Пост на странице автора. appId — необязательная привязка к программе.
     match /posts/{id} {
       allow read: if true;
       allow create: if signedIn() && hasProfile()
-        && request.resource.data.keys().hasOnly(['uid', 'title', 'body', 'appId', 'score', 'commentCount', 'createdAt', 'imageRatio', 'images', 'update'])
+        && request.resource.data.keys().hasOnly(['uid', 'title', 'body', 'appId', 'score', 'commentCount', 'createdAt', 'imageRatio', 'images', 'update', 'video'])
         && updateOk(request.resource.data)
+        && postVideoOk(id, request.resource.data)
         // images — сколько фото, если их больше одного (2–10, с Premium до 20); вторая и дальше лежат в postimages/<id>_1, _2…
         && (!('images' in request.resource.data)
           || (request.resource.data.images is int && request.resource.data.images >= 2
@@ -497,7 +514,10 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update: if signedIn() && (
         (resource.data.uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'editedAt', 'imageRatio', 'images', 'update'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'editedAt', 'imageRatio', 'images', 'update', 'video'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['video'])
+            || (hasProfile() && postVideoOk(id, request.resource.data)
+              && (!('video' in resource.data) || postVideoRemoved(id, resource.data.video))))
           && str(request.resource.data.body, 0, 10000)
           && updateOk(request.resource.data)
           // При правке можно поменять фото: те же условия, что при создании.
@@ -514,7 +534,34 @@ service cloud.firestore {
         // ponytail: +1 к счётчику может прислать любой вошедший; честно его считал бы только сервер
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount'])
           && request.resource.data.commentCount == resource.data.commentCount + 1));
-      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isStaff());
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isStaff())
+        && (!('video' in resource.data) || postVideoRemoved(id, resource.data.video));
+
+      match /videos/{version}/chunks/{part} {
+        function postPath() { return /databases/$(database)/documents/posts/$(id); }
+        function active(d) { return d.get('video', {}).get('id', '') == version; }
+        // Последняя часть подтверждает наличие всей цепочки, первая — её удаление.
+        function validChunk(d) {
+          let after = getAfter(postPath()).data;
+          let v = after.video;
+          return active(after) && after.uid == request.auth.uid
+            && (after.createdAt == request.time || after.get('editedAt', null) == request.time)
+            && part.matches('^[0-4]$') && int(part) < v.parts
+            && (part == '0' || existsAfter(videoPart(id, v, string(int(part) - 1))))
+            && d.keys().hasOnly(['data']) && d.data is bytes
+            && d.data.size() == (int(part) + 1 == v.parts ? v.size - int(part) * 716800 : 716800);
+        }
+        allow get: if active(get(postPath()).data);
+        allow create: if signedIn() && !restricted() && validChunk(request.resource.data);
+        function canDeleteChunk() {
+          let before = get(postPath()).data;
+          let v = before.video;
+          return active(before) && (before.uid == request.auth.uid || isStaff())
+            && (!existsAfter(postPath()) || !active(getAfter(postPath()).data))
+            && (int(part) + 1 == v.parts || !existsAfter(videoPart(id, v, string(int(part) + 1))));
+        }
+        allow delete: if signedIn() && canDeleteChunk();
+      }
     }
     // Картинка поста лежит отдельно, чтобы лента не качала все картинки разом. id такой же, как у поста,
     // у второй и дальше — <id поста>_1 … _9.

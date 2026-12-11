@@ -78,6 +78,7 @@ const ICON = {
   send: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z" stroke-linejoin="round"/></svg>',
   chat: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" stroke-linejoin="round"/></svg>',
   image: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8" stroke-linejoin="round"/></svg>',
+  video: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>',
   smile: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.5 2.3 2.2 4 2.2s3-.7 4-2.2M9 9.5v.5M15 9.5v.5"/></svg>',
   sticker: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v9l-6 6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 20v-5a1 1 0 0 1 1-1h5"/></svg>',
   tick: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L19 7"/></svg>',
@@ -1042,6 +1043,9 @@ export function setupSocial(ctx) {
   }
 
   const MAX_IMAGES = 20; // фото в одном посте: столько показываем; загрузить без према можно 10, с премом 20
+  const VIDEO_LIMIT = 3 * 1024 * 1024;
+  const VIDEO_CHUNK = 700 * 1024;
+  const videoTypes = { mp4: 'video/mp4', webm: 'video/webm' };
   const imgLimit = () => (isPrem() ? 20 : 10);
   const attachBar = (stickers = false, multi = false) => `
     <div class="attach"${multi ? ' data-multi' : ''}>
@@ -1050,7 +1054,9 @@ export function setupSocial(ctx) {
       ${multi ? [['ul', 'Список'], ['ol', 'Нумерованный список'], ['hr', 'Черта между частями']].map(([k, l]) => `<button type="button" class="r-iconbtn" data-fmt="${k}" title="${T(l)}" aria-label="${T(l)}">${ICON[k]}</button>`).join('') : ''}
       <label class="r-iconbtn" title="${T('Добавить картинку или гифку')}">${ICON.image}<span class="sr">${T('Добавить картинку или гифку')}</span>
         <input class="sr" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,.heic,.heif" data-attach${multi ? ' multiple' : ''}></label>
-      ${multi ? '<span class="attach-list"></span>' : `<input type="hidden" name="image">${attachItem()}`}
+      ${multi ? `<label class="r-iconbtn" title="${T('Добавить видео (MP4 или WebM, до 3 МБ)')}">${ICON.video}<span class="sr">${T('Добавить видео (MP4 или WebM, до 3 МБ)')}</span>
+        <input class="sr" type="file" accept="video/mp4,video/webm,.mp4,.webm" data-post-video-file></label>
+        <span class="attach-list"></span><span class="attach-video" hidden></span>` : `<input type="hidden" name="image">${attachItem()}`}
     </div>`;
   // Превью прикреплённой картинки. В посте их несколько, у каждой своё поле image.
   const attachItem = (url = '') => `
@@ -1093,6 +1099,45 @@ export function setupSocial(ctx) {
   function attachFailed(e) {
     console.error(e);
     ctx.toast(T(e.message === 'big-gif' ? 'Гифка слишком большая: можно до 580 КБ.' : 'Не получилось открыть эту картинку. Попробуйте JPG или PNG.'));
+  }
+
+  function showVideoAttachment(form, name) {
+    const item = form.querySelector('.attach-video');
+    item.hidden = !name;
+    item.innerHTML = name ? `${ICON.video}<span>${esc(name)}</span><button type="button" class="r-iconbtn" data-post-video-clear aria-label="${T('Убрать видео')}">×</button>` : '';
+  }
+
+  function selectPostVideo(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file || input.form.dataset.postSaving !== undefined) return;
+    const extension = file.name.split('.').pop().toLowerCase();
+    const type = Object.values(videoTypes).includes(file.type) ? file.type
+      : Object.hasOwn(videoTypes, extension) && videoTypes[extension];
+    if (!type) return ctx.toast(T('Выберите видео в формате MP4 или WebM.'));
+    if (!file.size || file.size > VIDEO_LIMIT) return ctx.toast(T('Видео должно быть размером до 3 МБ.'));
+    input.form.postVideo = { file, type };
+    showVideoAttachment(input.form, file.name);
+  }
+
+  const videoChunkRef = (postId, version, i) => ref('posts', postId, 'videos', version, 'chunks', String(i));
+  const videoBatchFits = (video, images) => !video ||
+    video.file.size + images.reduce((total, image) => total + image.length, 0) <= 8 * 1024 * 1024;
+
+  async function writePostVideo(batch, postId, { file, type }) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const id = F().doc(col('posts')).id;
+    const parts = Math.ceil(bytes.length / VIDEO_CHUNK);
+    for (let i = 0; i < parts; i++) {
+      batch.set(videoChunkRef(postId, id, i), {
+        data: F().Bytes.fromUint8Array(bytes.subarray(i * VIDEO_CHUNK, (i + 1) * VIDEO_CHUNK)),
+      });
+    }
+    return { id, type, size: bytes.length, parts };
+  }
+
+  function deletePostVideo(batch, postId, video) {
+    for (let i = 0; i < video.parts; i++) batch.delete(videoChunkRef(postId, video.id, i));
   }
 
   function fail(e) {
@@ -1211,7 +1256,44 @@ export function setupSocial(ctx) {
 
   // Картинка поста. Место под неё занято сразу, поэтому лента не прыгает, когда файл догрузится.
   // Несколько фото — лента, которая листается стрелками или свайпом; все кадры в пропорциях первого.
-  const postMedia = p => {
+  const postVideo = p => p.video ? `<div class="r-post-video">
+    <button type="button" class="r-pill" data-play-post-video="${esc(p.id)}" data-version="${esc(p.video.id)}" data-type="${esc(p.video.type)}" data-parts="${+p.video.parts}">${ICON.video}<span>${T('Загрузить видео')}</span></button>
+  </div>` : '';
+
+  const postVideoPlayers = new Map();
+  async function playPostVideo(button) {
+    const { playPostVideo: postId, version, type, parts } = button.dataset;
+    if (button.disabled || !Object.values(videoTypes).includes(type) || !/^[1-5]$/.test(parts)) return;
+    const label = button.querySelector('span');
+    button.disabled = true;
+    label.textContent = T('Видео загружается…');
+    try {
+      const docs = await Promise.all(Array.from({ length: +parts }, (_, i) => F().getDoc(videoChunkRef(postId, version, i))));
+      const chunks = docs.map(d => d.data()?.data?.toUint8Array());
+      if (chunks.some(c => !c?.length)) throw new Error('Missing post video chunk');
+      if (!button.isConnected) return;
+      const video = document.createElement('video');
+      video.controls = true;
+      video.playsInline = true;
+      video.setAttribute('aria-label', T('Видео в посте'));
+      const url = URL.createObjectURL(new Blob(chunks, { type }));
+      postVideoPlayers.set(video, url);
+      video.addEventListener('error', () => {
+        if (video.isConnected) video.replaceWith(button);
+        button.disabled = false;
+        label.textContent = T('Не удалось воспроизвести видео');
+      }, { once: true });
+      video.src = url;
+      button.replaceWith(video);
+      video.focus();
+    } catch (e) {
+      console.error(e);
+      button.disabled = false;
+      label.textContent = T('Повторить загрузку видео');
+    }
+  }
+
+  const postPictures = p => {
     if (!p.imageRatio) return '';
     const n = Math.min(MAX_IMAGES, Math.max(1, p.images || 1));
     const box = i => `<div class="r-media" data-media="${esc(i ? `${p.id}_${i}` : p.id)}" style="aspect-ratio:${Math.min(3, Math.max(0.4, +p.imageRatio || 1))}"></div>`;
@@ -1224,6 +1306,7 @@ export function setupSocial(ctx) {
         <span class="r-gallery-count">1/${n}</span>
       </div>`;
   };
+  const postMedia = p => postPictures(p) + postVideo(p);
   // Номер кадра и стрелки по краям обновляются, когда ленту листают любым способом.
   view.addEventListener('scroll', e => {
     const track = e.target;
@@ -1313,6 +1396,11 @@ export function setupSocial(ctx) {
   }), { rootMargin: '1500px' });
 
   new MutationObserver(() => {
+    for (const [video, url] of postVideoPlayers) {
+      if (video.isConnected) continue;
+      URL.revokeObjectURL(url);
+      postVideoPlayers.delete(video);
+    }
     view.querySelectorAll('[data-more]:not([data-watched])').forEach(el => { el.dataset.watched = ''; moreSeen.observe(el); });
     view.querySelectorAll('.r-media:not([data-watched])').forEach(box => {
       box.dataset.watched = '';
@@ -1675,10 +1763,15 @@ export function setupSocial(ctx) {
     const text = form.elements.text.value.trim();
     const kind = form.dataset.sForm === 'edit-post' ? 'post' : 'comment';
     if (form.dataset.loading !== undefined) return ctx.toast(T('Фото ещё загружаются, подождите секунду.'));
+    if (form.dataset.postSaving !== undefined) return;
+    const button = form.querySelector('button:not([type])');
+    form.dataset.postSaving = '';
+    button.disabled = true;
     try {
       if (kind === 'post') {
-        await savePostEdit(form, text);
-        if (form.elements.update) thread.post.update = form.elements.update.checked;
+        const { post } = thread;
+        if (await savePostEdit(form, text) === false) return;
+        if (form.elements.update) post.update = form.elements.update.checked;
       }
       else {
         const c = thread.comments.find(x => x.id === form.dataset.id);
@@ -1686,8 +1779,9 @@ export function setupSocial(ctx) {
         await F().updateDoc(ref('tcomments', c.id), { body: text, editedAt: F().serverTimestamp() });
         Object.assign(c, { body: text, editedAt: true });
       }
-      drawPost(true);
+      if (form.isConnected) drawPost(true);
     } catch (e) { fail(e); }
+    finally { delete form.dataset.postSaving; button.disabled = false; }
   }
 
   // Фото поста при правке: меняем только те, что поменялись, лишние стираем.
@@ -1701,24 +1795,38 @@ export function setupSocial(ctx) {
       return Object.assign(post, { body: text, editedAt: true });
     }
     const images = [...form.querySelectorAll('[name=image]')].map(i => i.value).filter(Boolean).slice(0, imgLimit());
+    const stagedVideo = form.postVideo;
     const had = post.imageRatio ? Math.min(MAX_IMAGES, post.images || 1) : 0;
+    const changed = (image, i) => i >= had || mediaFiles.get(`post/${postImageId(post.id, i)}`) !== image;
+    if (!videoBatchFits(stagedVideo, images.filter(changed))) {
+      ctx.toast(T('Для поста с видео уменьшите общий размер вложений до 8 МБ.'));
+      return false;
+    }
     const size = images.length && await imageSize(images[0]);
     const ratio = images.length ? +(size.width / size.height).toFixed(3) : 0;
     const batch = F().writeBatch(ctx.db);
     images.forEach((image, i) => {
       const id = postImageId(post.id, i);
-      if (i >= had || mediaFiles.get(`post/${id}`) !== image) batch.set(ref('postimages', id), { uid: me(), image });
+      if (changed(image, i)) batch.set(ref('postimages', id), { uid: me(), image });
     });
     for (let i = images.length; i < had; i++) batch.delete(ref('postimages', postImageId(post.id, i)));
+    let video = post.video;
+    if (stagedVideo !== undefined) {
+      if (video) deletePostVideo(batch, post.id, video);
+      video = stagedVideo ? await writePostVideo(batch, post.id, stagedVideo) : null;
+    }
     batch.update(ref('posts', post.id), {
       body: text, editedAt: F().serverTimestamp(), ...flag,
       imageRatio: ratio || F().deleteField(),
       images: images.length > 1 ? images.length : F().deleteField(),
+      ...(stagedVideo !== undefined ? { video: video || F().deleteField() } : {}),
     });
     await batch.commit();
     images.forEach((image, i) => mediaFiles.set(`post/${postImageId(post.id, i)}`, image));
-    Object.assign(thread.post, { body: text, editedAt: true, imageRatio: ratio || 0, images: images.length > 1 ? images.length : 0 });
-    if (!ratio) delete thread.post.imageRatio;
+    Object.assign(post, { body: text, editedAt: true, imageRatio: ratio || 0, images: images.length > 1 ? images.length : 0 });
+    if (!ratio) delete post.imageRatio;
+    if (video) post.video = video;
+    else delete post.video;
   }
 
   // В форму правки подставляем уже загруженные фото поста, а сами кадры под ней прячем.
@@ -1730,9 +1838,13 @@ export function setupSocial(ctx) {
     const input = body.querySelector('textarea');
     input.dispatchEvent(new Event('input', { bubbles: true })); // поле сразу по высоте текста, без тесной прокрутки
     input.focus();
-    body.parentElement.querySelector(':scope > .r-media, :scope > .r-gallery')?.setAttribute('hidden', '');
+    body.parentElement.querySelectorAll(':scope > .r-media, :scope > .r-gallery, :scope > .r-post-video').forEach(el => {
+      el.querySelector('video')?.pause();
+      el.hidden = true;
+    });
     const list = body.querySelector('.attach-list');
     const form = list.closest('form');
+    if (post.video) showVideoAttachment(form, T('Видео в посте'));
     form.dataset.loading = '';
     const n = post.imageRatio ? Math.min(MAX_IMAGES, post.images || 1) : 0;
     const urls = await Promise.all(Array.from({ length: n }, async (_, i) => {
@@ -1778,7 +1890,10 @@ export function setupSocial(ctx) {
     const { post, comments } = thread;
     if (!await confirmDelete(T('Удалить пост? Это нельзя отменить.'), post.uid)) return;
     try {
-      await F().deleteDoc(ref('posts', post.id));
+      const batch = F().writeBatch(ctx.db);
+      batch.delete(ref('posts', post.id));
+      if (post.video) deletePostVideo(batch, post.id, post.video);
+      await batch.commit();
       postTitles.set(post.id, '');
       // Комментарии без поста никому не нужны. Что не удалилось сейчас, автор сотрёт из своего профиля.
       await Promise.allSettled([
@@ -2055,10 +2170,12 @@ export function setupSocial(ctx) {
   }
 
   async function addPost(form) {
-    if (needAccount()) return;
+    if (needAccount() || form.dataset.postSaving !== undefined) return;
     const { title, body, tag } = Object.fromEntries(new FormData(form));
     const images = [...form.querySelectorAll('[name=image]')].map(i => i.value).filter(Boolean).slice(0, imgLimit());
     if (!title.trim()) return;
+    const stagedVideo = form.postVideo;
+    if (!videoBatchFits(stagedVideo, images)) return ctx.toast(T('Для поста с видео уменьшите общий размер вложений до 8 МБ.'));
     const text = `${title}\n${body}`;
     const tagName = tag.trim().replace(/^#/, '');
     const tagged = tagName ? appByTag(appTag(tagName)) : null;
@@ -2066,16 +2183,19 @@ export function setupSocial(ctx) {
     const update = !!form.elements.update?.checked;
     if (update && !isDevPost({ appId: tagged?.id, uid: me() })) return ctx.toast(T('Обновление — только для своей программы. Укажите её тег.'));
     const button = form.querySelector('button:not([type])');
+    form.dataset.postSaving = '';
     button.disabled = true;
     try {
       const pRef = F().doc(col('posts'));
       const batch = F().writeBatch(ctx.db);
       const size = images.length && await imageSize(images[0]);
+      const video = stagedVideo ? await writePostVideo(batch, pRef.id, stagedVideo) : null;
       batch.set(pRef, {
         uid: me(), title: title.trim(), body: body.trim(), appId: tagged?.id || '', score: 1, commentCount: 0, createdAt: F().serverTimestamp(),
         ...(update ? { update: true } : {}),
         ...(images.length ? { imageRatio: +(size.width / size.height).toFixed(3) } : {}),
         ...(images.length > 1 ? { images: images.length } : {}),
+        ...(video ? { video } : {}),
       });
       images.forEach((image, i) => batch.set(ref('postimages', i ? `${pRef.id}_${i}` : pRef.id), { uid: me(), image }));
       batch.set(ref('votes', `p_${pRef.id}_${me()}`), { uid: me(), kind: 'p', target: pRef.id, v: 1 });
@@ -2090,9 +2210,8 @@ export function setupSocial(ctx) {
       myVotes.set(`p_${pRef.id}`, 1);
       location.hash = `post/${pRef.id}`;
     } catch (e) {
-      button.disabled = false;
       fail(e);
-    }
+    } finally { delete form.dataset.postSaving; button.disabled = false; }
   }
 
   // Кого отметили через @имя — тем уведомление «Упоминание от …». skip — кому уже ушло уведомление об ответе.
@@ -3020,10 +3139,11 @@ export function setupSocial(ctx) {
   }
 
   async function schedulePost(form) {
-    if (needAccount()) return;
+    if (needAccount() || form.dataset.postSaving !== undefined) return;
     if (!isPrem()) return upsell(T('Отложенные посты — с Prime: выйдут в ленту в нужное время.'));
     const { title, body, tag } = Object.fromEntries(new FormData(form));
     if (!title.trim()) return ctx.toast(T('Напишите заголовок.'));
+    if (form.postVideo) return ctx.toast(T('Пост с видео можно опубликовать сразу.'));
     if (form.querySelector('[name=image]')?.value) return ctx.toast(T('Отложить можно только пост без фото.'));
     const tagName = tag.trim().replace(/^#/, '');
     const tagged = tagName ? appByTag(appTag(tagName)) : null;
@@ -3880,6 +4000,7 @@ export function setupSocial(ctx) {
   }
 
   view.addEventListener('click', e => {
+    if (e.target.closest('video')) return;
     const picture = viewable(e.target);
     if (picture) return openImage(picture);
     const t = e.target.closest('button, a, summary');
@@ -3890,7 +4011,14 @@ export function setupSocial(ctx) {
       return;
     }
     const d = t.dataset;
-    if (d.vote) vote(t);
+    if (d.playPostVideo) playPostVideo(t);
+    else if (d.postVideoClear !== undefined) {
+      const form = t.closest('form');
+      if (form.dataset.postSaving !== undefined) return;
+      form.postVideo = null;
+      showVideoAttachment(form, '');
+    }
+    else if (d.vote) vote(t);
     else if (d.sFollow) toggleFollow(d.sFollow);
     else if (d.sShare !== undefined) {
       const url = `${location.origin}${location.pathname}${d.sShare}`;
@@ -3997,6 +4125,7 @@ export function setupSocial(ctx) {
     if (e.target.matches('[data-s-bday]')) setBirthdayPublic(e.target);
     if (e.target.matches('[data-s-sort]')) { commentSort = e.target.value; drawPost(true); }
     if (e.target.matches('[data-attach]')) attach(e.target);
+    if (e.target.matches('[data-post-video-file]')) selectPostVideo(e.target);
     if (e.target.matches('[data-chat-photo]')) sendChatPhoto(e.target);
     if (e.target.id === 'group-photo') setGroupPhoto(e.target);
   });

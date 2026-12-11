@@ -266,6 +266,62 @@ await ok('правка: убрать все фото', (async () => { const b = 
   b.update(doc(alice, 'posts', 'pe3'), { images: deleteField(), imageRatio: deleteField(), editedAt: serverTimestamp() }); return b.commit(); })());
 await ok('после удаления поста фото чистит любой', (async () => { await deleteDoc(doc(alice, 'posts', 'pm3')); return deleteDoc(doc(bob, 'postimages', 'pm3_2')); })());
 
+// Видео создаётся, заменяется и стирается в одном пакете с постом.
+{
+  const postId = 'post-video';
+  const chunkSize = 716800;
+  const video = { id: 'AAAAAAAAAAAAAAAAAAAA', type: 'video/mp4', size: 3145728, parts: 5 };
+  const replacement = { ...video, id: 'BBBBBBBBBBBBBBBBBBBB', type: 'video/webm' };
+  const postRef = db => doc(db, 'posts', postId);
+  const chunkRef = (db, v, part) => doc(db, 'posts', postId, 'videos', v.id, 'chunks', String(part));
+  const chunk = size => ({ data: Bytes.fromUint8Array(new Uint8Array(size)) });
+  const createChunks = (batch, db, v, start = 0) => {
+    for (let i = start; i < v.parts; i++) batch.set(chunkRef(db, v, i), chunk(Math.min(chunkSize, v.size - i * chunkSize)));
+  };
+  const deleteChunks = (batch, db, v, end = v.parts) => {
+    for (let i = 0; i < end; i++) batch.delete(chunkRef(db, v, i));
+  };
+  const writePost = (b, v) => b.set(postRef(alice), {
+    uid: 'alice', title: 'Видео', body: '', appId: '', score: 0, commentCount: 0,
+    video: v, createdAt: serverTimestamp(),
+  });
+  let batch = writePost(writeBatch(alice), video);
+  createChunks(batch, alice, video, 1);
+  await no('видео без первой части', batch.commit());
+  batch = writePost(writeBatch(alice), { ...video, type: 'text/html' });
+  createChunks(batch, alice, video);
+  await no('видео с неподдерживаемым MIME', batch.commit());
+  batch = writePost(writeBatch(alice), video);
+  createChunks(batch, alice, video);
+  await ok('пост с видео максимального размера', batch.commit());
+  await ok('видео видно гостю', getDoc(chunkRef(anon, video, 0)));
+  await no('чужое видео нельзя изменить', setDoc(chunkRef(bob, video, 0), chunk(chunkSize)));
+  await no('даже автор не может удалить часть опубликованного видео', deleteDoc(chunkRef(alice, video, 0)));
+  batch = writeBatch(alice);
+  batch.update(postRef(alice), { video: replacement, editedAt: serverTimestamp() });
+  createChunks(batch, alice, replacement);
+  deleteChunks(batch, alice, video);
+  await ok('замена видео максимального размера', batch.commit());
+  await no('гость не может получить старую версию', getDoc(chunkRef(anon, video, 0)));
+  batch = writeBatch(alice);
+  batch.update(postRef(alice), { video: deleteField(), editedAt: serverTimestamp() });
+  deleteChunks(batch, alice, replacement, replacement.parts - 1);
+  await no('нельзя оставить последнюю часть старого видео', batch.commit());
+  batch = writeBatch(alice);
+  batch.update(postRef(alice), { video: deleteField(), editedAt: serverTimestamp() });
+  deleteChunks(batch, alice, replacement);
+  await ok('автор убирает видео из поста', batch.commit());
+  batch = writeBatch(alice);
+  batch.update(postRef(alice), { video, editedAt: serverTimestamp() });
+  createChunks(batch, alice, video);
+  await ok('автор добавляет видео в существующий пост', batch.commit());
+  await no('удаление поста отдельно от видео', deleteDoc(postRef(admin)));
+  batch = writeBatch(admin);
+  batch.delete(postRef(admin));
+  deleteChunks(batch, admin, video);
+  await ok('админ удаляет пост вместе с видео', batch.commit());
+}
+
 // Заявка и селфи
 const sub = (db, id, uid, selfie = true, consent = true) => { const b = writeBatch(db);
   b.set(doc(db, 'submissions', id), { uid, status: 'pending', createdAt: serverTimestamp(), icon: '', name: 'App', desc: 'd', file: 'https://x.dev/a.exe', size: '', features: [], needs: [], site: '', repo: '', demo: '', review: 'https://youtu.be/dQw4w9WgXcQ', coauthors: ['bob'], selfiePublic: consent });
