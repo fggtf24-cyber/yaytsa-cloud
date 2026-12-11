@@ -1,5 +1,5 @@
 import { EN, TERMS } from './i18n.js?v=115';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=110';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=111';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.

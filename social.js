@@ -912,64 +912,132 @@ export function setupSocial(ctx) {
     box.hidden = !isDevPost({ appId: app?.id, uid: me() });
     if (box.hidden) form.elements.update.checked = false;
   }
-  // Черновики постов — список, как на Reddit: у каждой формы свой черновик (draftId), вкладка «Черновики» показывает все.
-  let draftId = '';
-  function postDrafts() {
-    const list = getDraft('posts') || [];
-    const old = getDraft('post'); // единственный черновик из прошлой версии
-    if (old) { list.unshift({ id: 'old', at: Date.now(), ...old }); setDraft('posts', list); setDraft('post', null); }
-    return list;
+  const postDrafts = () => getDraft('posts') || [];
+  const pendingDrafts = () => getDraft('postChanges') || [];
+  let draftSync = null;
+
+  function applyDraftChanges(posts, changes) {
+    const byId = new Map(posts.map(d => [d.id, d]));
+    for (const { id, data, create } of changes) {
+      if (!data) byId.delete(id);
+      else if (create || byId.has(id)) byId.set(id, data);
+    }
+    return [...byId.values()].sort((a, b) => b.at - a.at).slice(0, 50);
   }
-  const putPostDraft = (id, d) => {
-    const list = postDrafts().filter(x => x.id !== id);
-    setDraft('posts', d ? [{ ...d, id, at: Date.now() }, ...list].slice(0, 50) : list.length ? list : null);
-    pushDrafts();
-  };
-  // Копия списка в базе (drafts/{uid}) — черновики видны на всех устройствах.
-  // Пишем через 1,5 с после последней буквы; пока запись ждёт, пришедшая из базы версия не перебивает свою.
-  // ponytail: если писать один пост сразу с двух устройств, побеждает последнее сохранение целиком.
-  let pushTimer = 0, stopDrafts = null;
-  function pushDrafts() {
-    if (!ctx.user) return;
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => {
-      pushTimer = 0;
-      F().setDoc(ref('drafts', me()), { posts: postDrafts() }).catch(console.error);
-    }, 1500);
+
+  function showDrafts(posts) {
+    setDraft('posts', posts.length ? posts : null);
+    if (view.querySelector('.r-drafts')) renderDrafts();
+    else {
+      const nav = view.querySelector('.r-submit-tabs');
+      if (nav) nav.outerHTML = submitTabs(false);
+    }
   }
-  function watchDrafts() {
-    stopDrafts?.();
-    stopDrafts = null;
-    clearTimeout(pushTimer);
-    pushTimer = 0;
-    if (!ctx.user) return;
-    let first = true;
-    stopDrafts = F().onSnapshot(ref('drafts', me()), snap => {
-      if (pushTimer || snap.metadata.hasPendingWrites) return;
-      const cloud = snap.data()?.posts || [];
-      let list = cloud;
-      if (first) { // первый раз сливаем с тем, что лежало только в этом браузере
-        // Черновик, которого нет в базе и который не менялся с прошлой синхронизации, удалили на другом устройстве — не воскрешаем его.
-        const synced = getDraft('postsSync');
-        const byId = new Map(cloud.map(d => [d.id, d]));
-        postDrafts().forEach(d => {
-          if (byId.has(d.id) ? byId.get(d.id).at < d.at : !synced || d.at > synced) byId.set(d.id, d);
+
+  function putPostDraft(id, data, create = false) {
+    if (!id || !me()) return;
+    const pending = pendingDrafts();
+    const previous = pending.find(change => change.id === id);
+    const change = {
+      id, revision: crypto.randomUUID(), create: !!data && (create || previous?.create === true),
+      data: data ? { ...data, id, at: Date.now() } : null,
+    };
+    setDraft('postChanges', [...pending.filter(item => item.id !== id), change]);
+    showDrafts(applyDraftChanges(postDrafts(), [change]));
+    pushDrafts(data ? 1500 : 0);
+  }
+
+  function pushDrafts(delay = 1500) {
+    const state = draftSync;
+    if (!state || state.uid !== me() || state.writing || !navigator.onLine) return;
+    clearTimeout(state.timer);
+    state.timer = setTimeout(async () => {
+      if (draftSync !== state || state.uid !== me()) return;
+      const pending = pendingDrafts();
+      if (!pending.length) return;
+      const sent = new Map(pending.map(change => [change.id, change]));
+      const before = state.cloud;
+      state.writing = true;
+      let failed;
+      try {
+        const doc = ref('drafts', state.uid);
+        const saved = await F().runTransaction(ctx.db, async tx => {
+          const current = (await tx.get(doc)).data()?.posts || [];
+          const next = applyDraftChanges(current, pending);
+          if (JSON.stringify(next) !== JSON.stringify(current)) tx.set(doc, { posts: next });
+          return next;
         });
-        list = [...byId.values()].sort((a, b) => b.at - a.at).slice(0, 50);
+        if (draftSync !== state || state.uid !== me()) return;
+        const remaining = pendingDrafts().filter(change => sent.get(change.id)?.revision !== change.revision)
+          .map(change => sent.get(change.id)?.create && saved.some(d => d.id === change.id)
+            ? { ...change, create: false } : change);
+        setDraft('postChanges', remaining.length ? remaining : null);
+        if (state.cloud === before) state.cloud = saved;
+        showDrafts(applyDraftChanges(state.cloud, remaining));
+      } catch (e) {
+        failed = e;
+        console.error(e);
+      } finally {
+        state.writing = false;
+        if (draftSync === state && state.uid === me() && pendingDrafts().length) {
+          if (!failed) pushDrafts();
+          else if (['unavailable', 'aborted', 'deadline-exceeded'].includes(failed.code)) pushDrafts(5000);
+        }
       }
-      setDraft('posts', list.length ? list : null);
-      setDraft('postsSync', Date.now());
-      if (first && JSON.stringify(list) !== JSON.stringify(cloud)) pushDrafts();
-      first = false;
-      if (view.querySelector('.r-drafts')) renderDrafts();
-      else { const nav = view.querySelector('.r-submit-tabs'); if (nav) nav.outerHTML = submitTabs(false); } // число у вкладки
+    }, delay);
+  }
+
+  addEventListener('online', () => pushDrafts(0));
+
+  function watchDrafts() {
+    clearTimeout(draftSync?.timer);
+    draftSync?.stop();
+    draftSync = null;
+    if (!ctx.user) return;
+    const state = draftSync = { uid: me(), cloud: null };
+    state.stop = F().onSnapshot(ref('drafts', state.uid), { includeMetadataChanges: true }, snap => {
+      if (draftSync !== state || me() !== state.uid || snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
+      state.cloud = snap.data()?.posts || [];
+      let pending = pendingDrafts();
+      // Переносим локальные черновики старой версии один раз, после первого ответа сервера.
+      if (!getDraft('postChangesMigrated')) {
+        const synced = getDraft('postsSync');
+        const old = getDraft('post');
+        const local = old ? [...postDrafts(), { ...old, id: 'old', at: Date.now() }] : postDrafts();
+        for (const data of local) {
+          if (pending.some(change => change.id === data.id)) continue;
+          const saved = state.cloud.find(d => d.id === data.id);
+          const create = !saved && (data.id === 'old' && !!old || !snap.exists() && !synced || !!synced && data.at > synced);
+          if (create || saved && data.at > saved.at) pending.push({ id: data.id, data, create, revision: crypto.randomUUID() });
+        }
+        setDraft('postChanges', pending.length ? pending : null);
+        setDraft('postChangesMigrated', true);
+        setDraft('post', null);
+      }
+      showDrafts(applyDraftChanges(state.cloud, pending));
+      if (pending.length) pushDrafts();
     }, console.error);
   }
+
+  const postDraftFields = form => ({
+    title: form.elements.title.value, body: form.elements.body.value, tag: form.elements.tag.value,
+    update: !!form.elements.update?.checked,
+  });
+
   function savePostDraft(form) {
-    const { title, body, tag } = Object.fromEntries(new FormData(form));
-    const update = !!form.elements.update?.checked;
-    if (!draftId) return;
-    putPostDraft(draftId, title.trim() || body.trim() || tag.trim() || update ? { title, body, tag, update } : null);
+    const fields = postDraftFields(form);
+    const serialized = JSON.stringify(fields);
+    if (serialized === form.draftFields) return;
+    form.draftFields = serialized;
+    const { title, body, tag, update } = fields;
+    if (title.trim() || body.trim() || tag.trim() || update) {
+      const create = !form.dataset.draftId;
+      form.dataset.draftId ||= crypto.randomUUID();
+      putPostDraft(form.dataset.draftId, fields, create);
+    } else {
+      putPostDraft(form.dataset.draftId, null);
+      delete form.dataset.draftId;
+    }
   }
   const submitTabs = drafts => `
     <nav class="r-tabs r-submit-tabs" aria-label="${T('Создать пост')}">
@@ -2158,8 +2226,8 @@ export function setupSocial(ctx) {
     view.innerHTML = page(main, `${scheduledPostsCard()}${aside}`);
     const form = view.querySelector('.r-submit');
     const d = openDraft && postDrafts().find(x => x.id === openDraft);
-    draftId = d ? d.id : Date.now().toString(36); // новый пост — новый черновик, появится в списке с первой буквы
     if (d) {
+      form.dataset.draftId = d.id;
       form.elements.title.value = d.title || '';
       form.elements.body.value = d.body || '';
       if (!app) form.elements.tag.value = d.tag || '';
@@ -2167,10 +2235,13 @@ export function setupSocial(ctx) {
       view.querySelector('.r-counter').textContent = `${form.elements.title.value.length}/300`;
     }
     syncUpdateCheck(form);
+    form.draftFields = JSON.stringify(postDraftFields(form));
   }
 
   async function addPost(form) {
     if (needAccount() || form.dataset.postSaving !== undefined) return;
+    const draftId = form.dataset.draftId;
+    const draftOwner = me();
     const { title, body, tag } = Object.fromEntries(new FormData(form));
     const images = [...form.querySelectorAll('[name=image]')].map(i => i.value).filter(Boolean).slice(0, imgLimit());
     if (!title.trim()) return;
@@ -2205,7 +2276,7 @@ export function setupSocial(ctx) {
         });
       }
       await batch.commit();
-      putPostDraft(draftId, null);
+      if (me() === draftOwner) putPostDraft(draftId, null);
       notifyMentions(`${title} ${body}`, pRef.id, '');
       myVotes.set(`p_${pRef.id}`, 1);
       location.hash = `post/${pRef.id}`;
@@ -3140,6 +3211,8 @@ export function setupSocial(ctx) {
 
   async function schedulePost(form) {
     if (needAccount() || form.dataset.postSaving !== undefined) return;
+    const draftId = form.dataset.draftId;
+    const draftOwner = me();
     if (!isPrem()) return upsell(T('Отложенные посты — с Prime: выйдут в ленту в нужное время.'));
     const { title, body, tag } = Object.fromEntries(new FormData(form));
     if (!title.trim()) return ctx.toast(T('Напишите заголовок.'));
@@ -3152,8 +3225,10 @@ export function setupSocial(ctx) {
     if (!at) return;
     try {
       await F().addDoc(col('scheduled'), { uid: me(), kind: 'post', title: title.trim(), body: body.trim(), appId: tagged?.id || '', at: F().Timestamp.fromDate(at), createdAt: F().serverTimestamp() });
-      putPostDraft(draftId, null);
+      if (me() === draftOwner) putPostDraft(draftId, null);
       form.reset();
+      delete form.dataset.draftId;
+      form.draftFields = JSON.stringify(postDraftFields(form));
       ctx.toast(T('Пост выйдет {when}.', { when: whenText({ toMillis: () => +at }) }));
     } catch (e) { fail(e); }
   }
@@ -4034,7 +4109,7 @@ export function setupSocial(ctx) {
     else if (d.sCancelEdit !== undefined) drawPost(true);
     else if (d.sDelDraft) {
       askDialog(T, { title: T('Удалить черновик?'), text: T('Его нельзя будет вернуть.'), ok: 'Удалить', danger: true })
-        .then(yes => { if (yes) { putPostDraft(d.sDelDraft, null); renderDrafts(); } });
+        .then(yes => { if (yes) putPostDraft(d.sDelDraft, null); });
     }
     else if (d.sEditPost !== undefined) {
       t.closest('details').open = false;
