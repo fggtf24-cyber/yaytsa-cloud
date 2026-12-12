@@ -152,7 +152,20 @@ service cloud.firestore {
         || (n.type == 'treply' && isThreadReply(n))
         || (n.type in ['mod', 'premium'] && isAdmin())
         || (n.type == 'mention' && isMention(n))
-        || (n.type in ['reply', 'like'] && get(/databases/$(database)/documents/comments/$(n.commentId)).data.uid == n.to);
+        || (n.type in ['reply', 'like'] && get(/databases/$(database)/documents/comments/$(n.commentId)).data.uid == n.to)
+        || (n.type in ['task', 'tcomment'] && isTaskNote(n));
+    }
+    // Новая задача или комментарий к задаче: автор — я, адресат — другой участник того же чата.
+    // appId — id чата, commentId — id задачи или комментария.
+    function isTaskNote(n) {
+      return n.appId.matches('^[A-Za-z0-9_-]{1,128}$') && n.commentId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && request.auth.uid in get(/databases/$(database)/documents/chats/$(n.appId)).data.members
+        && n.to in get(/databases/$(database)/documents/chats/$(n.appId)).data.members
+        && get(/databases/$(database)/documents/chats/$(n.appId)).data.get('muted', {}).get(n.to, false) != true
+        && (n.type == 'task'
+          ? get(/databases/$(database)/documents/chats/$(n.appId)/tasks/$(n.commentId)).data.from == request.auth.uid
+          : get(/databases/$(database)/documents/chats/$(n.appId)/taskEntries/$(n.commentId)).data.from == request.auth.uid
+            && get(/databases/$(database)/documents/chats/$(n.appId)/taskEntries/$(n.commentId)).data.kind == 'comment');
     }
     match /notifications/{id} {
       // Отправитель тоже читает своё уведомление: так сервер рассылки на телефоны (yaytsa-cloud-push) проверяет, что оно настоящее.
@@ -161,7 +174,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['to', 'from', 'fromName', 'type', 'appId', 'commentId', 'text', 'createdAt', 'read'])
         && request.resource.data.from == request.auth.uid
         && request.resource.data.to != request.auth.uid
-        && request.resource.data.type in ['reply', 'like', 'dm', 'follow', 'treply', 'mod', 'mention', 'premium']
+        && request.resource.data.type in ['reply', 'like', 'dm', 'follow', 'treply', 'mod', 'mention', 'premium', 'task', 'tcomment']
         && request.resource.data.fromName is string
         && request.resource.data.fromName.size() <= 80
         && request.resource.data.appId is string
@@ -179,7 +192,10 @@ service cloud.firestore {
           || id == 'follow_' + request.auth.uid + '_' + request.resource.data.to)
         // Одно упоминание — одно уведомление: id постоянный, повторно не создать.
         && (request.resource.data.type != 'mention'
-          || id == 'mention_' + (request.resource.data.commentId != '' ? request.resource.data.commentId : request.resource.data.appId) + '_' + request.resource.data.to);
+          || id == 'mention_' + (request.resource.data.commentId != '' ? request.resource.data.commentId : request.resource.data.appId) + '_' + request.resource.data.to)
+        // О задаче и комментарии — по одному уведомлению каждому участнику.
+        && (!(request.resource.data.type in ['task', 'tcomment'])
+          || id == request.resource.data.type + '_' + request.resource.data.commentId + '_' + request.resource.data.to);
       allow update: if request.auth != null
         && resource.data.to == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
@@ -792,20 +808,41 @@ service cloud.firestore {
         return request.auth.uid in chat.members
           && (chat.get('group', false) || allowsDm(peerOf(chat.members)));
       }
-      match /tasks/{tid} {
+      // Проекты задач: название и автор. Удаляет только создатель группы (вместе с группой).
+      match /projects/{pid} {
         allow read: if signedIn()
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(id)).data.members;
         allow create: if signedIn() && !restricted()
           && canWriteTask(getAfter(/databases/$(database)/documents/chats/$(id)).data)
-          && request.resource.data.keys().hasOnly(['text', 'done', 'from', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['name', 'from', 'createdAt'])
+          && str(request.resource.data.name, 1, 80)
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid;
+      }
+      match /tasks/{tid} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(id)).data.members;
+        // project — id проекта из projects; у старых задач его нет.
+        allow create: if signedIn() && !restricted()
+          && canWriteTask(getAfter(/databases/$(database)/documents/chats/$(id)).data)
+          && request.resource.data.keys().hasOnly(['text', 'done', 'from', 'createdAt', 'project'])
           && str(request.resource.data.text, 1, 240)
           && request.resource.data.done == false
           && request.resource.data.from == request.auth.uid
-          && request.resource.data.createdAt == request.time;
+          && request.resource.data.createdAt == request.time
+          && (!('project' in request.resource.data)
+            || (request.resource.data.project is string && request.resource.data.project.matches('^[A-Za-z0-9_-]{1,128}$')
+              && existsAfter(/databases/$(database)/documents/chats/$(id)/projects/$(request.resource.data.project))));
+        // doneAt — когда задачу выполнили (по нему сортируется архив), у снятой отметки его нет.
         allow update: if signedIn() && !restricted()
           && canWriteTask(get(/databases/$(database)/documents/chats/$(id)).data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done'])
-          && request.resource.data.done is bool;
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneAt'])
+          && request.resource.data.done is bool
+          // Открытые до обновления вкладки меняют только done.
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['doneAt'])
+            || request.resource.data.get('doneAt', null) == (request.resource.data.done ? request.time : null));
         allow delete: if signedIn()
           && get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid;
       }

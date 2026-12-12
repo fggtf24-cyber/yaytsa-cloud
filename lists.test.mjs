@@ -1,7 +1,7 @@
 // Проверка списков в постах: node lists.test.mjs
 import { readFileSync } from 'fs';
 import assert from 'assert';
-const src = readFileSync(new URL('./social.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('./social.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const grab = name => src.slice(src.indexOf(`  function ${name}(`), src.indexOf('\n  }\n', src.indexOf(`  function ${name}(`)) + 4);
 const rich = s => s; // разметку упоминаний здесь не проверяем
 const richBlocks = eval(`(${grab('richBlocks')})`), continueList = eval(`(${grab('continueList')})`);

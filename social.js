@@ -167,20 +167,32 @@ export function chatTasksPanel(T, canAdd = true) {
     <div class="r-tasks-overview">
     <header class="r-tasks-head">
       <button type="button" class="r-iconbtn r-tasks-back" aria-label="${T('Назад к переписке')}">${ICON.back}</button>
+      <button type="button" class="r-iconbtn r-proj-back" aria-label="${T('К проектам')}" title="${T('К проектам')}">${ICON.back}</button>
       <span class="r-tasks-icon">${ICON.tasks}</span>
-      <h2 id="chat-tasks-title">${T('Задачи чата')}</h2>
+      <div class="r-tasks-title">
+        <small>${T('Задачи чата')}</small>
+        <h2 id="chat-tasks-title">${T('Задачи чата')}</h2>
+      </div>
     </header>
     ${canAdd ? `<form class="r-tasks-form">
-      <input name="task" type="text" maxlength="240" required autocomplete="off" aria-label="${T('Новая задача')}" placeholder="${T('Новая задача')}">
-      <button type="submit" class="r-iconbtn" aria-label="${T('Добавить задачу')}" title="${T('Добавить задачу')}">${ICON.plus}</button>
+      <input name="task" type="text" maxlength="240" required autocomplete="off">
+      <button type="submit" class="r-iconbtn">${ICON.plus}</button>
     </form>` : ''}
+    <div class="r-tasks-progress" hidden><i></i></div>
     <p class="r-tasks-status" role="status"></p>
-    <ul class="r-tasks-list"></ul>
+    <div class="r-tasks-body">
+      <ul class="r-proj-list"></ul>
+      <ul class="r-tasks-list"></ul>
+      <details class="r-tasks-archive" hidden>
+        <summary>${ICON.right}<span></span><b></b></summary>
+        <ul></ul>
+      </details>
+    </div>
     </div>
     <section class="r-task-detail" aria-labelledby="chat-task-name" hidden>
       <header class="r-tasks-head">
         <button type="button" class="r-iconbtn r-task-back" aria-label="${T('К списку задач')}">${ICON.back}</button>
-        <span>${T('Задачи чата')}</span>
+        <span class="r-task-crumb">${T('Задачи чата')}</span>
       </header>
       <div class="r-task-content">
         <h3 id="chat-task-name"></h3>
@@ -210,12 +222,21 @@ export function chatTasksPanel(T, canAdd = true) {
   </aside>`;
 }
 
-export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
+export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
   const panel = chat.querySelector('.r-tasks');
   const opener = chat.querySelector('.r-tasks-toggle');
   const back = panel.querySelector('.r-tasks-back');
+  const projectBack = panel.querySelector('.r-proj-back');
+  const title = panel.querySelector('#chat-tasks-title');
   const form = panel.querySelector('.r-tasks-form');
+  const formInput = form?.elements.task;
+  const formButton = form?.querySelector('button');
   const list = panel.querySelector('.r-tasks-list');
+  const projectList = panel.querySelector('.r-proj-list');
+  const archive = panel.querySelector('.r-tasks-archive');
+  const archiveList = archive.querySelector('ul');
+  const progress = panel.querySelector('.r-tasks-progress');
+  const crumb = panel.querySelector('.r-task-crumb');
   const status = panel.querySelector('.r-tasks-status');
   const overview = panel.querySelector('.r-tasks-overview');
   const detail = panel.querySelector('.r-task-detail');
@@ -232,6 +253,11 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
   const attachBtn = detail.querySelector('.r-task-attach');
   const feedback = detail.querySelector('.r-task-feedback');
   let items = [];
+  let projects = [];
+  let projectsLoaded = false;
+  let tasksMessage = '';
+  let current = null;          // null — список проектов, id проекта или '' — задачи без проекта
+  let pending = null;          // ссылка на задачу и, при наличии, комментарий
   let active = null;
   let editing = null;
   let stopEntries;
@@ -336,7 +362,7 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
     detail.hidden = true;
     overview.hidden = false;
     editing = null;
-    list.querySelector(`button[data-task="${CSS.escape(previous?.id || '')}"]`)?.focus({ preventScroll: true });
+    panel.querySelector(`button[data-task="${CSS.escape(previous?.id || '')}"]`)?.focus({ preventScroll: true });
   };
   const paintEntries = (entries, error, follow = false) => {
     dismissActions?.();
@@ -365,6 +391,7 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
         };
         fileRows.push(row);
       } else {
+        row.dataset.entry = entry.id;
         const who = identify(entry.from);
         row.innerHTML = '<header><b></b><time></time></header><p></p>';
         row.querySelector('b').textContent = who;
@@ -393,9 +420,10 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
     comments.replaceChildren(...(commentRows.length ? commentRows : [note(error || T('Комментариев пока нет.'))]));
     if (nearEnd) content.scrollTop = content.scrollHeight;
   };
-  const openDetail = task => {
+  const openDetail = (task, commentId) => {
     const session = active = { id: task.id };
     taskName.textContent = task.text;
+    crumb.textContent = projectName(task.project || '');
     overview.hidden = true;
     detail.hidden = false;
     report('');
@@ -413,6 +441,14 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
     stopEntries = subscribe(task.id, (entries, error) => {
       if (active !== session) return;
       paintEntries(entries, error, loaded);
+      if (commentId) {
+        const target = comments.querySelector(`[data-entry="${CSS.escape(commentId)}"]`);
+        if (target) {
+          target.classList.add('r-task-target');
+          target.scrollIntoView({ block: 'nearest' });
+          commentId = null;
+        }
+      }
       loaded = !error;
     });
   };
@@ -474,78 +510,205 @@ export function bindChatTasks(chat, { T, add, toggle, fail, subscribe, comment, 
   const show = open => {
     chat.classList.toggle('tasks-open', open);
     opener.setAttribute('aria-expanded', String(open));
-    (open ? back : opener).focus();
+    (open ? (current === null ? back : projectBack) : opener).focus();
   };
   opener.addEventListener('click', () => show(true));
   back.addEventListener('click', () => show(false));
+  const projectName = id => id ? projects.find(p => p.id === id)?.name || T('Проект') : T('Без проекта');
+  // Цвет значка проекта — от названия, чтобы у каждого проекта был свой и не менялся.
+  const hue = text => Array.from(text).reduce((sum, ch) => (sum * 31 + ch.codePointAt(0)) % 360, 7);
+  const setView = next => {
+    current = next;
+    archive.open = false;
+    draw();
+    const body = panel.querySelector('.r-tasks-body');
+    body.scrollTop = 0;
+    if (next === null) panel.querySelector(`[data-project="${CSS.escape(lastProject || '')}"]`)?.focus({ preventScroll: true });
+    else projectBack.focus({ preventScroll: true });
+  };
+  let lastProject = null;
+  projectBack.addEventListener('click', () => { lastProject = current; setView(null); });
   panel.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && (active || back.getClientRects().length)) {
-      event.preventDefault();
-      if (active) closeDetail();
-      else show(false);
-    }
+    if (event.key !== 'Escape' || event.target.closest('.r-ctx')) return;
+    if (active) { event.preventDefault(); closeDetail(); }
+    else if (current !== null) { event.preventDefault(); lastProject = current; setView(null); }
+    else if (back.getClientRects().length) { event.preventDefault(); show(false); }
   });
   form?.addEventListener('submit', async event => {
     event.preventDefault();
-    const input = form.elements.task;
-    const button = form.querySelector('button');
-    const text = input.value.trim();
-    if (!text || input.readOnly) return;
-    input.readOnly = button.disabled = true;
+    const text = formInput.value.trim();
+    if (!text || formInput.readOnly) return;
+    const into = current;
+    formInput.readOnly = formButton.disabled = true;
     try {
-      await add(text);
-      input.value = '';
+      if (into === null) {
+        const id = await addProject(text);
+        formInput.value = '';
+        if (current === null) setView(id);
+      } else {
+        await add(text, into);
+        formInput.value = '';
+      }
     } catch (error) {
       fail(error);
     } finally {
-      input.readOnly = button.disabled = false;
+      formInput.readOnly = formButton.disabled = false;
+      formInput.focus({ preventScroll: true });
     }
   });
+  const taskRow = task => {
+    const row = document.createElement('li');
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input');
+    const mark = document.createElement('span');
+    const details = document.createElement('button');
+    checkbox.type = 'checkbox';
+    checkbox.value = task.id;
+    checkbox.checked = task.done;
+    checkbox.disabled = !form;
+    checkbox.setAttribute('aria-label', task.text);
+    mark.className = 'r-task-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.innerHTML = ICON.check;
+    label.append(checkbox, mark);
+    details.type = 'button';
+    details.className = 'r-task-open';
+    details.dataset.task = task.id;
+    details.setAttribute('aria-label', T('Открыть задачу: {name}', { name: task.text }));
+    details.title = T('Комментарии и вложения');
+    details.innerHTML = `<span></span>${ICON.right}`;
+    details.querySelector('span').textContent = task.text;
+    details.onclick = () => openDetail(task);
+    row.append(label, details);
+    return row;
+  };
+  const projectRow = (project, tasks) => {
+    const done = tasks.filter(task => task.done).length;
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'r-proj';
+    button.dataset.project = project.id;
+    button.style.setProperty('--h', hue(project.name));
+    button.innerHTML = `<span class="r-proj-badge" aria-hidden="true"></span>
+      <span class="r-proj-main"><b></b><small></small><span class="r-proj-bar" aria-hidden="true"><i></i></span></span>${ICON.right}`;
+    button.querySelector('.r-proj-badge').textContent = Array.from(project.name.trim())[0]?.toUpperCase() || '#';
+    button.querySelector('b').textContent = project.name;
+    const left = tasks.length - done;
+    button.querySelector('small').textContent = !tasks.length ? T('Задач пока нет')
+      : left ? T('Готово {done} из {total}', { done, total: tasks.length }) : T('Все задачи выполнены');
+    button.querySelector('.r-proj-bar i').style.width = `${tasks.length ? Math.round(done / tasks.length * 100) : 0}%`;
+    button.onclick = () => setView(project.id);
+    row.append(button);
+    return row;
+  };
+  const draw = () => {
+    const focused = panel.querySelector('.r-tasks-body')?.contains(document.activeElement) ? document.activeElement : null;
+    const inProject = current !== null;
+    panel.style.setProperty('--project-hue', hue(projectName(current)));
+    panel.classList.toggle('in-project', inProject);
+    title.textContent = inProject ? projectName(current) : T('Задачи чата');
+    if (formInput) {
+      const label = T(inProject ? 'Новая задача' : 'Новый проект');
+      formInput.placeholder = label;
+      formInput.setAttribute('aria-label', label);
+      formInput.maxLength = inProject ? 240 : 80;
+      formButton.setAttribute('aria-label', T(inProject ? 'Добавить задачу' : 'Создать проект'));
+      formButton.title = formButton.getAttribute('aria-label');
+    }
+    const byProject = new Map();
+    const projectIds = new Set(projects.map(p => p.id));
+    for (const task of items) {
+      const key = task.project && (!projectsLoaded || projectIds.has(task.project)) ? task.project : '';
+      if (!byProject.has(key)) byProject.set(key, []);
+      byProject.get(key).push(task);
+      if (active?.id === task.id) crumb.textContent = projectName(key);
+    }
+    if (!inProject) {
+      // Проекты. Выполненные целиком уходят в «Завершённые», новая задача вернёт проект в работу.
+      const cards = [...projects];
+      if (byProject.get('')?.length) cards.unshift({ id: '', name: T('Без проекта') });
+      const finished = cards.filter(p => (byProject.get(p.id) || []).length && byProject.get(p.id).every(task => task.done));
+      const open = cards.filter(p => !finished.includes(p));
+      projectList.replaceChildren(...open.map(p => projectRow(p, byProject.get(p.id) || [])));
+      list.replaceChildren();
+      archiveList.className = 'r-proj-list';
+      archiveList.replaceChildren(...finished.map(p => projectRow(p, byProject.get(p.id))));
+      archive.hidden = !finished.length;
+      archive.querySelector('summary span').textContent = T('Завершённые проекты');
+      archive.querySelector('summary b').textContent = finished.length;
+      progress.hidden = true;
+      status.textContent = tasksMessage || (cards.length ? ''
+        : form ? T('Проектов пока нет. Создайте первый — например, «Сайт» или «Переезд».') : T('Проектов пока нет.'));
+    } else {
+      const tasks = byProject.get(current) || [];
+      const todo = tasks.filter(task => !task.done);
+      // Архив: последние выполненные сверху.
+      const done = tasks.filter(task => task.done).sort((a, b) => (b.doneAt?.toMillis?.() || 0) - (a.doneAt?.toMillis?.() || 0));
+      projectList.replaceChildren();
+      list.replaceChildren(...todo.map(taskRow));
+      archiveList.className = 'r-tasks-list';
+      archiveList.replaceChildren(...done.map(taskRow));
+      archive.hidden = !done.length;
+      archive.querySelector('summary span').textContent = T('Архив');
+      archive.querySelector('summary b').textContent = done.length;
+      progress.hidden = !tasks.length;
+      progress.querySelector('i').style.width = `${tasks.length ? Math.round(done.length / tasks.length * 100) : 0}%`;
+      status.textContent = tasksMessage || (!tasks.length ? T('Задач пока нет.')
+        : todo.length ? T('Готово: {done} из {total}', { done: done.length, total: tasks.length })
+        : T('Все задачи выполнены — они в архиве.'));
+    }
+    if (focused?.isConnected === false) {
+      panel.querySelector(`[value="${CSS.escape(focused.value || '')}"], [data-task="${CSS.escape(focused.dataset?.task || '')}"], [data-project="${CSS.escape(focused.dataset?.project ?? '-')}"]`)?.focus({ preventScroll: true });
+    }
+    if (active && !items.some(task => task.id === active.id)) closeDetail();
+    if (pending) {
+      const task = items.find(item => item.id === pending.id);
+      if (task) {
+        const { commentId } = pending;
+        pending = null;
+        if (current !== (task.project || '')) setView(task.project || '');
+        archive.open = task.done;
+        openDetail(task, commentId);
+      }
+    }
+  };
   const paint = (tasks, message) => {
     items = tasks;
-    const focused = list.contains(document.activeElement) ? document.activeElement : null;
-    status.textContent = message || (tasks.length
-      ? T('Готово: {done} из {total}', { done: tasks.filter(task => task.done).length, total: tasks.length })
-      : T('Задач пока нет.'));
-    list.replaceChildren(...tasks.map(task => {
-      const row = document.createElement('li');
-      const label = document.createElement('label');
-      const checkbox = document.createElement('input');
-      const mark = document.createElement('span');
-      const details = document.createElement('button');
-      checkbox.type = 'checkbox';
-      checkbox.value = task.id;
-      checkbox.checked = task.done;
-      checkbox.disabled = !form;
-      checkbox.setAttribute('aria-label', task.text);
-      mark.className = 'r-task-mark';
-      mark.setAttribute('aria-hidden', 'true');
-      mark.innerHTML = ICON.check;
-      label.append(checkbox, mark);
-      details.type = 'button';
-      details.className = 'r-task-open';
-      details.dataset.task = task.id;
-      details.setAttribute('aria-label', T('Открыть задачу: {name}', { name: task.text }));
-      details.title = T('Комментарии и вложения');
-      details.innerHTML = `<span></span>${ICON.right}`;
-      details.querySelector('span').textContent = task.text;
-      details.onclick = () => openDetail(task);
-      row.append(label, details);
-      return row;
-    }));
-    if (focused) list.querySelector(`[value="${CSS.escape(focused.value)}"], [data-task="${CSS.escape(focused.dataset.task || '')}"]`)?.focus({ preventScroll: true });
-    if (active && !tasks.some(task => task.id === active.id)) closeDetail();
+    tasksMessage = message || '';
+    draw();
   };
-  list.addEventListener('change', async event => {
+  const paintProjects = list => {
+    projects = list;
+    projectsLoaded = true;
+    draw();
+  };
+  // Отметили — задача секунду остаётся на месте с галочкой, потом уезжает в архив.
+  const onToggle = async event => {
     const checkbox = event.target;
+    if (checkbox.type !== 'checkbox') return;
+    const row = checkbox.closest('li');
+    row.classList.toggle('r-task-leaving', checkbox.checked);
+    if (checkbox.checked && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      await new Promise(resolve => setTimeout(resolve, 450));
+      if (!checkbox.checked) return;
+    }
     try {
       await toggle(checkbox.value, checkbox.checked);
     } catch (error) {
-      paint(items);
+      draw();
       fail(error);
     }
-  });
-  return { paint, dispose: () => { dismissActions?.(); observer?.disconnect(); stopEntries?.(); active = null; } };
+  };
+  list.addEventListener('change', onToggle);
+  archiveList.addEventListener('change', onToggle);
+  draw();
+  return {
+    paint,
+    paintProjects,
+    openTask: (id, commentId) => { pending = { id, commentId }; show(true); draw(); },
+    dispose: () => { dismissActions?.(); observer?.disconnect(); stopEntries?.(); active = null; },
+  };
 }
 
 export function setupSocial(ctx) {
@@ -569,6 +732,7 @@ export function setupSocial(ctx) {
   let stopChats = null;
   let stopMsgs = null;
   let roomTasks = null;
+  let openTaskLink = null;     // «t.<задача>» или «c.<комментарий>» из ссылки уведомления
   let roomId = null;           // открытый чат
   let roomPeer = null;
   let roomGroup = null;        // открытая группа
@@ -589,15 +753,24 @@ export function setupSocial(ctx) {
     if (p?.username) nameToUid.set(p.username, uid);
   }
 
+  const pendingProfiles = new Map();
+  function readProfile(uid) {
+    if (!pendingProfiles.has(uid)) {
+      const request = F().getDoc(ref('profiles', uid))
+        .then(d => remember(uid, d.exists() ? d.data() : null))
+        .finally(() => pendingProfiles.delete(uid));
+      pendingProfiles.set(uid, request);
+    }
+    return pendingProfiles.get(uid);
+  }
+
   async function loadPeople(uids) {
     const missing = [...new Set(uids)].filter(u => u && !people.has(u));
     await Promise.all(missing.map(async uid => {
       try {
-        const d = await F().getDoc(ref('profiles', uid));
-        remember(uid, d.exists() ? d.data() : null);
+        await readProfile(uid);
       } catch (e) {
-        console.error(e);
-        people.set(uid, null);
+        console.error(e); // При следующем открытии повторим запрос.
       }
     }));
   }
@@ -1248,13 +1421,63 @@ export function setupSocial(ctx) {
       </div>`;
   }
 
-  function paintVotes(key) {
+  function paintVotes(key, updateScore = true) {
     const v = myVotes.get(key) || 0;
     document.querySelectorAll(`[data-vote-box="${CSS.escape(key)}"]`).forEach(box => {
       box.classList.toggle('up', v > 0);
       box.classList.toggle('down', v < 0);
-      box.querySelector('.r-score').textContent = fmt(+box.dataset.base + v);
+      if (updateScore) box.querySelector('.r-score').textContent = fmt(+box.dataset.base + v);
       box.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.dir === v)));
+    });
+  }
+
+  // Счёт в открытой карточке уже может включать голос с другого устройства.
+  // Обновляем стрелки сразу, а итог берём из документа, не прибавляя голос повторно.
+  async function syncVoteScore(kind, id, votes) {
+    const key = `${kind}_${id}`;
+    const selector = `[data-vote-box="${CSS.escape(key)}"]`;
+    const v = votes.get(key) || 0;
+    if (kind === 'p') recent = null;
+    if (kind !== 'a' && !document.querySelector(selector)) return;
+    const source = { p: 'posts', c: 'tcomments', a: 'applikes' }[kind];
+    if (!source) return;
+    const d = await F().getDoc(ref(source, id));
+    if (votes !== myVotes || (votes.get(key) || 0) !== v || !d.exists()) return;
+    const score = (kind === 'a' ? d.data().n : d.data().score) || 0;
+    if (kind === 'a') ctx.setAppLikes(id, score);
+    if (kind === 'p' && thread?.post.id === id) thread.post.score = score;
+    if (kind === 'c') {
+      const comment = thread?.comments.find(c => c.id === id);
+      if (comment) comment.score = score;
+      if (shownComments.has(id)) shownComments.get(id).score = score;
+    }
+    document.querySelectorAll(selector).forEach(box => { box.dataset.base = score - v; });
+    paintVotes(key);
+  }
+
+  let stopVotes;
+  function watchVotes(uid) {
+    const votes = myVotes;
+    return new Promise(resolve => {
+      let initial = true;
+      const query = F().query(col('votes'), F().where('uid', '==', uid));
+      const stop = F().onSnapshot(query, snap => {
+        if (votes !== myVotes) return;
+        for (const change of snap.docChanges()) {
+          const { kind, target, v } = change.doc.data();
+          const key = `${kind}_${target}`;
+          const next = change.type === 'removed' ? 0 : v;
+          const before = votes.get(key) || 0;
+          if (before === next || change.doc.metadata.hasPendingWrites) continue;
+          votes.set(key, next);
+          if (initial) continue;
+          paintVotes(key, false);
+          syncVoteScore(kind, target, votes).catch(console.error);
+        }
+        initial = false;
+        resolve();
+      }, e => { console.error(e); resolve(); });
+      stopVotes = () => { stop(); resolve(); };
     });
   }
 
@@ -1263,7 +1486,8 @@ export function setupSocial(ctx) {
     const { vote: kind, id } = btn.dataset;
     const dir = +btn.dataset.dir;
     const key = `${kind}_${id}`;
-    const before = myVotes.get(key) || 0;
+    const votes = myVotes;
+    const before = votes.get(key) || 0;
     const after = before === dir ? 0 : dir;
     myVotes.set(key, after);
     paintVotes(key);
@@ -1274,11 +1498,14 @@ export function setupSocial(ctx) {
       if (kind === 'a') batch.set(ref('applikes', id), { n: F().increment(after - before) }, { merge: true });
       else batch.update(ref(kind === 'p' ? 'posts' : 'tcomments', id), { score: F().increment(after - before) });
       await batch.commit();
+      if (votes !== myVotes) return;
+      if (kind === 'p') recent = null;
       if (kind === 'a') ctx.onAppLike?.(id, after - before);
       const item = kind === 'p' ? thread?.post?.id === id && thread.post : thread?.comments.find(c => c.id === id);
       if (item) item.score = (item.score || 0) + after - before;
     } catch (e) {
-      myVotes.set(key, before);
+      if (votes !== myVotes) return;
+      if (votes.get(key) === after) votes.set(key, before);
       paintVotes(key);
       fail(e);
     }
@@ -1522,12 +1749,14 @@ export function setupSocial(ctx) {
     let list;
     try {
       // ponytail: берём 200 свежих постов и ранжируем в браузере. Когда постов станет много, нужен серверный рейтинг.
-      list = rows(await F().getDocs(F().query(col('posts'), F().orderBy('createdAt', 'desc'), F().limit(200))));
+      // Только смена сортировки использует снимок. При входе в ленту обновляем данные.
+      list = [...await recentPosts(bar ? 15000 : 0)];
     } catch (e) {
       console.error(e);
       if (my === seq) view.innerHTML = feedShell(sort, `<p class="empty r-note">${T('Лента сейчас недоступна.')}</p>`, '');
       return;
     }
+    if (my !== seq) return;
     await loadPeople(list.map(p => p.uid));
     if (my !== seq) return;
     if (sort === 'following') list = list.filter(p => following.has(p.uid));
@@ -2038,25 +2267,24 @@ export function setupSocial(ctx) {
     shownProfile = uid;
     if (!document.querySelector(`.r-profile[data-uid="${CSS.escape(uid)}"]`)) note(T('Загрузка…'));
 
-    let posts, comments, ins, outs;
+    let posts, comments, ins, outs, seen;
     try {
-      [posts, comments, ins, outs] = await Promise.all([
+      [posts, comments, ins, outs, seen] = await Promise.all([
         F().getDocs(F().query(col('posts'), F().where('uid', '==', uid))).then(rows),
         tab === 'comments' ? F().getDocs(F().query(col('tcomments'), F().where('uid', '==', uid))).then(rows) : [],
         F().getDocs(F().query(col('follows'), F().where('to', '==', uid))).then(s => rows(s).map(f => f.from)),
         F().getDocs(F().query(col('follows'), F().where('from', '==', uid))).then(s => rows(s).map(f => f.to)),
-        people.has(uid) ? null : loadPeople([uid]),
+        F().getDoc(ref('presence', uid)).then(d => d.data() || {}, () => ({})),
+        readProfile(uid).catch(console.error), // При ошибке останется сохранённый профиль.
+        loadRoles([uid], true),
       ]);
     } catch (e) {
       console.error(e);
       if (my === seq) note(T('Профиль сейчас недоступен.'));
       return;
     }
-    // Свежий профиль, а не из кэша: имя и фото могли поменяться.
-    try { const d = await F().getDoc(ref('profiles', uid)); remember(uid, d.exists() ? d.data() : null); } catch { /* останется кэш */ }
-    const seen = await F().getDoc(ref('presence', uid)).then(d => d.data() || {}, () => ({}));
+    if (my !== seq) return;
     const lastSeen = seen.at;
-    await loadRoles([uid], true);
     comments = comments.filter(c => !c.deleted);
     shownComments.clear();
     comments.forEach(c => shownComments.set(c.id, c));
@@ -2387,12 +2615,18 @@ export function setupSocial(ctx) {
   let recentAt = 0;
 
   // ponytail: посты ищем среди 200 свежих, как в ленте. Для поиска по всей базе нужен сервер.
-  async function recentPosts() {
-    if (!recent || Date.now() - recentAt > 60e3) {
-      recent = rows(await F().getDocs(F().query(col('posts'), F().orderBy('createdAt', 'desc'), F().limit(200))));
-      recentAt = Date.now();
-    }
-    return recent;
+  let pendingPosts;
+  async function recentPosts(maxAge = 60000) {
+    if (pendingPosts) return pendingPosts;
+    if (recent && maxAge && Date.now() - recentAt < maxAge) return recent;
+    pendingPosts = F().getDocs(F().query(col('posts'), F().orderBy('createdAt', 'desc'), F().limit(200)))
+      .then(snapshot => {
+        recent = rows(snapshot);
+        recentAt = Date.now();
+        return recent;
+      })
+      .finally(() => { pendingPosts = null; });
+    return pendingPosts;
   }
 
   function closeSearch() {
@@ -2578,6 +2812,7 @@ export function setupSocial(ctx) {
       const files = await F().getDocs(col('chats', id, 'media'));
       const typing = await F().getDocs(col('chats', id, 'typing')).catch(() => ({ docs: [] }));
       const tasks = await F().getDocs(col('chats', id, 'tasks'));
+      const projects = await F().getDocs(col('chats', id, 'projects'));
       const entries = await F().getDocs(col('chats', id, 'taskEntries'));
       await Promise.all(entries.docs.map(async entry => {
         const parts = entry.data().parts || 0;
@@ -2586,7 +2821,7 @@ export function setupSocial(ctx) {
         batch.delete(entry.ref);
         await batch.commit();
       }));
-      await Promise.all([...msgs.docs, ...files.docs, ...typing.docs, ...tasks.docs].map(d => F().deleteDoc(d.ref)));
+      await Promise.all([...msgs.docs, ...files.docs, ...typing.docs, ...tasks.docs, ...projects.docs].map(d => F().deleteDoc(d.ref)));
       await F().deleteDoc(ref('chats', id));
       location.hash = 'chat';
     } catch (e) {
@@ -2650,8 +2885,9 @@ export function setupSocial(ctx) {
     );
   }
 
-  async function renderChat(name, group = '', peerUid = '') {
+  async function renderChat(name, group = '', peerUid = '', task = '') {
     editingMsg = null;
+    openTaskLink = /^[tc]\.[A-Za-z0-9_-]{1,128}$/.test(task) ? task : null;
     if (notReady()) return;
     document.title = `${T('Чаты')} — ${T('Яйца Cloud')}`;
     if (!ctx.user) return note(`<a class="link" href="#account">${T('Войдите')}</a>${T(', чтобы писать сообщения.')}`);
@@ -2727,7 +2963,7 @@ export function setupSocial(ctx) {
       input.value = getDraft(`chat:${roomId}`) || '';
       input.dispatchEvent(new Event('input', { bubbles: true })); // подогнать высоту поля
     }
-    input?.focus();
+    if (!task) input?.focus();
   }
 
   function closeRoomTasks() {
@@ -2740,9 +2976,37 @@ export function setupSocial(ctx) {
     closeRoomTasks();
     if (!id) return;
     const tasks = col('chats', id, 'tasks');
+    const projects = col('chats', id, 'projects');
     const entries = col('chats', id, 'taskEntries');
     const uid = me();
-    const { paint, dispose } = bindChatTasks(view.querySelector('.r-chat'), {
+    // Остальным участникам — уведомление в колокольчик и на телефон. У кого чат без звука, тем не шлём.
+    const notifyMembers = (type, itemId, text) => {
+      const chat = chats.find(c => c.id === id);
+      if (uid !== me()) return;
+      const group = roomGroup?.id === id ? roomGroup : null;
+      const members = chat?.members || group?.members || (peer ? [uid, peer] : []);
+      for (const member of new Set(members)) {
+        if (member && member !== uid && !(chat || group)?.muted?.[member]) ctx.notify(type, itemId, member, id, text);
+      }
+    };
+    // Первая задача или проект в личке создаёт сам чат.
+    const create = async (target, data) => {
+      if (chats.some(c => c.id === id) || roomGroup) {
+        await F().setDoc(target, data);
+      } else {
+        await F().runTransaction(ctx.db, async tx => {
+          const chat = ref('chats', id);
+          const snap = await tx.get(chat);
+          if (!snap.exists() && peer) tx.set(chat, {
+            members: [uid, peer].sort(), lastText: '', lastFrom: uid,
+            lastAt: F().serverTimestamp(), seen: { [uid]: F().serverTimestamp() },
+          });
+          tx.set(target, data);
+        });
+      }
+      if (roomTasks?.id === id && me() === uid) watchRoomTasks(true);
+    };
+    const { paint, paintProjects, openTask, dispose } = bindChatTasks(view.querySelector('.r-chat'), {
       T, fail, uid,
       identify: from => from === uid ? T('Вы') : shownName(from),
       subscribe: (taskId, draw) => {
@@ -2760,7 +3024,11 @@ export function setupSocial(ctx) {
         });
         return () => { revision++; stop(); };
       },
-      comment: (taskId, text) => F().setDoc(F().doc(entries), { kind: 'comment', taskId, text, from: uid, createdAt: F().serverTimestamp() }),
+      comment: async (taskId, text) => {
+        const entry = F().doc(entries);
+        await F().setDoc(entry, { kind: 'comment', taskId, text, from: uid, createdAt: F().serverTimestamp() });
+        notifyMembers('tcomment', entry.id, text);
+      },
       editComment: (entry, text) => F().updateDoc(ref('chats', id, 'taskEntries', entry), { text, editedAt: F().serverTimestamp() }),
       deleteComment: entry => F().deleteDoc(ref('chats', id, 'taskEntries', entry)),
       attach: async (taskId, file) => {
@@ -2795,27 +3063,32 @@ export function setupSocial(ctx) {
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       },
-      add: async text => {
-        const chat = ref('chats', id);
+      add: async (text, project) => {
         const task = F().doc(tasks);
-        const data = { text, done: false, from: uid, createdAt: F().serverTimestamp() };
-        if (chats.some(c => c.id === id)) {
-          await F().setDoc(task, data);
-        } else {
-          await F().runTransaction(ctx.db, async tx => {
-            const snap = await tx.get(chat);
-            if (!snap.exists() && peer) tx.set(chat, {
-              members: [uid, peer].sort(), lastText: '', lastFrom: uid,
-              lastAt: F().serverTimestamp(), seen: { [uid]: F().serverTimestamp() },
-            });
-            tx.set(task, data);
-          });
-        }
-        if (roomTasks?.id === id && me() === uid) watchRoomTasks(true);
+        await create(task, { text, done: false, from: uid, createdAt: F().serverTimestamp(), ...(project ? { project } : {}) });
+        notifyMembers('task', task.id, text);
       },
-      toggle: (task, done) => F().updateDoc(ref('chats', id, 'tasks', task), { done }),
+      addProject: async name => {
+        const project = F().doc(projects);
+        await create(project, { name, from: uid, createdAt: F().serverTimestamp() });
+        return project.id;
+      },
+      toggle: (task, done) => F().updateDoc(ref('chats', id, 'tasks', task), { done, doneAt: done ? F().serverTimestamp() : F().deleteField() }),
     });
-    roomTasks = { id, tasks, paint, dispose, stop: null };
+    roomTasks = { id, tasks, projects, paint, paintProjects, openTask, dispose, stop: null };
+    if (openTaskLink) {
+      const link = openTaskLink;
+      openTaskLink = null;
+      // Из уведомления о комментарии знаем только сам комментарий — задачу берём из него.
+      (link.startsWith('c.') ? F().getDoc(ref('chats', id, 'taskEntries', link.slice(2))).then(snap => snap.data()?.taskId)
+        : Promise.resolve(link.slice(2)))
+        .then(taskId => {
+          if (roomTasks?.openTask !== openTask) return;
+          if (taskId) openTask(taskId, link.startsWith('c.') ? link.slice(2) : null);
+          else ctx.toast(T('Не удалось загрузить задачу.'));
+        })
+        .catch(console.error);
+    }
     watchRoomTasks(!!roomGroup || chats.some(c => c.id === id));
   }
 
@@ -2826,19 +3099,28 @@ export function setupSocial(ctx) {
       state.stop?.();
       state.stop = null;
       state.paint([]);
+      state.paintProjects([]);
       return;
     }
     if (state.stop) return;
     state.paint([], T('Загружаем задачи…'));
-    state.stop = F().onSnapshot(F().query(state.tasks, F().orderBy('createdAt')), snap => {
-      if (state === roomTasks) state.paint(rows(snap));
+    const stopTasks = F().onSnapshot(F().query(state.tasks, F().orderBy('createdAt')), snap => {
+      if (state === roomTasks) state.paint(snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })));
     }, error => {
       if (state === roomTasks) {
+        state.stop?.();
         state.stop = null;
         state.paint([], T('Не удалось загрузить задачи.'));
       }
       console.error(error);
     });
+    const stopProjects = F().onSnapshot(F().query(state.projects, F().orderBy('createdAt')), snap => {
+      if (state === roomTasks) state.paintProjects(rows(snap));
+    }, error => {
+      if (state === roomTasks) state.paintProjects([]);
+      console.error(error);
+    });
+    state.stop = () => { stopTasks(); stopProjects(); };
   }
 
   function drawChatList() {
@@ -3090,6 +3372,7 @@ export function setupSocial(ctx) {
     let html = '';
     let prev = null;
     let lastDay = '';
+    const time = new Intl.DateTimeFormat(ctx.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' });
     const big = m => (m.text && !m.media && !m.sticker ? emojiOnly(m.text) : 0);
     for (const m of roomMsgs) {
       const t = ms(m.createdAt) || Date.now();
@@ -3115,7 +3398,7 @@ export function setupSocial(ctx) {
               ${stickerTag(m.sticker)}
               ${m.media === 'voice' ? voiceTag(m) : ''}
               ${reactionsHtml(m)}
-              <span class="r-msg-info">${m.edited ? `${T('изменено')} ` : ''}${new Date(t).toLocaleTimeString(ctx.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })}${m.from === me() ? chatReceipt(T, ms(m.createdAt) && ms(m.createdAt) <= peerSeen) : ''}</span>
+              <span class="r-msg-info">${m.edited ? `${T('изменено')} ` : ''}${time.format(t)}${m.from === me() ? chatReceipt(T, ms(m.createdAt) && ms(m.createdAt) <= peerSeen) : ''}</span>
             </div>
           </div>
         </div>`;
@@ -3355,6 +3638,8 @@ export function setupSocial(ctx) {
     if (needAccount() || !roomId) return;
     if (editingMsg && !sticker && !media) return saveMsgEdit(form);
     if (!sticker && !media && form.photos?.length) return sendStaged(form);
+    const targetRoom = roomId;
+    const sender = me();
     const input = form.elements.text;
     const extra = sticker || media;
     const caption = !sticker && media?.kind !== 'voice'; // текст из строки ввода уходит с сообщением или как подпись к фото
@@ -3385,10 +3670,17 @@ export function setupSocial(ctx) {
         mediaFiles.set(`${roomId}/${mRef.id}`, media.data);
       }
       await batch.commit();
-      ctx.push?.('chat', roomId); // уведомление собеседнику на телефон, даже если у него всё закрыто
-      if (!stopMsgs) openRoomStream();
+      if (sender !== me()) return;
+      ctx.push?.('chat', targetRoom); // уведомление собеседнику на телефон, даже если у него всё закрыто
+      if (roomId === targetRoom && !stopMsgs) openRoomStream();
     } catch (e) {
-      if (caption && !input.value) { input.value = text; setDraft(`chat:${roomId}`, text); }
+      if (sender !== me()) return;
+      if (caption && !input.value && roomId === targetRoom && form.isConnected) {
+        input.value = text;
+        setDraft(`chat:${targetRoom}`, text);
+      } else if (caption && !getDraft(`chat:${targetRoom}`)) {
+        setDraft(`chat:${targetRoom}`, text);
+      }
       fail(e);
     }
   }
@@ -4022,20 +4314,22 @@ export function setupSocial(ctx) {
     stopMsgs = null;
     roomId = null;
     pub = null;
+    stopVotes?.();
+    stopVotes = null;
     myVotes = new Map();
+    const session = myVotes;
     following = new Set();
     followers = new Set();
     if (u) {
       const safe = p => p.catch(e => { console.error(e); return null; });
-      const [p, votes, outs, ins] = await Promise.all([
+      const [p, , outs, ins] = await Promise.all([
         safe(F().getDoc(ref('profiles', u.uid))),
-        // ponytail: все свои голоса одним запросом; когда их станут тысячи, грузить только для видимых постов
-        safe(F().getDocs(F().query(col('votes'), F().where('uid', '==', u.uid)))),
+        safe(watchVotes(u.uid)),
         safe(F().getDocs(F().query(col('follows'), F().where('from', '==', u.uid)))),
         safe(F().getDocs(F().query(col('follows'), F().where('to', '==', u.uid)))),
       ]);
+      if (session !== myVotes) return;
       if (p?.exists()) { pub = p.data(); remember(u.uid, pub); }
-      votes?.forEach(d => { const v = d.data(); myVotes.set(`${v.kind}_${v.target}`, v.v); });
       outs?.forEach(d => following.add(d.data().to));
       ins?.forEach(d => followers.add(d.data().from));
     }
@@ -4054,9 +4348,9 @@ export function setupSocial(ctx) {
     if (name === 'uid' && a) return { name: 'uid', uid: a, social: true };
     if (name === 'submit') return { name: 'submit', appId: a === 'drafts' || a === 'draft' ? '' : a || '', drafts: a === 'drafts', draft: a === 'draft' ? b || '' : '', social: true };
     if (name === 'chat') return { name: 'chat', handle: (a || '').toLowerCase(), social: true };
-    if (name === 'group' && a) return { name: 'chat', handle: '', group: a, social: true };
+    if (name === 'group' && a) return { name: 'chat', handle: '', group: a, task: b || '', social: true };
     // Чат с человеком без @имени (не выбрал имя или удалил профиль): по uid, иначе его не открыть и не отметить прочитанным.
-    if (name === 'dm' && a) return { name: 'chat', handle: '', peer: a, social: true };
+    if (name === 'dm' && a) return { name: 'chat', handle: '', peer: a, task: b || '', social: true };
     return null;
   }
 
@@ -4071,7 +4365,7 @@ export function setupSocial(ctx) {
     else if (r.name === 'u') renderProfile(r.handle, r.tab);
     else if (r.name === 'uid') renderUid(r.uid);
     else if (r.name === 'submit') renderSubmit(r.appId, r.drafts, r.draft);
-    else if (r.name === 'chat') renderChat(r.handle, r.group, r.peer);
+    else if (r.name === 'chat') renderChat(r.handle, r.group, r.peer, r.task);
   }
 
   view.addEventListener('click', e => {
@@ -4328,6 +4622,7 @@ export function setupSocial(ctx) {
   return {
     route,
     render,
+    cancelPendingRender() { seq++; },
     onUser,
     onSubmit,
     fillAppThreads,

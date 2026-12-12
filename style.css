@@ -1196,24 +1196,24 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-chat { flex: none; width: calc(100% - 48px); max-width: 1120px; height: calc(100vh - var(--top-h) - 48px); margin: 24px auto; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; }
 .r-chat-list { border-right: 0; }
 .r-room { background: var(--card2); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
-.r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content) {
+.r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content) {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--sub) 44%, transparent) transparent;
 }
 @supports selector(::-webkit-scrollbar) {
-  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content) {
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content) {
     scrollbar-width: auto;
     scrollbar-color: auto;
   }
-  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content)::-webkit-scrollbar { width: 8px; }
-  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content)::-webkit-scrollbar-track { background: transparent; }
-  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content)::-webkit-scrollbar-thumb {
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content)::-webkit-scrollbar { width: 8px; }
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content)::-webkit-scrollbar-track { background: transparent; }
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content)::-webkit-scrollbar-thumb {
     background: color-mix(in srgb, var(--sub) 44%, transparent);
     border: 2px solid transparent;
     background-clip: padding-box;
     border-radius: 8px;
   }
-  .r-chat :is(.r-msgs, #chat-items, .r-tasks-list, .r-task-content)::-webkit-scrollbar-button { display: none; }
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content)::-webkit-scrollbar-button { display: none; }
 }
 .r-tasks {
   display: flex;
@@ -1227,9 +1227,14 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
   border: 1px solid var(--line);
   border-radius: 20px;
 }
-.r-room-head .r-tasks-toggle, .r-tasks-head .r-tasks-back { display: none; }
+.r-room-head .r-tasks-toggle, .r-tasks-head .r-tasks-back, .r-proj-back { display: none; }
+.r-tasks.in-project .r-proj-back { display: inline-flex; flex: none; margin-left: -6px; }
+.r-tasks.in-project :is(.r-tasks-back, .r-tasks-icon) { display: none !important; }
 .r-tasks-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-.r-tasks-head h2 { margin: 0; font-size: 15px; font-weight: 750; }
+.r-tasks-title { min-width: 0; display: grid; }
+.r-tasks-title small { display: none; color: var(--sub); font-size: 11px; font-weight: 600; line-height: 1.2; }
+.r-tasks.in-project .r-tasks-title small { display: block; }
+.r-tasks-head h2 { margin: 0; font-size: 15px; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-tasks-icon {
   display: grid;
   width: 32px;
@@ -1271,9 +1276,71 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 }
 .r-tasks-form .r-iconbtn:hover { filter: brightness(1.12); }
 .r-tasks-form .r-iconbtn:disabled { opacity: .56; }
-.r-tasks-status { margin: 14px 0 6px; color: var(--sub); font-size: 12px; }
-.r-tasks-list { min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
-.r-tasks-list:empty { display: none; }
+.r-tasks-status { margin: 12px 0 6px; color: var(--sub); font-size: 12px; }
+.r-tasks-status:empty { display: none; }
+.r-tasks-progress { height: 6px; margin-top: 14px; border-radius: 99px; background: var(--fill); overflow: hidden; }
+.r-tasks-progress i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .35s ease; }
+.r-tasks-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 6px -4px 0; padding: 0 4px 2px; }
+.r-tasks-list { margin: 0; padding: 0; list-style: none; }
+.r-tasks-list:empty, .r-proj-list:empty { display: none; }
+/* Проекты: значок с первой буквой и полоска прогресса */
+.r-proj-list { display: grid; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.r-proj {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 8px 10px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.r-proj:hover { background: var(--hover); border-color: var(--line); }
+.r-proj:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.r-proj-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  font-weight: 800;
+  font-size: 15px;
+  color: hsl(var(--h) 75% 68%);
+  background: hsl(var(--h) 70% 55% / .16);
+}
+html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
+.r-proj-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.r-proj-main b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-proj-main small { color: var(--sub); font-size: 11.5px; }
+.r-proj-bar { height: 4px; margin-top: 5px; border-radius: 99px; background: var(--fill); overflow: hidden; }
+.r-proj-bar i { display: block; height: 100%; border-radius: inherit; background: hsl(var(--h) 70% 58%); }
+.r-proj > svg { flex: none; color: var(--sub); }
+/* Архив: выполненные задачи и завершённые проекты */
+.r-tasks-archive { margin-top: 10px; border-top: 1px solid var(--rule); padding-top: 4px; }
+.r-tasks-archive summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  color: var(--sub);
+  font-size: 12.5px;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.r-tasks-archive summary::-webkit-details-marker { display: none; }
+.r-tasks-archive summary:hover { color: var(--text); }
+.r-tasks-archive summary svg { width: 14px; height: 14px; transition: transform .2s; }
+.r-tasks-archive[open] summary svg { transform: rotate(90deg); }
+.r-tasks-archive summary b { margin-left: auto; min-width: 20px; padding: 1px 7px; border-radius: 99px; background: var(--fill); font-size: 11px; text-align: center; }
+.r-tasks-archive .r-proj { opacity: .75; }
 .r-tasks-list li { display: flex; align-items: flex-start; }
 .r-tasks-list li + li { border-top: 1px solid var(--rule); }
 .r-tasks-list label {
@@ -1321,6 +1388,9 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
   .r-task-mark { display: none; }
 }
 .r-tasks-list li:has(input:checked) .r-task-open span { text-decoration: line-through; color: var(--sub); }
+.r-tasks-list li.r-task-leaving { animation: r-task-leave .45s ease forwards; }
+@keyframes r-task-leave { 60% { opacity: 1; } to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .r-tasks-list li.r-task-leaving { animation: none; } .r-tasks-progress i, .r-proj { transition: none; } }
 .r-tasks-overview, .r-task-detail { display: flex; flex-direction: column; min-height: 0; }
 .r-task-detail { flex: 1; }
 .r-task-open {
@@ -1345,6 +1415,17 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-task-open svg { flex: none; margin-top: 2px; color: var(--sub); }
 .r-task-detail .r-tasks-head { margin: -4px 0 8px -6px; color: var(--sub); }
 .r-task-detail .r-tasks-head button { flex: none; }
+.r-task-crumb { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.r-task-comments li.r-task-target { box-shadow: inset 3px 0 var(--link); scroll-margin-block: 10px; }
+.r-tasks.in-project .r-tasks-progress i { background: hsl(var(--project-hue) 70% 58%); }
+.r-tasks-progress:not([hidden]) + .r-tasks-status { margin-top: 6px; font-variant-numeric: tabular-nums; }
+.r-tasks-archive .r-proj-badge { background: var(--fill); color: var(--sub); }
+.r-tasks-archive .r-proj-bar { display: none; }
+.r-proj-list li { min-width: 0; }
+@media (pointer: coarse) {
+  .r-tasks-list label { width: 40px; height: 44px; margin-left: -6px; }
+  .r-tasks-archive summary { min-height: 44px; }
+}
 .r-task-content { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 2px 3px 4px; }
 .r-task-content h3 { margin: 0 0 14px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
 .r-task-content h4 { margin: 0; font-size: 13px; font-weight: 700; }
@@ -1524,6 +1605,46 @@ summary.r-pill::-webkit-details-marker { display: none; }
 html[data-theme=light] .r-tag.admin { color: #A86A00; }
 .mod-check { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
 .mod-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+/* Все чекбоксы сайта выглядят как в задачах чата: скруглённый квадрат и синяя галочка. */
+input[type="checkbox"]:not(.r-tasks-list input) {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--sub) 62%, var(--edge));
+  border-radius: 6px;
+  background: var(--card2);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+input[type="checkbox"]:not(.r-tasks-list input)::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: var(--link);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: scale(0);
+  transition: transform .12s ease-out;
+}
+input[type="checkbox"]:not(.r-tasks-list input):checked {
+  border-color: color-mix(in srgb, var(--link) 65%, var(--edge));
+  background: color-mix(in srgb, var(--accent) 15%, var(--card2));
+}
+input[type="checkbox"]:not(.r-tasks-list input):checked::before { transform: scale(1); }
+input[type="checkbox"]:not(.r-tasks-list input):enabled:hover { border-color: var(--link); }
+input[type="checkbox"]:not(.r-tasks-list input):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+input[type="checkbox"]:not(.r-tasks-list input):disabled { opacity: .6; cursor: default; }
+@media (forced-colors: active) {
+  input[type="checkbox"]:not(.r-tasks-list input) { appearance: auto; -webkit-appearance: auto; }
+  input[type="checkbox"]:not(.r-tasks-list input)::before { display: none; }
+}
 .mod-fields { display: flex; flex-direction: column; gap: 12px; }
 .mod-term-row { display: flex; gap: 8px; }
 .mod-term-row input { width: 90px; flex: none; }

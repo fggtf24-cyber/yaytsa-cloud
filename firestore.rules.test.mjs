@@ -96,6 +96,29 @@ await no('пустое сообщение', setDoc(doc(collection(alice, 'chats'
 const taskRef = (db, chat, id = 'task') => doc(db, 'chats', chat, 'tasks', id);
 const taskData = (from, text = 'Проверить чат') => ({ from, text, done: false, createdAt: serverTimestamp() });
 await ok('задача в существующем чате', setDoc(taskRef(alice, 'alice_bob'), taskData('alice')));
+{
+  const project = db => doc(db, 'chats', 'alice_bob', 'projects', 'first');
+  const data = { name: 'Сайт', from: 'alice', createdAt: serverTimestamp() };
+  await ok('участник создаёт проект', setDoc(project(alice), data));
+  await ok('собеседник видит проект', getDoc(project(bob)));
+  await no('посторонний не видит проект', getDoc(project(admin)));
+  const task = taskRef(bob, 'alice_bob', 'nested');
+  await no('нет такого проекта', setDoc(task, { ...taskData('bob'), project: 'missing' }));
+  await ok('новая задача проекта', setDoc(task, { ...taskData('bob'), project: 'first' }));
+  await no('нельзя подделать дату архива', updateDoc(task, { done: true, doneAt: new Date(0) }));
+  await ok('архив', updateDoc(task, { done: true, doneAt: serverTimestamp() }));
+  await ok('возврат из архива', updateDoc(task, { done: false, doneAt: deleteField() }));
+}
+const taskNote = (db, type, commentId, from, to) => setDoc(doc(db, 'notifications', `${type}_${commentId}_${to}`), {
+  type, commentId, from, to, appId: 'alice_bob', fromName: from, text: 'Тест', createdAt: serverTimestamp(), read: false,
+});
+await ok('отключить уведомления лички', updateDoc(doc(bob, 'chats', 'alice_bob'), { 'muted.bob': true }));
+await no('в тихом чате уведомление не создаётся', taskNote(alice, 'task', 'task', 'alice', 'bob'));
+await ok('включить уведомления лички', updateDoc(doc(bob, 'chats', 'alice_bob'), { 'muted.bob': false }));
+await ok('уведомление о задаче', taskNote(alice, 'task', 'task', 'alice', 'bob'));
+await no('повтор уведомления', taskNote(alice, 'task', 'task', 'alice', 'bob'));
+await no('нельзя уведомить постороннего', taskNote(alice, 'task', 'task', 'alice', 'adm'));
+await no('нельзя уведомлять о чужой задаче', taskNote(bob, 'task', 'task', 'bob', 'alice'));
 await ok('собеседник читает задачи', getDocs(collection(bob, 'chats', 'alice_bob', 'tasks')));
 await ok('собеседник отмечает задачу', updateDoc(taskRef(bob, 'alice_bob'), { done: true }));
 assert.equal((await getDoc(taskRef(alice, 'alice_bob'))).data().done, true);
@@ -114,6 +137,7 @@ await no('текст задачи ограничен', setDoc(taskRef(alice, 'al
   const file = (size, parts) => ({ kind: 'file', taskId, from: 'alice', name: 'test.txt', size, parts, createdAt: serverTimestamp() });
   const multiline = 'Что сделал\n- Создал [файл запуска]\n- Проверил чат с телефона';
   await ok('участник оставляет многострочный комментарий', setDoc(entry(bob, 'comment'), comment('bob', multiline)));
+  await ok('уведомление о комментарии к задаче', taskNote(bob, 'tcomment', 'comment', 'bob', 'alice'));
   await ok('автор меняет комментарий', updateDoc(entry(bob, 'comment'), { text: multiline + '\n- Добавил скриншот', editedAt: serverTimestamp() }));
   const saved = (await getDoc(entry(alice, 'comment'))).data();
   assert.equal(saved.text, multiline + '\n- Добавил скриншот');
@@ -463,6 +487,8 @@ await no('модератор не трогает другого модерато
 await ok('админ банит модератора', ban(admin, 'alice'));
 await ok('админ снимает модератора', deleteDoc(doc(admin, 'mods', 'bob')));
 await no('бывший модератор больше не банит', ban(bob, 'carol'));
+
+await ok('админ снимает бан перед следующими тестами', deleteDoc(doc(admin, 'bans', 'alice')));
 
 // День рождения в users/<uid>: видит и меняет только владелец.
 await ok('свой день рождения', setDoc(doc(alice, 'users', 'alice'), { birthday: '2001-11-10' }, { merge: true }));

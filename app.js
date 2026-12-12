@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=115';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=111';
+import { EN, TERMS } from './i18n.js?v=116';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=113';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -785,6 +785,7 @@ const social = setupSocial({
   notify: (...args) => notify(...args),
   drawInboxCount: () => drawInboxCount(),
   drawRail: () => drawRail(),
+  setAppLikes: (id, n) => { likes[id] = n; },
   onAppLike: (id, d) => { likes[id] = (likes[id] || 0) + d; },
 });
 
@@ -1153,7 +1154,10 @@ const authorText = a => {
 };
 const authorLine = a => (authorText(a) ? `<p class="author">${authorText(a)}</p>` : '');
 
-const card = a => `
+const card = a => {
+  const hint = cardHints.get(a.id);
+  const count = downloads[a.id] ?? hint?.n;
+  return `
   <article class="card">
     <div class="card-head">
       <img src="${icon(a)}" alt="">
@@ -1161,17 +1165,18 @@ const card = a => `
       ${a.community ? `<span class="tag">${T('Сообщество')}</span>` : ''}
       ${platform(a)}
     </div>
-    ${authorLine(a)}
+    ${authorLine(a) || (hint?.name ? `<p class="author">${T('Автор: {name}', { name: esc(hint.name) })}</p>` : '')}
     <p>${esc(tr(a, 'desc'))}</p>
     <div class="card-foot">
       ${a.community ? social.likeBox(a.id, likes[a.id]) : ''}
       <a class="link" href="#app/${esc(a.id)}" aria-label="${T('Подробнее о {name}', { name: esc(nm(a)) })}">${T('Подробнее')}</a>
       ${siteLink(a)}
       ${editLink('apps', a)}
-      <div class="card-act">${downloads[a.id] ? `<span class="card-dls" role="img" title="${dlText(downloads[a.id])}" aria-label="${dlText(downloads[a.id])}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v12M7 12l5 5 5-5M5 20h14"/></svg>${downloads[a.id].toLocaleString(lang === 'en' ? 'en' : 'ru')}</span>` : ''}
+      <div class="card-act">${count ? `<span class="card-dls" role="img" title="${dlText(count)}" aria-label="${dlText(count)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v12M7 12l5 5 5-5M5 20h14"/></svg>${count.toLocaleString(lang === 'en' ? 'en' : 'ru')}</span>` : ''}
       ${webOnly(a) ? webButton(a) : isAndroid && a.androidFile ? androidButton(a) : isLinux && a.linuxFile ? linuxButton(a) : isMac && a.macInstall ? macButton(a) : isMac && a.webApp ? webButton(a) : download(a)}</div>
     </div>
   </article>`;
+};
 
 const review = a => {
   const id = youtubeId(a.review);
@@ -1555,6 +1560,7 @@ function notify(type, commentId, to, appId, text = '') {
   const ref = type === 'like' ? fs.doc(col, `like_${commentId}_${user.uid}`)
     : type === 'follow' ? fs.doc(col, `follow_${user.uid}_${to}`)
     : type === 'mention' ? fs.doc(col, `mention_${commentId || appId}_${to}`)
+    : type === 'task' || type === 'tcomment' ? fs.doc(col, `${type}_${commentId}_${to}`)
     : fs.doc(col);
   fs.setDoc(ref, {
     to,
@@ -1669,6 +1675,8 @@ const noteTitle = n => {
     everyone: '{name} отметил(а) всех в посте',
     bday: 'Завтра день рождения у {name}',
     mention: 'Упоминание от {name}',
+    task: '{name} добавил(а) задачу',
+    tcomment: '{name} прокомментировал(а) задачу',
     mod: n.appId ? 'Админ одобрил вашу программу' : 'Админ отклонил вашу программу',
     premium: n.from === 'yookassa' ? 'Оплата прошла: Яйца Prime' : '{name} подарил(а) вам Яйца Prime',
   }[n.type] || 'Ответ от {name}';
@@ -1679,7 +1687,9 @@ const noteTitle = n => {
 };
 
 // fromName и text пишут посетители: только через esc.
-const noteHref = n => ({
+// Задача или комментарий к ней: appId — чат. В личке id чата состоит из двух uid, иначе это группа.
+const taskHref = n => `${n.appId.split('_').includes(n.from) ? `#dm/${esc(n.from)}` : `#group/${esc(n.appId)}`}/${n.type === 'task' ? 't' : 'c'}.${esc(n.commentId)}`;
+const noteHref = n => n.type === 'task' || n.type === 'tcomment' ? taskHref(n) : ({
   follow: `#uid/${esc(n.from)}`,
   bday: `#uid/${esc(n.from)}`,
   treply: `#post/${esc(n.appId)}/${esc(n.commentId)}`,
@@ -2262,6 +2272,7 @@ async function saveSeller(form) {
   if (data.inn && !/^\d{12}$/.test(data.inn)) return say(T('ИНН самозанятого — 12 цифр.'));
   await fs.setDoc(fs.doc(db, 'site', 'seller'), data);
   SELLER = data;
+  sellerRequest = null;
   say(T('Реквизиты сохранены. Они уже на страницах Prime и оферты.'), true);
 }
 const PLANS = [['month', 99, 'на месяц'], ['year', 790, 'на год'], ['y3', 1990, 'на 3 года']];
@@ -2475,7 +2486,20 @@ function perks() {
   ];
 }
 
+// Реквизиты нужны только на двух страницах. Один запрос на обе, даже при быстрых переходах.
+let sellerRequest;
+function loadSeller() {
+  if (!db || sellerRequest) return;
+  const previous = SELLER;
+  sellerRequest = fs.getDoc(fs.doc(db, 'site', 'seller')).then(d => {
+    if (!d.exists() || previous !== SELLER) return;
+    SELLER = { ...SELLER, ...d.data() };
+    if (['premium', 'offer'].includes(route().name)) render();
+  }).catch(e => { sellerRequest = null; console.error(e); });
+}
+
 function renderPremium() {
+  loadSeller();
   const list = perks();
   view.innerHTML = `
     <section class="section panel prem-page">
@@ -2559,6 +2583,7 @@ document.addEventListener('click', e => {
 
 // Оферта — юридический документ, только по-русски.
 function renderOffer() {
+  loadSeller();
   const s = (t, ...p) => `<h2>${t}</h2>${p.map(x => `<p>${x}</p>`).join('')}`;
   const prices = PLANS.map(([, rub, label]) => `${label} — ${rub} ₽`).join('; ');
   view.innerHTML = `
@@ -2607,15 +2632,54 @@ function merge(base, snap) {
   return [...items.values()].filter(a => !a.deleted);
 }
 
+// Только подписи и счётчики стартовых карточек. Не подмешиваем снимок
+// в каталог установщиков, профили, форму редактирования или рейтинг.
+let cardHints = new Map();
+function catalogCache(write) {
+  try {
+    const open = indexedDB.open('yaytsa-public-cards', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('cards');
+    open.onsuccess = () => {
+      const cache = open.result;
+      try {
+        const store = cache.transaction('cards', write ? 'readwrite' : 'readonly').objectStore('cards');
+        if (write) {
+          store.put(write, 'latest');
+          return;
+        }
+        const read = store.get('latest');
+        read.onsuccess = () => {
+          const data = read.result;
+          if (!data || apps !== APPS || contentState !== 'loading') return;
+          const age = Date.now() - data.at;
+          if (!(age >= 0 && age < 3600000) || !Array.isArray(data.cards)) return;
+          for (const row of data.cards) {
+            if (typeof row?.name === 'string' && Number.isSafeInteger(row.n) && row.n >= 0) cardHints.set(row.id, row);
+          }
+          if (cardHints.size && route().name === 'apps' && cat === 'all' && !search.value && !view.contains(document.activeElement)) renderApps();
+        };
+      } finally { cache.close(); }
+    };
+  } catch { /* Хранилище необязательно, в том числе в приватном режиме. */ }
+}
+
 async function loadContent() {
-  const [a, p, people] = await Promise.all(['apps', 'projects', 'authors'].map(c => fs.getDocs(fs.collection(db, c))));
+  const read = name => fs.getDocs(fs.collection(db, name));
+  const [a, p, people] = await Promise.all([
+    read('apps'), read('projects'), read('authors'), loadDownloads(), loadLikes(),
+  ]);
+  cardHints.clear();
   apps = merge(APPS, a);
   sendCatalog();
   projects = merge(PROJECTS, p);
   people.forEach(d => { authors[d.id] = d.data(); });
-  fs.getDoc(fs.doc(db, 'site', 'seller')).then(d => { if (d.exists()) { SELLER = { ...SELLER, ...d.data() }; if (['premium', 'offer'].includes(route().name)) render(); } }).catch(console.error);
-  await Promise.all([social.loadPeople(apps.flatMap(authorUids)), loadDownloads(), loadLikes()]);
+  await social.loadPeople(apps.flatMap(authorUids));
   contentState = 'ready';
+  if (!a.metadata.fromCache && !people.metadata.fromCache) {
+    const cards = APPS.filter(base => apps.some(a => a.id === base.id && a.authorUid === base.authorUid))
+      .map(a => ({ id: a.id, n: downloads[a.id] || 0, name: authorName(a) || '' }));
+    catalogCache({ at: Date.now(), cards });
+  }
 }
 
 // Лайки программ сообщества: applikes/<id программы> = { n }. Свой лайк — votes/a_<id>_<uid>, как у постов.
@@ -3362,20 +3426,30 @@ async function initFirebase() {
     const app = initializeApp(FIREBASE);
     auth = fb.getAuth(app);
     db = fs.getFirestore(app);
+    if (['premium', 'offer'].includes(route().name)) loadSeller();
     auth.languageCode = lang;
     countVisit();
     contentReady = loadContent()
       .catch(e => { console.error(e); contentState = 'failed'; }) // каталог останется стартовым
-      .then(render);
+      .then(() => {
+        // Каталог не влияет на переписку. Повторный render сбрасывал открытую комнату.
+        if (route().name !== 'chat') render();
+      });
+    let authRevision = 0;
     fb.onAuthStateChanged(auth, async u => {
-      [realAdmin, profile] = await Promise.all([checkAdmin(u), loadProfile(u), u && social.loadRoles([u.uid], true)]);
+      const revision = ++authRevision;
+      const account = await Promise.all([checkAdmin(u), loadProfile(u), u && social.loadRoles([u.uid], true)]);
+      if (revision !== authRevision) return;
+      [realAdmin, profile] = account;
       isMod = !!u && social.isModUid(u.uid);
       drawBanBar(u);
       isAdmin = realAdmin && savedAdminView();
       user = u;
       quietUntil = Date.now() + 4000;
-      authState = 'ready';
+      authState = 'loading';
       await social.onUser(u);
+      if (revision !== authRevision) return;
+      authState = 'ready';
       if (u) syncSeenBroadcasts();
       watchNotifications(u);
       remindBirthdays(u).catch(console.error);
@@ -3430,6 +3504,7 @@ function render() {
     else a.removeAttribute('aria-current');
   });
   if (r.social) { social.render(r); return; } // заголовок вкладки social.js ставит сам, когда загрузит данные
+  social.cancelPendingRender();
   if (r.name === 'account') renderAccount();
   else if (r.name === 'timer-login') renderTimerLogin(r);
   else if (r.name === 'app-login') renderAppLogin(r);
@@ -3836,6 +3911,7 @@ const topBar = document.querySelector('.top');
 // Точная высота, не округлённая offsetHeight: иначе липкие колонки сдвигаются на доли пикселя.
 new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', `${topBar.getBoundingClientRect().height}px`)).observe(topBar);
 
+catalogCache();
 applyStaticText();
 drawCookieBar();
 animateView();

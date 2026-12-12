@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
-  "url": "https://github.com/fggtf24-cyber/yaytsa-cloud-android/releases/download/v1.5/YaytsaCloud.apk",
-  "notes": "Уведомления о Яйца Prime: правильный заголовок и срок, нажатие открывает профиль"
+  "versionCode": 7,
+  "versionName": "1.6",
+  "url": "https://github.com/fggtf24-cyber/yaytsa-cloud-android/releases/download/v1.6/YaytsaCloud.apk",
+  "notes": "Уведомления о задачах и комментариях открывают нужную задачу в личном или групповом чате."
 }
