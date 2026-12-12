@@ -401,7 +401,16 @@ export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscrib
           row.querySelector('time').textContent = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' }).format(time);
         }
         if (entry.editedAt) row.querySelector('time').textContent += ` · ${T('изменено')}`;
-        row.querySelector('p').textContent = entry.text;
+        // Простая разметка без HTML. В редактор передаём исходный текст.
+        const body = row.querySelector('p');
+        let offset = 0;
+        for (const match of entry.text.matchAll(/\*\*([^*\n]+)\*\*|`([^`\n]+)`/g)) {
+          const part = document.createElement(match[1] ? 'strong' : 'code');
+          part.textContent = match[1] || match[2];
+          body.append(entry.text.slice(offset, match.index), part);
+          offset = match.index + match[0].length;
+        }
+        body.append(entry.text.slice(offset));
         if (entry.from === uid) {
           row.tabIndex = 0;
           row.setAttribute('aria-haspopup', 'menu');

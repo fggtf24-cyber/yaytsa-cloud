@@ -1198,23 +1198,33 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-room { background: var(--card2); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
 .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content) {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--sub) 44%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--sub) var(--scroll-opacity, 44%), transparent) transparent;
 }
 @supports selector(::-webkit-scrollbar) {
   .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content) {
     scrollbar-width: auto;
     scrollbar-color: auto;
   }
-  .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content)::-webkit-scrollbar { width: 8px; }
+  .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content)::-webkit-scrollbar { width: var(--scroll-width, 8px); }
   .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content)::-webkit-scrollbar-track { background: transparent; }
   .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content)::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--sub) 44%, transparent);
-    border: 2px solid transparent;
+    background: color-mix(in srgb, var(--sub) var(--scroll-opacity, 44%), transparent);
+    border: var(--scroll-inset, 2px) solid transparent;
     background-clip: padding-box;
     border-radius: 8px;
   }
   .r-chat :is(.r-msgs, #chat-items, .r-tasks-body, .r-task-content)::-webkit-scrollbar-button { display: none; }
+  .r-chat :is(.r-tasks-body, .r-task-content)::-webkit-scrollbar-track { margin-block: 6px; background: var(--task-track, transparent); }
+  .r-chat :is(.r-tasks-body, .r-task-content)::-webkit-scrollbar-thumb:hover {
+    background-color: var(--task-drag, color-mix(in srgb, var(--sub) 70%, transparent));
+  }
 }
+.r-tasks {
+  --scroll-width: 11px;
+  --scroll-inset: 4px;
+  --scroll-opacity: 24%;
+}
+.r-tasks :is(.r-tasks-body, .r-task-content):is(:hover, :focus-within) { --scroll-opacity: 43%; }
 .r-tasks {
   display: flex;
   flex-direction: column;
@@ -1228,13 +1238,13 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
   border-radius: 20px;
 }
 .r-room-head .r-tasks-toggle, .r-tasks-head .r-tasks-back, .r-proj-back { display: none; }
-.r-tasks.in-project .r-proj-back { display: inline-flex; flex: none; margin-left: -6px; }
+.r-tasks.in-project .r-proj-back { display: inline-flex; }
 .r-tasks.in-project :is(.r-tasks-back, .r-tasks-icon) { display: none !important; }
-.r-tasks-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.r-tasks-head { display: flex; min-height: 32px; align-items: center; gap: 10px; margin-bottom: 14px; }
 .r-tasks-title { min-width: 0; display: grid; }
 .r-tasks-title small { display: none; color: var(--sub); font-size: 11px; font-weight: 600; line-height: 1.2; }
 .r-tasks.in-project .r-tasks-title small { display: block; }
-.r-tasks-head h2 { margin: 0; font-size: 15px; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-tasks-head h2 { margin: 0; font-size: 15px; line-height: 1.2; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-tasks-icon {
   display: grid;
   width: 32px;
@@ -1280,7 +1290,7 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-tasks-status:empty { display: none; }
 .r-tasks-progress { height: 6px; margin-top: 14px; border-radius: 99px; background: var(--fill); overflow: hidden; }
 .r-tasks-progress i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .35s ease; }
-.r-tasks-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 6px -4px 0; padding: 0 4px 2px; }
+.r-tasks-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 6px -14px 0 -4px; padding: 0 6px 2px 4px; scrollbar-gutter: stable; }
 .r-tasks-list { margin: 0; padding: 0; list-style: none; }
 .r-tasks-list:empty, .r-proj-list:empty { display: none; }
 /* Проекты: значок с первой буквой и полоска прогресса */
@@ -1413,7 +1423,7 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
 }
 .r-task-open span { min-width: 0; }
 .r-task-open svg { flex: none; margin-top: 2px; color: var(--sub); }
-.r-task-detail .r-tasks-head { margin: -4px 0 8px -6px; color: var(--sub); }
+.r-task-detail .r-tasks-head { margin-bottom: 8px; color: var(--sub); }
 .r-task-detail .r-tasks-head button { flex: none; }
 .r-task-crumb { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
 .r-task-comments li.r-task-target { box-shadow: inset 3px 0 var(--link); scroll-margin-block: 10px; }
@@ -1426,7 +1436,7 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
   .r-tasks-list label { width: 40px; height: 44px; margin-left: -6px; }
   .r-tasks-archive summary { min-height: 44px; }
 }
-.r-task-content { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 2px 3px 4px; }
+.r-task-content { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; margin-right: -14px; padding: 2px 6px 4px 3px; scrollbar-gutter: stable; }
 .r-task-content h3 { margin: 0 0 14px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
 .r-task-content h4 { margin: 0; font-size: 13px; font-weight: 700; }
 .r-task-section { border-top: 1px solid var(--rule); padding: 11px 0; }
@@ -1443,11 +1453,12 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
 .r-task-file span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .r-task-file small, .r-task-comments time, .r-task-empty, .r-task-feedback { color: var(--sub); font-size: 11px; }
 .r-task-file small { flex: none; }
-.r-task-comments li:not(.r-task-empty) { border-radius: 9px; padding: 8px; background: var(--fill); min-width: 0; }
+.r-task-comments li:not(.r-task-empty) { border-radius: 11px; padding: 10px 12px 12px; background: var(--fill); min-width: 0; }
 .r-task-comments header { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
 .r-task-comments b { flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
-.r-task-comments time { text-align: right; }
-.r-task-comments p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.r-task-comments time { text-align: right; font-variant-numeric: tabular-nums; }
+.r-task-comments p { margin: 7px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; }
+.r-task-comments code { font: .93em/1.5 Consolas, monospace; background: var(--bg); padding: 1px 3px; border-radius: 4px; }
 .r-task-comments [aria-haspopup="menu"] { -webkit-touch-callout: none; }
 .r-task-feedback { flex: none; padding: 5px 3px; }
 .r-task-comment {
@@ -1465,14 +1476,24 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
   width: 100%; min-width: 0; min-block-size: 36px; max-block-size: clamp(36px, 38dvh, 9lh);
   resize: none; overscroll-behavior: contain; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent;
   field-sizing: content; border: 0; outline: 0; background: transparent;
-  color: var(--text); font: inherit; font-size: 13px; padding: 4px 3px 3px 6px;
+  color: var(--text); font: inherit; font-size: 14px; padding: 4px 3px 3px 6px;
 }
 .r-task-comment .r-send { flex: none; width: 29px; height: 29px; margin: 1px; }
 .r-task-comment .r-send svg { width: 15px; height: 15px; }
 .r-task-detail button:disabled { opacity: .56; }
 @media (min-width: 1081px) {
-  .r-chat.has-tasks { max-width: 1440px; grid-template-columns: minmax(210px, 23%) minmax(0, 1fr) clamp(242px, 21vw, 292px); }
-  .r-tasks:has(.r-task-detail:not([hidden])) { block-size: min(31rem, calc(100dvh - var(--top-h) - 48px)); }
+  /* Выносим нативный ползунок в свободное поле справа от карточки. */
+  .r-tasks :is(.r-tasks-body, .r-task-content) {
+    margin-right: -32px;
+    padding-right: 24px;
+    --scroll-opacity: 34%;
+  }
+  .r-tasks {
+    --task-track: linear-gradient(var(--rule), var(--rule)) center / 1px 100% no-repeat;
+  }
+  .r-tasks :is(.r-tasks-body, .r-task-content)::-webkit-scrollbar-thumb:active { --task-drag: var(--link); }
+  .r-chat.has-tasks { max-width: 1440px; grid-template-columns: minmax(210px, 23%) minmax(0, 1fr) clamp(258px, 24vw, 348px); }
+  .r-tasks:has(.r-task-detail:not([hidden])) { block-size: min(39rem, calc(100dvh - var(--top-h) - 48px)); }
 }
 @media (max-width: 1080px) {
   .r-room-head .r-tasks-toggle, .r-tasks-head .r-tasks-back { display: inline-flex; flex: none; }
