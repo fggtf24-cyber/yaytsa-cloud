@@ -108,6 +108,12 @@ await ok('задача в существующем чате', setDoc(taskRef(ali
   await no('нельзя подделать дату архива', updateDoc(task, { done: true, doneAt: new Date(0) }));
   await ok('архив', updateDoc(task, { done: true, doneAt: serverTimestamp() }));
   await ok('собеседник меняет название проекта', updateDoc(project(bob), { name: 'Релиз' }));
+  assert.equal((await getDoc(project(alice))).data().finished, undefined);
+  await ok('участник завершает проект вручную', updateDoc(project(bob), { finished: true }));
+  await no('посторонний не открывает проект', updateDoc(project(admin), { finished: false }));
+  await no('статус проекта только логический', updateDoc(project(alice), { finished: 'yes' }));
+  await no('завершение не меняет автора', updateDoc(project(bob), { finished: false, from: 'bob' }));
+  await ok('автор возвращает проект в работу', updateDoc(project(alice), { finished: false }));
   await no('пустое название проекта', updateDoc(project(bob), { name: '   ' }));
   await no('слишком длинное название проекта', updateDoc(project(alice), { name: 'x'.repeat(81) }));
   await no('нельзя изменить автора проекта', updateDoc(project(bob), { name: 'Релиз', from: 'bob' }));

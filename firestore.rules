@@ -823,6 +823,10 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
           && str(request.resource.data.name, 1, 80)
           && request.resource.data.name.matches('.*[^[:space:]].*');
+        allow update: if signedIn() && !restricted()
+          && canWriteTask(get(/databases/$(database)/documents/chats/$(id)).data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['finished'])
+          && request.resource.data.finished is bool;
         allow delete: if signedIn()
           && get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid;
       }

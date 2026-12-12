@@ -21,6 +21,8 @@ export const EN = {
   'Все задачи выполнены': 'All tasks done',
   'Новый проект': 'New project',
   'Создать проект': 'Create project',
+  'Завершить проект': 'Finish project',
+  'Вернуть в работу': 'Reopen project',
   'Завершённые проекты': 'Finished projects',
   'Архив': 'Archive',
   'Проектов пока нет. Создайте первый — например, «Сайт» или «Переезд».': 'No projects yet. Create the first one, like “Website” or “Moving”.',

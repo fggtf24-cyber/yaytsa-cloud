@@ -223,7 +223,7 @@ export function chatTasksPanel(T, canAdd = true) {
   </aside>`;
 }
 
-export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProject, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
+export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProject, setProjectFinished, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
   const panel = chat.querySelector('.r-tasks');
   const opener = chat.querySelector('.r-tasks-toggle');
   const back = panel.querySelector('.r-tasks-back');
@@ -673,6 +673,12 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProjec
           const name = await projectInput(project.name);
           if (name && name !== project.name) await renameProject(project.id, name);
         });
+        if (setProjectFinished) {
+          const finished = project.finished === true;
+          actionItem(popup, finished ? ICON.back : ICON.check,
+            T(finished ? 'Вернуть в работу' : 'Завершить проект'),
+            () => setProjectFinished(project.id, !finished));
+        }
       }));
     }
     row.append(button);
@@ -707,15 +713,15 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProjec
       formButton.title = formButton.getAttribute('aria-label');
     }
     if (!inProject) {
-      // Проекты. Выполненные целиком уходят в «Завершённые», новая задача вернёт проект в работу.
+      // У старых проектов нет поля finished. Они активны до ручного завершения.
       const cards = [...projects];
       if (byProject.get('')?.length) cards.unshift({ id: '', name: T('Без проекта') });
-      const finished = cards.filter(p => (byProject.get(p.id) || []).length && byProject.get(p.id).every(task => task.done));
-      const open = cards.filter(p => !finished.includes(p));
+      const finished = cards.filter(p => p.finished === true);
+      const open = cards.filter(p => p.finished !== true);
       projectList.replaceChildren(...open.map(p => projectRow(p, byProject.get(p.id) || [])));
       list.replaceChildren();
       archiveList.className = 'r-proj-list';
-      archiveList.replaceChildren(...finished.map(p => projectRow(p, byProject.get(p.id))));
+      archiveList.replaceChildren(...finished.map(p => projectRow(p, byProject.get(p.id) || [])));
       archive.hidden = !finished.length;
       archive.querySelector('summary span').textContent = T('Завершённые проекты');
       archive.querySelector('summary b').textContent = finished.length;
@@ -756,11 +762,19 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProjec
     }
   };
   const paint = (tasks, message) => {
+    // Подтверждение серверного времени создания не должно закрывать открытое меню.
+    if (tasksMessage === (message || '') && items.length === tasks.length && tasks.every((task, i) => {
+      const prev = items[i];
+      return task.id === prev.id && task.text === prev.text && task.project === prev.project
+        && task.done === prev.done && task.doneAt?.toMillis?.() === prev.doneAt?.toMillis?.();
+    })) return;
     items = tasks;
     tasksMessage = message || '';
     draw();
   };
   const paintProjects = list => {
+    if (projectsLoaded && list.length === projects.length && list.every((p, i) =>
+      p.id === projects[i].id && p.name === projects[i].name && p.finished === projects[i].finished)) return;
     projects = list;
     projectsLoaded = true;
     draw();
@@ -3150,6 +3164,7 @@ export function setupSocial(ctx) {
         await create(task, { text, done: false, from: uid, createdAt: F().serverTimestamp(), ...(project ? { project } : {}) });
         notifyMembers('task', task.id, text);
       },
+      setProjectFinished: (project, finished) => F().updateDoc(ref('chats', id, 'projects', project), { finished }),
       renameProject: (project, name) => F().updateDoc(ref('chats', id, 'projects', project), { name }),
       moveTask: async (task, projectId, name) => {
         const batch = F().writeBatch(ctx.db);
