@@ -818,6 +818,11 @@ service cloud.firestore {
           && str(request.resource.data.name, 1, 80)
           && request.resource.data.from == request.auth.uid
           && request.resource.data.createdAt == request.time;
+        allow update: if signedIn() && !restricted()
+          && canWriteTask(get(/databases/$(database)/documents/chats/$(id)).data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && str(request.resource.data.name, 1, 80)
+          && request.resource.data.name.matches('.*[^[:space:]].*');
         allow delete: if signedIn()
           && get(/databases/$(database)/documents/chats/$(id)).data.get('owner', '') == request.auth.uid;
       }
@@ -832,6 +837,13 @@ service cloud.firestore {
           && request.resource.data.done == false
           && request.resource.data.from == request.auth.uid
           && request.resource.data.createdAt == request.time
+          && (!('project' in request.resource.data)
+            || (request.resource.data.project is string && request.resource.data.project.matches('^[A-Za-z0-9_-]{1,128}$')
+              && existsAfter(/databases/$(database)/documents/chats/$(id)/projects/$(request.resource.data.project))));
+        // Перенос не затрагивает автора, выполнение, комментарии и вложения.
+        allow update: if signedIn() && !restricted()
+          && canWriteTask(get(/databases/$(database)/documents/chats/$(id)).data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['project'])
           && (!('project' in request.resource.data)
             || (request.resource.data.project is string && request.resource.data.project.matches('^[A-Za-z0-9_-]{1,128}$')
               && existsAfter(/databases/$(database)/documents/chats/$(id)/projects/$(request.resource.data.project))));

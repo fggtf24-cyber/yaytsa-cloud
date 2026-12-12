@@ -1966,7 +1966,10 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .r-ctx-item:hover, .r-ctx-item:focus-visible { background: var(--pill); }
 .r-ctx-item svg { color: var(--sub); flex: none; }
 .r-ctx-item.danger, .r-ctx-item.danger svg { color: #FF6B6B; }
-.r-task-context .r-ctx { animation-delay: 0s; }
+.r-task-context .r-ctx { animation-delay: 0s; max-height: min(60dvh, 360px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.r-task-context .r-ctx-item { flex: none; }
+.r-task-context .r-ctx-item span { min-width: 0; overflow-wrap: anywhere; }
+.r-tasks-body button[aria-haspopup="menu"] { -webkit-touch-callout: none; user-select: none; }
 /* Цитата в ответе */
 .r-quote { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; margin: 2px 0 4px; padding: 3px 8px; border: 0; border-left: 3px solid var(--link); border-radius: 4px; background: rgba(255, 255, 255, .08); color: inherit; text-align: left; font-size: 13px; cursor: pointer; }
 .r-msg.mine .r-quote { border-left-color: #fff; background: rgba(255, 255, 255, .16); }

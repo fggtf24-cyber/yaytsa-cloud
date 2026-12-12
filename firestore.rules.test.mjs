@@ -107,6 +107,24 @@ await ok('задача в существующем чате', setDoc(taskRef(ali
   await ok('новая задача проекта', setDoc(task, { ...taskData('bob'), project: 'first' }));
   await no('нельзя подделать дату архива', updateDoc(task, { done: true, doneAt: new Date(0) }));
   await ok('архив', updateDoc(task, { done: true, doneAt: serverTimestamp() }));
+  await ok('собеседник меняет название проекта', updateDoc(project(bob), { name: 'Релиз' }));
+  await no('пустое название проекта', updateDoc(project(bob), { name: '   ' }));
+  await no('слишком длинное название проекта', updateDoc(project(alice), { name: 'x'.repeat(81) }));
+  await no('нельзя изменить автора проекта', updateDoc(project(bob), { name: 'Релиз', from: 'bob' }));
+  await no('посторонний не переименует проект', updateDoc(project(admin), { name: 'Другой' }));
+  await no('перенос в неизвестный проект', updateDoc(task, { project: 'unknown' }));
+  await no('при переносе нельзя менять текст', updateDoc(task, { project: deleteField(), text: 'Другой' }));
+  await no('посторонний не переносит задачу', updateDoc(taskRef(admin, 'alice_bob', 'nested'), { project: deleteField() }));
+  await ok('убрать из проекта', updateDoc(task, { project: deleteField() }));
+  const move = writeBatch(alice);
+  move.set(doc(alice, 'chats', 'alice_bob', 'projects', 'second'), data);
+  move.update(taskRef(alice, 'alice_bob', 'nested'), { project: 'second' });
+  await ok('новый проект и перенос чужой задачи одной записью', move.commit());
+  const moved = (await getDoc(task)).data();
+  assert.equal(moved.project, 'second');
+  assert.equal(moved.done, true);
+  assert.ok(moved.doneAt);
+  await ok('перенос в существующий проект', updateDoc(task, { project: 'first' }));
   await ok('возврат из архива', updateDoc(task, { done: false, doneAt: deleteField() }));
 }
 const taskNote = (db, type, commentId, from, to) => setDoc(doc(db, 'notifications', `${type}_${commentId}_${to}`), {

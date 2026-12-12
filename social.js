@@ -90,6 +90,7 @@ const ICON = {
   bell: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" stroke-linecap="round"/></svg>',
   muted: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4M4 4l16 16" stroke-linecap="round"/></svg>',
   trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" stroke-linejoin="round"/></svg>',
+  folder: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>',
   tasks: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 2.5 2.5L16 9"/></svg>',
   clip: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9"/></svg>',
   file: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h5"/></svg>',
@@ -222,7 +223,7 @@ export function chatTasksPanel(T, canAdd = true) {
   </aside>`;
 }
 
-export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
+export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProject, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
   const panel = chat.querySelector('.r-tasks');
   const opener = chat.querySelector('.r-tasks-toggle');
   const back = panel.querySelector('.r-tasks-back');
@@ -288,17 +289,14 @@ export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscrib
     if (['unavailable', 'deadline-exceeded'].includes(error?.code)) return T('Связь с сервером прервалась. Попробуйте ещё раз.');
     return T('Не удалось сохранить комментарий. Текст остался в поле.');
   };
-  const openActions = (entry, row, at = row) => {
+  const showActions = (row, at, title, fill) => {
     if (actionsFor === row) return;
     dismissActions?.();
     const popup = document.createElement('div');
     popup.className = 'r-react-pick r-task-context';
     popup.setAttribute('role', 'menu');
-    popup.setAttribute('aria-label', T('Действия с комментарием'));
-    popup.innerHTML = `<div class="r-ctx">
-      ${commentForm ? chatMenuItem(ICON.edit, T('Изменить'), 'data-edit') : ''}
-      ${chatMenuItem(ICON.trash, T('Удалить'), 'data-remove', true)}
-    </div>`;
+    popup.setAttribute('aria-label', title);
+    fill(popup);
     const controller = new AbortController();
     const { signal } = controller;
     dismissActions = restore => {
@@ -311,7 +309,7 @@ export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscrib
     document.addEventListener('pointerdown', event => {
       if (!popup.contains(event.target)) dismissActions?.();
     }, { signal });
-    document.addEventListener('scroll', () => dismissActions?.(), { capture: true, signal });
+    document.addEventListener('scroll', e => { if (!popup.contains(e.target)) dismissActions?.(); }, { capture: true, signal });
     window.addEventListener('resize', () => dismissActions?.(), { signal });
     popup.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
@@ -327,8 +325,19 @@ export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscrib
       event.preventDefault();
       const buttons = Array.from(popup.querySelectorAll('button'));
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      buttons.at((buttons.indexOf(document.activeElement) + step) % buttons.length).focus({ preventScroll: true });
+      const next = buttons.at((buttons.indexOf(document.activeElement) + step) % buttons.length);
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: 'nearest' });
     });
+    actionsFor = row;
+    document.body.append(popup);
+    placeChatMenu(popup, at);
+  };
+  const openActions = (entry, row, at = row) => showActions(row, at, T('Действия с комментарием'), popup => {
+    popup.innerHTML = `<div class="r-ctx">
+      ${commentForm ? chatMenuItem(ICON.edit, T('Изменить'), 'data-edit') : ''}
+      ${chatMenuItem(ICON.trash, T('Удалить'), 'data-remove', true)}
+    </div>`;
     popup.querySelector('[data-edit]')?.addEventListener('click', () => {
       dismissActions?.();
       if (commentInput.readOnly) return;
@@ -349,9 +358,58 @@ export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscrib
           ? T('Нет доступа к комментариям этой задачи.') : T('Не удалось удалить комментарий.'));
       }
     };
-    actionsFor = row;
-    document.body.append(popup);
-    placeChatMenu(popup, at);
+  });
+
+  // Все три меню используют одинаковые отступы, позиционирование и управление с клавиатуры.
+  const bindActions = (row, button, open) => {
+    button.setAttribute('aria-haspopup', 'menu');
+    button.setAttribute('aria-keyshortcuts', 'Shift+F10 ContextMenu');
+    bindChatContextMenu(row, () => button, (_, at) => open(at));
+    row.addEventListener('keydown', event => {
+      if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+      event.preventDefault();
+      open(button);
+    });
+    row.addEventListener('touchend', event => {
+      if (actionsFor === button && event.cancelable) event.preventDefault();
+    }, { passive: false });
+    row.addEventListener('click', event => {
+      if (actionsFor === button) { event.preventDefault(); event.stopPropagation(); }
+    }, true);
+  };
+  const actionItem = (popup, icon, label, run) => {
+    const menu = popup.querySelector('.r-ctx') || popup.appendChild(document.createElement('div'));
+    menu.className = 'r-ctx';
+    menu.insertAdjacentHTML('beforeend', chatMenuItem(icon, '', ''));
+    const button = menu.lastElementChild;
+    button.querySelector('span').textContent = label;
+    button.onclick = async () => {
+      dismissActions?.(true);
+      try { await run(); } catch (error) { fail(error); }
+    };
+  };
+  const projectInput = async (value = '') => {
+    const name = await askDialog(T, {
+      title: T(value ? 'Переименовать проект' : 'Новый проект'), input: true, value,
+      placeholder: T('Название проекта'), maxLength: 80, ok: value ? 'Сохранить' : 'Создать проект',
+    });
+    return panel.isConnected && name?.trim();
+  };
+  const taskActions = (button, task, at) => {
+    const title = T(task.project ? 'Перенести в проект' : 'Добавить в проект');
+    showActions(button, at, title, popup => {
+      actionItem(popup, ICON.folder, title, () => showActions(button, at, T('Выберите проект'), picker => {
+        for (const project of projects) {
+          if (project.id === task.project) continue;
+          actionItem(picker, ICON.folder, project.name, () => moveTask(task.id, project.id));
+        }
+        actionItem(picker, ICON.plus, T('Новый проект'), async () => {
+          const name = await projectInput();
+          if (name) await moveTask(task.id, null, name);
+        });
+      }));
+      if (task.project) actionItem(popup, ICON.back, T('Убрать из проекта'), () => moveTask(task.id, null));
+    });
   };
   const closeDetail = () => {
     dismissActions?.();
@@ -588,6 +646,7 @@ export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscrib
     details.innerHTML = `<span></span>${ICON.right}`;
     details.querySelector('span').textContent = task.text;
     details.onclick = () => openDetail(task);
+    if (form && moveTask) bindActions(row, details, at => taskActions(details, task, at));
     row.append(label, details);
     return row;
   };
@@ -608,11 +667,33 @@ export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscrib
       : left ? T('Готово {done} из {total}', { done, total: tasks.length }) : T('Все задачи выполнены');
     button.querySelector('.r-proj-bar i').style.width = `${tasks.length ? Math.round(done / tasks.length * 100) : 0}%`;
     button.onclick = () => setView(project.id);
+    if (form && project.id && renameProject) {
+      bindActions(row, button, at => showActions(button, at, T('Проект'), popup => {
+        actionItem(popup, ICON.edit, T('Переименовать проект'), async () => {
+          const name = await projectInput(project.name);
+          if (name && name !== project.name) await renameProject(project.id, name);
+        });
+      }));
+    }
     row.append(button);
     return row;
   };
   const draw = () => {
+    if (actionsFor && overview.contains(actionsFor)) dismissActions?.();
     const focused = panel.querySelector('.r-tasks-body')?.contains(document.activeElement) ? document.activeElement : null;
+    const byProject = new Map();
+    const projectIds = new Set(projects.map(p => p.id));
+    for (const task of items) {
+      const key = task.project && (!projectsLoaded || projectIds.has(task.project)) ? task.project : '';
+      if (!byProject.has(key)) byProject.set(key, []);
+      byProject.get(key).push(task);
+      if (active?.id === task.id) {
+        crumb.textContent = projectName(key);
+        current = key;
+      }
+    }
+    // После переноса последней задачи не превращаем набранный текст в название проекта.
+    if (current === '' && !byProject.has('') && !tasksMessage && !active && !formInput?.value) current = null;
     const inProject = current !== null;
     panel.style.setProperty('--project-hue', hue(projectName(current)));
     panel.classList.toggle('in-project', inProject);
@@ -624,14 +705,6 @@ export function bindChatTasks(chat, { T, add, addProject, toggle, fail, subscrib
       formInput.maxLength = inProject ? 240 : 80;
       formButton.setAttribute('aria-label', T(inProject ? 'Добавить задачу' : 'Создать проект'));
       formButton.title = formButton.getAttribute('aria-label');
-    }
-    const byProject = new Map();
-    const projectIds = new Set(projects.map(p => p.id));
-    for (const task of items) {
-      const key = task.project && (!projectsLoaded || projectIds.has(task.project)) ? task.project : '';
-      if (!byProject.has(key)) byProject.set(key, []);
-      byProject.get(key).push(task);
-      if (active?.id === task.id) crumb.textContent = projectName(key);
     }
     if (!inProject) {
       // Проекты. Выполненные целиком уходят в «Завершённые», новая задача вернёт проект в работу.
@@ -3077,6 +3150,17 @@ export function setupSocial(ctx) {
         await create(task, { text, done: false, from: uid, createdAt: F().serverTimestamp(), ...(project ? { project } : {}) });
         notifyMembers('task', task.id, text);
       },
+      renameProject: (project, name) => F().updateDoc(ref('chats', id, 'projects', project), { name }),
+      moveTask: async (task, projectId, name) => {
+        const batch = F().writeBatch(ctx.db);
+        if (name) {
+          const project = F().doc(projects);
+          batch.set(project, { name, from: uid, createdAt: F().serverTimestamp() });
+          projectId = project.id;
+        }
+        batch.update(ref('chats', id, 'tasks', task), { project: projectId || F().deleteField() });
+        await batch.commit();
+      },
       addProject: async name => {
         const project = F().doc(projects);
         await create(project, { name, from: uid, createdAt: F().serverTimestamp() });
@@ -4690,7 +4774,7 @@ export function setupSocial(ctx) {
 
 // Вместо браузерных confirm и prompt. Лежит внутри #view, чтобы в поле работали подсказки @.
 // Возвращает текст поля, true для вопроса без поля, null при отмене.
-export function askDialog(T, { title, text = '', input = false, value = '', placeholder = '', suggest = '', ok = 'Да', danger = false }) {
+export function askDialog(T, { title, text = '', input = false, value = '', placeholder = '', maxLength, suggest = '', ok = 'Да', danger = false }) {
   return new Promise(resolve => {
     const dlg = document.createElement('dialog');
     dlg.className = 'r-crop r-ask';
@@ -4707,7 +4791,16 @@ export function askDialog(T, { title, text = '', input = false, value = '', plac
     dlg.querySelector('h2').textContent = title;
     if (text) dlg.querySelector('p').textContent = text;
     const field = dlg.querySelector('input');
-    if (field) { field.value = value; field.placeholder = placeholder; }
+    if (field) {
+      field.value = value;
+      field.placeholder = placeholder;
+      if (maxLength) {
+        field.maxLength = maxLength;
+        field.required = true;
+        field.pattern = '.*\\S.*';
+        field.setAttribute('aria-label', placeholder);
+      }
+    }
     dlg.querySelector('[data-ask-cancel]').addEventListener('click', () => dlg.close());
     dlg.addEventListener('close', () => {
       const yes = dlg.returnValue === 'yes';
@@ -4717,6 +4810,7 @@ export function askDialog(T, { title, text = '', input = false, value = '', plac
     document.getElementById('view').append(dlg);
     dlg.showModal();
     field?.focus();
+    if (maxLength && value) field.select();
   });
 }
 
