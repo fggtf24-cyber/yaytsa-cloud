@@ -1555,25 +1555,36 @@ export function setupSocial(ctx) {
   function watchVotes(uid) {
     const votes = myVotes;
     return new Promise(resolve => {
-      let initial = true;
       const query = F().query(col('votes'), F().where('uid', '==', uid));
-      const stop = F().onSnapshot(query, snap => {
-        if (votes !== myVotes) return;
-        for (const change of snap.docChanges()) {
-          const { kind, target, v } = change.doc.data();
-          const key = `${kind}_${target}`;
-          const next = change.type === 'removed' ? 0 : v;
-          const before = votes.get(key) || 0;
-          if (before === next || change.doc.metadata.hasPendingWrites) continue;
-          votes.set(key, next);
-          if (initial) continue;
-          paintVotes(key, false);
-          syncVoteScore(kind, target, votes).catch(console.error);
-        }
-        initial = false;
-        resolve();
-      }, e => { console.error(e); resolve(); });
-      stopVotes = () => { stop(); resolve(); };
+      let stopped = false, initial = true, retry, unsubscribe;
+      const listen = () => {
+        unsubscribe = F().onSnapshot(query, { includeMetadataChanges: true }, snap => {
+          if (stopped || votes !== myVotes) return;
+          for (const change of snap.docChanges({ includeMetadataChanges: true })) {
+            const { kind, target, v } = change.doc.data();
+            const key = `${kind}_${target}`;
+            const next = change.type === 'removed' ? 0 : v;
+            const before = votes.get(key) || 0;
+            if (before === next || change.doc.metadata.hasPendingWrites) continue;
+            votes.set(key, next);
+            const visible = document.querySelector('[data-vote-box="' + CSS.escape(key) + '"]');
+            if (!visible && (initial || kind !== 'a')) {
+              if (kind === 'p') recent = null;
+              continue;
+            }
+            paintVotes(key, false);
+            syncVoteScore(kind, target, votes).catch(console.error);
+          }
+          initial = false;
+          resolve();
+        }, e => {
+          console.error(e);
+          resolve();
+          if (!stopped && e.code !== 'permission-denied') retry = setTimeout(listen, 5000);
+        });
+      };
+      listen();
+      stopVotes = () => { stopped = true; clearTimeout(retry); unsubscribe?.(); resolve(); };
     });
   }
 
@@ -2347,6 +2358,11 @@ export function setupSocial(ctx) {
 
   const PROFILE_TABS = [['', 'Обзор'], ['posts', 'Посты'], ['comments', 'Комментарии'], ['followers', 'Подписчики'], ['following', 'Подписки']];
 
+  const narrowProfile = matchMedia('(max-width: 640px)');
+  narrowProfile.addEventListener('change', () => {
+    const r = ctx.route();
+    if (r.name === 'u') renderProfile(r.handle, '');
+  });
   async function renderProfile(name, tab) {
     if (notReady()) return;
     const my = ++seq;
@@ -2395,6 +2411,7 @@ export function setupSocial(ctx) {
 
     const p = people.get(uid);
     if (!p) return note(T('Пользователь @{name} не найден.', { name: esc(name) }));
+    if (!tab && !narrowProfile.matches) tab = 'posts';
     const isMe = uid === me();
     document.title = `${p.name || p.username} (@${p.username}) — ${T('Яйца Cloud')}`;
 
@@ -2470,7 +2487,7 @@ export function setupSocial(ctx) {
           </span>
         </div>
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
-          ${PROFILE_TABS.map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
+          ${PROFILE_TABS.filter(([id]) => id || narrowProfile.matches).map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
         </nav>
         ${isMe && tab === 'posts' ? `<a class="r-pill ghost r-create" href="#submit">${ICON.plus}<span>${T('Создать пост')}</span></a>` : ''}
         ${tab ? `<div class="r-list">${body || `<p class="empty r-note">${T(emptyText)}</p>`}</div>` : body ? `<div class="r-list r-overview-posts">${body}</div>` : ''}
@@ -2645,7 +2662,13 @@ export function setupSocial(ctx) {
   function drawSuggest() {
     suggest.box.innerHTML = suggest.items.map((item, i) => `${item.head ? `<div class="s-head">${esc(item.head)}</div>` : ''}
       <button type="button" class="s-item" role="option" tabindex="-1" data-i="${i}" aria-selected="${i === suggest.active}">${item.html}</button>`).join('');
-    if (suggest.active) suggest.box.querySelector(`[data-i="${suggest.active}"]`)?.scrollIntoView({ block: 'nearest' });
+    const active = suggest.box.querySelector('[aria-selected="true"]');
+    if (active) {
+      const box = suggest.box;
+      if (active.offsetTop < box.scrollTop) box.scrollTop = active.offsetTop;
+      else if (active.offsetTop + active.offsetHeight > box.scrollTop + box.clientHeight)
+        box.scrollTop = active.offsetTop + active.offsetHeight - box.clientHeight;
+    }
   }
 
   // Ищем слово с # или @ прямо перед курсором.
@@ -2686,7 +2709,21 @@ export function setupSocial(ctx) {
     box.style.top = input.tagName === 'TEXTAREA' && !input.closest('.r-ask') ? `${input.offsetTop + caretBottom(input) + 4}px` : '';
     suggest = { box, input, whole, start: before.length - q.length, items, active: 0 };
     drawSuggest();
-    if (fresh) box.scrollIntoView({ block: 'nearest' });
+    if (whole) {
+      // Не прокручиваем страницу ради меню. Учитываем клавиатуру и нижнюю навигацию.
+      const rect = input.parentElement.getBoundingClientRect();
+      const bounds = window.visualViewport;
+      const top = Math.max(bounds?.offsetTop || 0, document.querySelector('.top')?.getBoundingClientRect().bottom || 0);
+      const rail = document.querySelector('.rail')?.getBoundingClientRect();
+      const bottom = Math.min((bounds?.offsetTop || 0) + (bounds?.height || innerHeight),
+        rail && rail.width > rail.height ? rail.top : innerHeight);
+      const above = rect.top - top - 12, below = bottom - rect.bottom - 12;
+      const up = below < Math.min(320, box.scrollHeight) && above > below;
+      box.style.top = up ? 'auto' : '';
+      box.style.bottom = up ? 'calc(100% + 4px)' : '';
+      box.style.maxHeight = Math.max(0, Math.min(320, up ? above : below)) + 'px';
+      box.scrollTop = 0;
+    } else if (fresh) box.scrollIntoView({ block: 'nearest' });
   }
 
   function pickSuggest(i) {
@@ -3723,9 +3760,13 @@ export function setupSocial(ctx) {
   function markSeen() {
     const c = chats.find(x => x.id === roomId);
     // Одно сообщение отмечаем один раз: иначе ответ базы снова вызвал бы запись, и так по кругу.
-    if (!c || !unread(c) || document.hidden || markedSeen.get(c.id) === ms(c.lastAt)) return;
-    markedSeen.set(c.id, ms(c.lastAt));
-    F().updateDoc(ref('chats', c.id), { [`seen.${me()}`]: F().serverTimestamp() }).catch(console.error);
+    if (!c || !unread(c) || !here() || markedSeen.get(c.id) === ms(c.lastAt)) return;
+    const stamp = ms(c.lastAt);
+    markedSeen.set(c.id, stamp);
+    F().updateDoc(ref('chats', c.id), { [`seen.${me()}`]: F().serverTimestamp() }).catch(error => {
+      if (markedSeen.get(c.id) === stamp) markedSeen.delete(c.id);
+      console.error(error);
+    });
   }
 
   function drawStaged(form) {
@@ -4422,6 +4463,7 @@ export function setupSocial(ctx) {
     stopMsgs = null;
     roomId = null;
     pub = null;
+    markedSeen.clear();
     stopVotes?.();
     stopVotes = null;
     myVotes = new Map();
@@ -4704,7 +4746,9 @@ export function setupSocial(ctx) {
     }
   });
 
-  document.addEventListener('visibilitychange', () => { if (ctx.route().name === 'chat') markSeen(); });
+  const readIfActive = () => { if (ctx.route().name === 'chat') markSeen(); };
+  document.addEventListener('visibilitychange', readIfActive);
+  window.addEventListener('focus', readIfActive);
   document.addEventListener('click', e => {
     document.querySelectorAll('.emoji[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
   });
@@ -4768,6 +4812,7 @@ export function setupSocial(ctx) {
     nameOf: uid => (people.get(uid) ? shownName(uid) : ''),
     profileHref,
     ava,
+    unreadChatTime: () => ms(chats.find(c => unread(c) && !isMuted(c))?.lastAt),
     unreadChats: () => chats.filter(c => unread(c) && !isMuted(c)).length,
     // Самый свежий непрочитанный чат: от кого и что, для уведомления в приложении для Windows.
     lastUnread: () => {

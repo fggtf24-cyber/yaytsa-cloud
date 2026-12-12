@@ -1,5 +1,5 @@
 import { EN, TERMS } from './i18n.js?v=118';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=116';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=117';
 import { openImage } from './viewer.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -1540,9 +1540,13 @@ function beep() {
 // Звучим, только когда непрочитанных стало больше. Первые секунды после входа молчим:
 // в это время подгружаются старые уведомления, и они не новые.
 const heard = { bell: 0, inbox: 0 };
-let quietUntil = 0;
+let quietUntil = 0, latestChatTime = 0;
 function soundOnGrowth(kind, count, note) {
-  if (count > heard[kind] && Date.now() > quietUntil) {
+  // Второе сообщение из непрочитанного чата не увеличивает счётчик чатов.
+  const stamp = kind === 'inbox' ? social.unreadChatTime() : 0;
+  const newer = stamp > latestChatTime && stamp > quietUntil;
+  if (stamp) latestChatTime = Math.max(stamp, latestChatTime);
+  if ((count > heard[kind] || newer) && Date.now() > quietUntil) {
     ping();
     // В приложении то же самое приходит уведомлением Windows, если окно свёрнуто или в трее.
     if (host && note) host.postMessage({ type: 'notify', ...note() });
@@ -3445,6 +3449,8 @@ async function initFirebase() {
       drawBanBar(u);
       isAdmin = realAdmin && savedAdminView();
       user = u;
+      latestChatTime = 0;
+      heard.bell = heard.inbox = 0;
       quietUntil = Date.now() + 4000;
       authState = 'loading';
       await social.onUser(u);
