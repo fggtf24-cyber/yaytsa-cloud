@@ -324,7 +324,6 @@ const APPS = [
     file: 'https://github.com/brlk33/Yaytsa-Timer/raw/main/YaytsaTimer-Setup.exe',
     androidFile: 'https://github.com/brlk33/Yaytsa-Timer/raw/main/YaytsaTimer.apk',
     macZip: 'YaytsaTimer-macOS-2.23.1.zip',
-    webApp: 'timer/', // веб-версия на этом сайте: для Mac и любого компьютера с браузером
     size: '3 МБ',
     sizeEn: '3 MB',
     repo: 'https://github.com/brlk33/Yaytsa-Timer',
@@ -349,7 +348,6 @@ const APPS = [
       'Синхронизация ПК и телефона через аккаунт Яйца Cloud: запустили таймер на телефоне — он идёт и на ПК. История, проекты и настройки одинаковые везде',
       'Есть версия для Android, сделанная под большой палец: вкладки-иконки внизу, переход свайпом, крупные кнопки внизу экрана. Обратный отсчёт в шторке, сигнал в конце захода даже при закрытом приложении, свой звук сигнала',
       'Яйцетаймер 2.23.1 для macOS. Распакуйте ZIP и перенесите приложение в «Программы». Сборка без нотариального заверения Apple, поэтому macOS может заблокировать запуск. Обновления устанавливаются вручную.',
-      'Для Mac и любого компьютера — веб-версия прямо на сайте: открывается в браузере, работает офлайн, ставится в Dock (Safari: Файл → Добавить в Dock) или как приложение в Chrome. Синхронизируется с тем же аккаунтом',
     ],
     needs: [
       'Windows 10 или 11, 64-бит',
@@ -379,7 +377,6 @@ const APPS = [
       'Sync between PC and phone with your Яйца Cloud account: start the timer on the phone and it runs on the PC too. History, projects and settings match everywhere',
       'An Android version made for your thumb: icon tabs at the bottom, swipe between them, big buttons low on the screen. A countdown in the notification shade, an alert at the end of a session even when the app is closed, your own alert sound',
       'Яйцетаймер 2.23.1 for macOS. Extract the ZIP and move the app to Applications. This build is not notarized by Apple, so macOS may block it. Updates are manual.',
-      'For Mac and any computer: a web version right on the site. It opens in the browser, works offline and installs to the Dock (Safari: File → Add to Dock) or as an app in Chrome. It syncs with the same account',
     ],
     needsEn: [
       'Windows 10 or 11, 64-bit',
@@ -803,7 +800,7 @@ const OS_ICON = {
 };
 // Программа только в браузере (webApp без file): работает везде, кнопка одна — «Открыть».
 const webOnly = a => !!a.webApp && !a.file;
-const platform = a => `<span class="platforms">${(webOnly(a) ? ['Windows', 'macOS', 'Linux', 'Android'] : ['Windows', (a.macInstall || a.webApp) && 'macOS', a.linuxFile && 'Linux', a.androidFile && 'Android']).filter(Boolean)
+const platform = a => `<span class="platforms">${(webOnly(a) ? ['Windows', 'macOS', 'Linux', 'Android'] : ['Windows', (a.macInstall || a.macZip || a.webApp) && 'macOS', a.linuxFile && 'Linux', a.androidFile && 'Android']).filter(Boolean)
   .map(os => `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" role="img" aria-label="${os}"><title>${os}</title><path d="${OS_ICON[os]}"/></svg>`).join('')}</span>`;
 const isMac = /Macintosh/.test(navigator.userAgent);
 const isLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
@@ -1111,7 +1108,7 @@ const linuxButton = (a, cls = 'btn') => `<a class="${cls} dl-linux" data-id="${e
 // Внутри Android-приложения само приложение скачивать незачем.
 const androidButton = (a, cls = 'btn') => android && a.id === 'yaytsa-cloud' ? '' : `<a class="${cls} dl-android" data-id="${esc(a.id)}" href="${safeUrl(a.androidFile)}">${T('Скачать для Android')}</a>`;
 const iosButton = (cls = 'btn') => `<button type="button" class="${cls} ios-install">${T('Установить на iPhone')}</button>`;
-// Веб-версия программы на этом же сайте (например, Яйцетаймер для Mac): только свой путь, без внешних ссылок
+// Веб-версия программы на этом же сайте: только свой путь, без внешних ссылок
 const webButton = (a, cls = 'btn') => (/^[a-z-]+\/$/.test(a.webApp || '') ? `<a class="${cls} dl-web" href="${esc(a.webApp)}" target="_blank" rel="noopener">${T(webOnly(a) ? 'Открыть' : 'Открыть веб-версию')}</a>` : '');
 const macZipButton = (a, cls = 'btn') => a.id === 'yaytsa-timer' ? `<a class="${cls} dl-mac-zip" data-id="yaytsa-timer" href="${esc(a.macZip)}" download>${T('Скачать для Mac')}</a>` : '';
 const macButton = (a, cls = 'btn') => `<button type="button" class="${cls} dl-mac" data-id="${esc(a.id)}">${T('Скачать для Mac')}</button>`;
@@ -1327,7 +1324,7 @@ function renderApp(a) {
         </div>
         <p class="app-desc">${esc(tr(a, 'desc'))}</p>
         <ul class="app-meta">
-          <li>${webOnly(a) || isWindows || (isMac && (a.macInstall || a.webApp)) || (isLinux && a.linuxFile) || (isAndroid && a.androidFile) || (ios && isIOS) ? `${metaIcon('ok')}${T('Работает на этом устройстве')}` : `${metaIcon('warn')}${T(a.macInstall ? 'Только для Windows и Mac' : a.linuxFile ? 'Только для Windows и Linux' : a.androidFile ? 'Только для Windows и Android' : 'Только для Windows')}`}</li>
+          <li>${webOnly(a) || isWindows || (isMac && (a.macInstall || a.macZip || a.webApp)) || (isLinux && a.linuxFile) || (isAndroid && a.androidFile) || (ios && isIOS) ? `${metaIcon('ok')}${T('Работает на этом устройстве')}` : `${metaIcon('warn')}${T(a.macInstall ? 'Только для Windows и Mac' : a.linuxFile ? 'Только для Windows и Linux' : a.androidFile ? 'Только для Windows и Android' : 'Только для Windows')}`}</li>
           ${size ? `<li>${metaIcon('down')}${T(a.portable ? '{size}, установка не нужна' : '{size} после установки', { size: esc(size) })}</li>` : ''}
           ${authorText(a) ? `<li>${metaIcon('at')}<span>${authorText(a)}</span></li>` : ''}
           ${a.community ? `<li>${metaIcon('warn')}${T('Программу добавил участник. Админ проверил заявку, но файл вы скачиваете на свой риск.')}</li>` : ''}
@@ -3543,14 +3540,12 @@ function timerTarget(r) {
   if (!/^[0-9a-f]{16,64}$/.test(r.state || '')) return null;
   const rt = encodeURIComponent(user.refreshToken);
   if (r.target === 'a') return `yaytsa://auth?state=${r.state}&rt=${rt}`;
-  // веб-версия Яйцетаймера живёт на этом же сайте (timer/): её страница auth.html передаст сессию открытой вкладке таймера
-  if (r.target === 'w') return new URL(`timer/auth.html#state=${r.state}&rt=${rt}`, location.href.split('#')[0]).href;
   const port = /^p(\d{2,5})$/.exec(r.target || '');
   return port ? `http://127.0.0.1:${port[1]}/cb#state=${r.state}&rt=${rt}` : null;
 }
 
 function renderTimerLogin(r) {
-  const valid = /^(a|w|p\d{2,5})$/.test(r.target || '') && /^[0-9a-f]{16,64}$/.test(r.state || '');
+  const valid = /^(a|p\d{2,5})$/.test(r.target || '') && /^[0-9a-f]{16,64}$/.test(r.state || '');
   if (!valid) {
     view.innerHTML = `<section class="section panel"><h1>${T('Вход в Яйцетаймер')}</h1><p class="empty">${T('Ссылка устарела. Нажмите «Войти через Google» в Яйцетаймере ещё раз.')}</p></section>`;
     return;
