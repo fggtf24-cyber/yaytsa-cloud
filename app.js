@@ -323,6 +323,7 @@ const APPS = [
     descEn: 'A pomodoro timer that tracks your work hours. Projects with deadlines, Steam-like time in your programs, an activity heatmap and a reminder on top of every window.',
     file: 'https://github.com/brlk33/Yaytsa-Timer/raw/main/YaytsaTimer-Setup.exe',
     androidFile: 'https://github.com/brlk33/Yaytsa-Timer/raw/main/YaytsaTimer.apk',
+    macZip: 'YaytsaTimer-macOS-2.23.1.zip',
     webApp: 'timer/', // веб-версия на этом сайте: для Mac и любого компьютера с браузером
     size: '3 МБ',
     sizeEn: '3 MB',
@@ -347,6 +348,7 @@ const APPS = [
       'Обновляется сама: новая версия скачивается в фоне, установка по кнопке «Перезапустить»',
       'Синхронизация ПК и телефона через аккаунт Яйца Cloud: запустили таймер на телефоне — он идёт и на ПК. История, проекты и настройки одинаковые везде',
       'Есть версия для Android, сделанная под большой палец: вкладки-иконки внизу, переход свайпом, крупные кнопки внизу экрана. Обратный отсчёт в шторке, сигнал в конце захода даже при закрытом приложении, свой звук сигнала',
+      'Яйцетаймер 2.23.1 для macOS. Распакуйте ZIP и перенесите приложение в «Программы». Сборка без нотариального заверения Apple, поэтому macOS может заблокировать запуск. Обновления устанавливаются вручную.',
       'Для Mac и любого компьютера — веб-версия прямо на сайте: открывается в браузере, работает офлайн, ставится в Dock (Safari: Файл → Добавить в Dock) или как приложение в Chrome. Синхронизируется с тем же аккаунтом',
     ],
     needs: [
@@ -376,6 +378,7 @@ const APPS = [
       'Updates itself: the new version downloads in the background and installs with one "Restart" click',
       'Sync between PC and phone with your Яйца Cloud account: start the timer on the phone and it runs on the PC too. History, projects and settings match everywhere',
       'An Android version made for your thumb: icon tabs at the bottom, swipe between them, big buttons low on the screen. A countdown in the notification shade, an alert at the end of a session even when the app is closed, your own alert sound',
+      'Яйцетаймер 2.23.1 for macOS. Extract the ZIP and move the app to Applications. This build is not notarized by Apple, so macOS may block it. Updates are manual.',
       'For Mac and any computer: a web version right on the site. It opens in the browser, works offline and installs to the Dock (Safari: File → Add to Dock) or as an app in Chrome. It syncs with the same account',
     ],
     needsEn: [
@@ -1110,6 +1113,7 @@ const androidButton = (a, cls = 'btn') => android && a.id === 'yaytsa-cloud' ? '
 const iosButton = (cls = 'btn') => `<button type="button" class="${cls} ios-install">${T('Установить на iPhone')}</button>`;
 // Веб-версия программы на этом же сайте (например, Яйцетаймер для Mac): только свой путь, без внешних ссылок
 const webButton = (a, cls = 'btn') => (/^[a-z-]+\/$/.test(a.webApp || '') ? `<a class="${cls} dl-web" href="${esc(a.webApp)}" target="_blank" rel="noopener">${T(webOnly(a) ? 'Открыть' : 'Открыть веб-версию')}</a>` : '');
+const macZipButton = (a, cls = 'btn') => a.id === 'yaytsa-timer' ? `<a class="${cls} dl-mac-zip" data-id="yaytsa-timer" href="${esc(a.macZip)}" download>${T('Скачать для Mac')}</a>` : '';
 const macButton = (a, cls = 'btn') => `<button type="button" class="${cls} dl-mac" data-id="${esc(a.id)}">${T('Скачать для Mac')}</button>`;
 const siteLink = a => (safeUrl(a.site) ? `<a class="link" href="${safeUrl(a.site)}" target="_blank" rel="noopener">${T('Сайт')}</a>` : '');
 // Автор и соавторы правят карточку своей программы сами (правила базы пускают их только к полям формы).
@@ -1173,7 +1177,7 @@ const card = a => {
       ${siteLink(a)}
       ${editLink('apps', a)}
       <div class="card-act">${count ? `<span class="card-dls" role="img" title="${dlText(count)}" aria-label="${dlText(count)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v12M7 12l5 5 5-5M5 20h14"/></svg>${count.toLocaleString(lang === 'en' ? 'en' : 'ru')}</span>` : ''}
-      ${webOnly(a) ? webButton(a) : isAndroid && a.androidFile ? androidButton(a) : isLinux && a.linuxFile ? linuxButton(a) : isMac && a.macInstall ? macButton(a) : isMac && a.webApp ? webButton(a) : download(a)}</div>
+      ${webOnly(a) ? webButton(a) : isAndroid && a.androidFile ? androidButton(a) : isLinux && a.linuxFile ? linuxButton(a) : isMac && a.macZip ? macZipButton(a) : isMac && a.macInstall ? macButton(a) : isMac && a.webApp ? webButton(a) : download(a)}</div>
     </div>
   </article>`;
 };
@@ -1328,8 +1332,9 @@ function renderApp(a) {
           ${authorText(a) ? `<li>${metaIcon('at')}<span>${authorText(a)}</span></li>` : ''}
           ${a.community ? `<li>${metaIcon('warn')}${T('Программу добавил участник. Админ проверил заявку, но файл вы скачиваете на свой риск.')}</li>` : ''}
         </ul>
-        ${webOnly(a) ? webButton(a, 'btn primary') : ios && isIOS ? iosButton('btn primary') + download(a) + androidButton(a) : (a.androidFile ? (isAndroid ? androidButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + androidButton(a)) : a.linuxFile ? (isLinux ? linuxButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + linuxButton(a)) : !a.macInstall ? download(a, 'btn primary') : isMac ? macButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + macButton(a)) + (ios ? iosButton() : '')}
-        ${a.webApp && !webOnly(a) ? webButton(a, isMac ? 'btn primary' : 'btn') : ''}
+        ${webOnly(a) ? webButton(a, 'btn primary') : a.macZip && isMac && !isIOS ? macZipButton(a, 'btn primary') + download(a) + androidButton(a) : ios && isIOS ? iosButton('btn primary') + download(a) + androidButton(a) : (a.androidFile ? (isAndroid ? androidButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + androidButton(a)) : a.linuxFile ? (isLinux ? linuxButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + linuxButton(a)) : !a.macInstall ? download(a, 'btn primary') : isMac ? macButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + macButton(a)) + (ios ? iosButton() : '')}
+        ${a.macZip && (!isMac || isIOS) ? macZipButton(a) : ''}
+        ${a.webApp && !webOnly(a) ? webButton(a, isMac && !a.macZip ? 'btn primary' : 'btn') : ''}
         ${desktop ? removeButton(a) : ''}
         ${a.community ? `<figure id="author-selfie" class="author-selfie" data-app="${esc(a.id)}" hidden></figure>` : ''}
         ${authorName(a) ? `<a class="btn report-link" href="#report/${esc(a.id)}">${T('Сообщить о баге или идее')}</a>` : ''}
@@ -3700,6 +3705,7 @@ view.addEventListener('click', e => {
     toast(T('Скачивание началось. Откройте файл, Android попросит разрешить установку.'));
   }
   else if (t.classList.contains('ios-install')) iosInstallDialog();
+  else if (t.classList.contains('dl-mac-zip')) count('dl_yaytsa-timer');
   else if (t.classList.contains('dl-mac')) {
     count(`dl_${t.dataset.id}`);
     macInstallDialog(apps.find(x => x.id === t.dataset.id));
