@@ -951,6 +951,15 @@ export const EN = {
   'Подводный городок': 'Undersea town',
   'Цветок': 'Flower',
   'Windows 95, Frutiger Aero, Liquid Glass, терминал, Y2K, неон, пиксели и подводный городок — вся страница профиля в выбранном стиле, с анимациями.': 'Windows 95, Frutiger Aero, Liquid Glass, terminal, Y2K, neon, pixels and undersea town — your whole profile page in the chosen style, with animations.',
+  'Новогодняя тема': 'New Year theme',
+  'Выключить новогоднюю тему': 'Turn off New Year theme',
+  'Включить новогоднюю тему': 'Turn on New Year theme',
+  'С Новым {year} годом!': 'Happy New Year {year}!',
+  'С наступающим {year}!': 'Almost {year}!',
+  '{n} {days} до {year}': '{n} {days} to {year}',
+  'день': 'day',
+  'дня': 'days',
+  'Новогоднее настроение': 'Holiday mood',
 };
 
 
