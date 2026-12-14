@@ -1,6 +1,7 @@
-import { EN, TERMS } from './i18n.js?v=118';
+import { EN, TERMS } from './i18n.js?v=119';
 import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=117';
 import { openImage } from './viewer.js?v=1';
+import { setupNewYear, newYearBadge } from './newyear.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
 // file — прямая ссылка на .exe. Для GitHub-релиза: .../releases/latest/download/<имя>.exe (всегда свежая версия).
@@ -699,6 +700,7 @@ function applyStaticText() {
   button.textContent = lang === 'ru' ? 'EN' : 'RU';
   button.setAttribute('aria-label', T(lang === 'ru' ? 'Переключить на английский' : 'Переключить на русский'));
   drawThemeButton();
+  newYear?.updateLabels();
   if (auth) auth.languageCode = lang;
   if (!user) avatar.textContent = initial();
 }
@@ -829,6 +831,7 @@ function sendTheme() {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg);
 }
 sendTheme();
+const newYear = setupNewYear({ T, onChange: sendTheme });
 if (host) {
   // in-app — полосы прокрутки в стиле сайта; на телефоне их и так нет.
   if (desktop) document.documentElement.classList.add('in-app');
@@ -1278,7 +1281,10 @@ function renderApps() {
       ${add}
     </div>
     <section class="section">
-      <h1>${T(onProjects ? 'Другие наши проекты' : onCommunity ? 'Программы сообщества' : onAuthors ? 'Топ авторов' : 'Программы с яйцами')}</h1>
+      <div class="section-head">
+        <h1>${T(onProjects ? 'Другие наши проекты' : onCommunity ? 'Программы сообщества' : onAuthors ? 'Топ авторов' : 'Программы с яйцами')}</h1>
+        ${onOfficial ? newYearBadge(T, plural) : ''}
+      </div>
       ${types || sorts ? `<div class="app-filters">${types}${sorts}</div>` : ''}
       ${onAuthors ? `<p class="empty top-note">${T('По скачиваниям всех программ автора. Соавторам скачивания тоже засчитываются.')}</p>${authorsList(q)}`
       : list.length
