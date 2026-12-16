@@ -2617,7 +2617,7 @@ export function setupSocial(ctx) {
           ${stat(ins.length, 'Подписчики', `${base}/followers`)}
           ${stat(outs.length, 'Подписки', `${base}/following`)}
           <div class="r-stat"><b>${fmt(posts.length)}</b><span>${T('Посты')}</span></div>
-          <div class="r-stat"><b>${esc(day(p.createdAt) || '—')}</b><span>${T('Дата регистрации')}</span></div>
+          <div class="r-stat"><b>${esc(day(p.createdAt).replace(/\s+г\.$/u, '') || '—')}</b><span>${T('Дата регистрации')}</span></div>
         </div>
       </section>
       ${apps}`;
@@ -2632,7 +2632,7 @@ export function setupSocial(ctx) {
           </div>
           <div class="r-phead-text">
             <h1>${deco(uid, esc(p.name || p.username))}${premTag(uid)}${roleTags(uid)}</h1>
-            <p class="r-sub">@${esc(p.username)}${!isOnline(lastSeen, isMe, seen.away) && ms(lastSeen) ? `<span class="r-dot">•</span><span>${T('Был(а) в сети {when}', { when: ago(lastSeen) })}</span>` : ''}${!isMe && followers.has(uid) ? `<span class="r-dot">•</span><span>${T('подписан(а) на вас')}</span>` : ''}</p>
+            <p class="r-sub"><span>@${esc(p.username)}</span>${!isOnline(lastSeen, isMe, seen.away) && ms(lastSeen) ? `<span>${T('Был(а) в сети {when}', { when: ago(lastSeen) })}</span>` : ''}${!isMe && followers.has(uid) ? `<span>${T('подписан(а) на вас')}</span>` : ''}</p>
           </div>
           ${netLinks(uid)}
         </header>
