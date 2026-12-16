@@ -877,7 +877,7 @@ export const EN = {
   'Пост выйдет {when}.': 'The post goes live {when}.',
   'Реакции стикерами-яйцами — с Prime': 'Egg sticker reactions come with Prime',
   'Реакции стикерами-яйцами — только с Prime.': 'Egg sticker reactions are Prime only.',
-  'Сообщение без Prime — до 2000 символов, у вас {n}. С Prime — до 4000.': 'Without Prime a message is up to 2000 characters, yours has {n}. With Prime, up to 4000.',
+  'Сообщение без Prime — до 2000 символов, у вас {n}. С Prime — до 8000.': 'Without Prime a message is up to 2000 characters, yours has {n}. With Prime, up to 8000.',
   'Свой цвет': 'Custom color',
   'Отменено.': 'Cancelled.',
   'Любой цвет из палитры, радужный или свой — через пипетку RGB. Видно везде, где показывается ваше имя.': 'Any color from the palette, rainbow or your own via an RGB picker. Shown wherever your name appears.',

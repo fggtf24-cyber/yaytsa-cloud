@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=119';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=118';
+import { EN, TERMS } from './i18n.js?v=120';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=119';
 import { openImage } from './viewer.js?v=1';
 import { setupNewYear, newYearBadge } from './newyear.js?v=1';
 
@@ -2500,7 +2500,7 @@ const PERK_ICON = {
   badge: '<path d="M12 3l2.4 2.1 3.2-.3.7 3.1 2.7 1.7-1.4 2.9 1.4 2.9-2.7 1.7-.7 3.1-3.2-.3L12 21l-2.4-2.1-3.2.3-.7-3.1L3 14.4l1.4-2.9L3 8.6l2.7-1.7.7-3.1 3.2.3z"/><path d="M9 12l2 2 4-4"/>',
 };
 const LIMITS = [
-  ['Фото в посте', 10, 20, ''], ['Голосовое', 2, 10, ' мин'], ['Сообщение', 2000, 4000, ' симв.'], ['Качество фото', 1280, 2560, ' px'],
+  ['Фото в посте', 10, 20, ''], ['Голосовое', 2, 10, ' мин'], ['Сообщение', 2000, 8000, ' симв.'], ['Качество фото', 1280, 2560, ' px'],
 ];
 function perks() {
   const name = esc(myName() === 'Пользователь' ? T('Ваше имя') : myName());

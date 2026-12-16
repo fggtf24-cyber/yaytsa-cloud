@@ -947,7 +947,7 @@ service cloud.firestore {
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(id)).data.members
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited'])
           && resource.data.text.size() > 0
-          && str(request.resource.data.text, 1, 4000)
+          && str(request.resource.data.text, 1, 8000)
           && (request.resource.data.text.size() <= 2000 || myPrem())
           && request.resource.data.edited == request.time;
         // Реакции: участник ставит, меняет или снимает только свою. Стикер-яйцо — только с Premium.
@@ -967,7 +967,7 @@ service cloud.firestore {
               && str(request.resource.data.reply.id, 1, 40) && str(request.resource.data.reply.from, 1, 128)
               && str(request.resource.data.reply.text, 0, 200)))
           && request.resource.data.from == request.auth.uid
-          && str(request.resource.data.text, 0, 4000)
+          && str(request.resource.data.text, 0, 8000)
           && (request.resource.data.text.size() <= 2000 || myPrem())
           && (request.resource.data.text.size() > 0 || 'sticker' in request.resource.data || 'media' in request.resource.data)
           && str(request.resource.data.get('sticker', ''), 0, 20)
@@ -1031,7 +1031,7 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly(['uid', 'kind', 'at', 'createdAt', 'chatId', 'text'])
             && str(request.resource.data.chatId, 1, 200)
             && request.auth.uid in get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.members
-            && str(request.resource.data.text, 1, 4000))
+            && str(request.resource.data.text, 1, 8000))
           || (request.resource.data.kind == 'post' && hasProfile()
             && request.resource.data.keys().hasOnly(['uid', 'kind', 'at', 'createdAt', 'title', 'body', 'appId'])
             && str(request.resource.data.title, 1, 300)
