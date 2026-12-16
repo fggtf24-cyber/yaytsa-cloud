@@ -2168,19 +2168,89 @@ export function setupSocial(ctx) {
     return Math.sign(s) * Math.log10(Math.max(Math.abs(s), 1)) + Math.log10(1 + (p.commentCount || 0)) * 0.5 + t / 45000 + boost;
   }
 
+  const FEED_PAGE_SIZE = 25;
+  let feedPaging = null;
+
+  function stopFeedPaging() {
+    feedPaging?.observer.disconnect();
+    feedPaging = null;
+  }
+
+  async function fetchNewFeedPage(cursor = null) {
+    const f = F();
+    const constraints = [f.orderBy('createdAt', 'desc')];
+    if (cursor) constraints.push(f.startAfter(cursor));
+    constraints.push(f.limit(FEED_PAGE_SIZE));
+    const snapshot = await f.getDocs(f.query(col('posts'), ...constraints));
+    return {
+      posts: rows(snapshot),
+      cursor: snapshot.docs.length === FEED_PAGE_SIZE ? snapshot.docs.at(-1) : null,
+    };
+  }
+
+  function watchNewFeedPage(page, my) {
+    const next = view.querySelector('[data-feed-next]');
+    if (!next || !page.cursor) return;
+    const state = { cursor: page.cursor, ids: new Set(page.posts.map(p => p.id)), busy: false, observer: null };
+    const active = () => feedPaging === state && my === seq && next.isConnected;
+    const load = async () => {
+      if (!active() || state.busy || !state.cursor) return;
+      state.busy = true;
+      state.observer.unobserve(next);
+      next.disabled = true;
+      next.textContent = T('Загрузка…');
+      let failed = false;
+      try {
+        const page = await fetchNewFeedPage(state.cursor);
+        if (!active()) return;
+        const fresh = page.posts.filter(p => !state.ids.has(p.id));
+        await loadPeople(fresh.map(p => p.uid));
+        if (!active()) return;
+        // Не перерисовываем уже загруженные карточки: видео и позиция скролла остаются на месте.
+        next.insertAdjacentHTML('beforebegin', fresh.map(p => postCard(p)).join(''));
+        fresh.forEach(p => state.ids.add(p.id));
+        state.cursor = page.cursor;
+        if (!state.cursor) { next.remove(); stopFeedPaging(); }
+      } catch (e) {
+        console.error(e);
+        failed = true;
+        if (active()) ctx.toast(T('Лента сейчас недоступна.'));
+      } finally {
+        if (active()) {
+          state.busy = false;
+          next.disabled = false;
+          next.textContent = T('Показать ещё');
+          // При ошибке ждём нажатия, не повторяем запрос по кругу на видимом конце ленты.
+          if (!failed) state.observer.observe(next);
+        }
+      }
+    };
+    state.observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) void load();
+    }, { rootMargin: '400px' });
+    feedPaging = state;
+    next.addEventListener('click', load);
+    state.observer.observe(next);
+  }
+
   async function renderFeed(sort) {
+    stopFeedPaging();
     if (notReady()) return;
     const my = ++seq;
     document.title = `${T('Лента')} — ${T('Яйца Cloud')}`;
     // При смене сортировки старый список стоит на месте, пока не придёт новый: страница не прыгает.
     const bar = view.querySelector('.r-feedbar .r-sorts'); // только лента: такие же кнопки есть в «Сообществе»
-    if (bar) bar.querySelectorAll('.r-sort').forEach(a => a.setAttribute('aria-current', a.getAttribute('href').replace(/^#feed\/?/, '') === (sort === 'hot' ? '' : sort) ? 'page' : 'false'));
+    if (bar) bar.querySelectorAll('.r-sort').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === feedSortHref(sort) ? 'page' : 'false'));
     else view.innerHTML = feedShell(sort, `<p class="empty r-note">${T('Загрузка…')}</p>`, '');
-    let list;
+    let list, firstPage;
     try {
-      // ponytail: берём 200 свежих постов и ранжируем в браузере. Когда постов станет много, нужен серверный рейтинг.
-      // Только смена сортировки использует снимок. При входе в ленту обновляем данные.
-      list = [...await recentPosts(bar ? 15000 : 0)];
+      if (sort === 'new') {
+        firstPage = await fetchNewFeedPage();
+        list = firstPage.posts;
+      } else {
+        // Ранжируем 200 свежих постов как раньше. Только смена сортировки использует снимок.
+        list = [...await recentPosts(bar ? 15000 : 0)];
+      }
     } catch (e) {
       console.error(e);
       if (my === seq) view.innerHTML = feedShell(sort, `<p class="empty r-note">${T('Лента сейчас недоступна.')}</p>`, '');
@@ -2215,13 +2285,20 @@ export function setupSocial(ctx) {
           </ul>
         </section>` : ''}`;
     moreQueue.clear(); // недорисованные хвосты прошлых списков больше не нужны
-    view.innerHTML = feedShell(sort, list.length ? chunked(list.map(p => postCard(p))) : `<p class="empty r-note">${empty}</p>`, aside);
+    let body;
+    if (firstPage && list.length) {
+      body = list.map(p => postCard(p)).join('');
+      if (firstPage.cursor) body += `<button type="button" class="r-pill ghost" data-feed-next>${T('Показать ещё')}</button>`;
+    } else body = list.length ? chunked(list.map(p => postCard(p))) : `<p class="empty r-note">${empty}</p>`;
+    view.innerHTML = feedShell(sort, body, aside);
+    if (firstPage) watchNewFeedPage(firstPage, my);
   }
 
+  const feedSortHref = sort => sort === 'new' ? '#feed' : `#feed/${sort}`;
   const feedShell = (sort, body, aside) => page(`
     <div class="r-feedbar">
       <div class="r-sorts" role="group" aria-label="${T('Сортировка')}">
-        ${SORTS.map(([id, label]) => `<a class="r-sort" href="#feed${id === 'hot' ? '' : `/${id}`}" aria-current="${id === sort ? 'page' : 'false'}">${T(label)}</a>`).join('')}
+        ${SORTS.map(([id, label]) => `<a class="r-sort" href="${feedSortHref(id)}" aria-current="${id === sort ? 'page' : 'false'}">${T(label)}</a>`).join('')}
       </div>
       <a class="r-pill primary r-feed-new" href="#submit">${ICON.plus}<span>${T('Создать пост')}</span></a>
     </div>
@@ -3775,6 +3852,67 @@ export function setupSocial(ctx) {
     }
   }
 
+  // The list uses the same presence records and expiry as the profile.
+  let chatListPresence = null, chatListPresenceTimer = 0;
+  function paintChatListPresence(box = document.getElementById('chat-items')) {
+    clearTimeout(chatListPresenceTimer);
+    const current = chatListPresence;
+    if (!box || !current) return;
+    let expires = Infinity;
+    for (const dot of box.querySelectorAll('[data-chat-online]')) {
+      const row = current.rows.get(dot.dataset.chatOnline);
+      const online = !!ms(row?.at) && isOnline(row.at, false, row.away);
+      dot.hidden = !online;
+      if (online) expires = Math.min(expires, ms(row.at) + 2 * BEAT);
+    }
+    if (Number.isFinite(expires)) {
+      chatListPresenceTimer = setTimeout(paintChatListPresence, Math.max(0, expires - Date.now()) + 50);
+    }
+  }
+
+  function closeChatListPresence(box = document.getElementById('chat-items')) {
+    const current = chatListPresence;
+    chatListPresence = null;
+    clearTimeout(chatListPresenceTimer);
+    current?.stops.forEach(stop => stop());
+    for (const dot of box?.querySelectorAll('[data-chat-online]') || []) dot.hidden = true;
+  }
+
+  function watchChatListPresence() {
+    const box = document.getElementById('chat-items'), actor = me();
+    if (!actor || document.hidden || ctx.route().name !== 'chat' || !box?.getClientRects().length) {
+      closeChatListPresence(box);
+      return;
+    }
+    const ids = [...new Set(chats.filter(c => !c.group).map(peerOf))].filter(uid => uid && uid !== actor).sort();
+    const key = JSON.stringify([actor, ids]);
+    if (chatListPresence?.key === key) return paintChatListPresence(box);
+    closeChatListPresence(box);
+    if (!ids.length) return;
+    const current = chatListPresence = { key, stops: [], rows: new Map() };
+    for (let offset = 0; offset < ids.length; offset += 30) {
+      const batch = ids.slice(offset, offset + 30);
+      const query = F().query(col('presence'), F().where(F().documentId(), 'in', batch));
+      current.stops.push(F().onSnapshot(query, { includeMetadataChanges: true }, snap => {
+        if (chatListPresence !== current || snap.metadata.fromCache) return;
+        for (const id of batch) current.rows.delete(id);
+        for (const doc of snap.docs) current.rows.set(doc.id, doc.data());
+        paintChatListPresence();
+      }, error => {
+        if (chatListPresence !== current) return;
+        for (const id of batch) current.rows.delete(id);
+        paintChatListPresence();
+        console.error(error);
+      }));
+    }
+  }
+  document.addEventListener('visibilitychange', watchChatListPresence);
+  matchMedia('(max-width: 760px)').addEventListener('change', watchChatListPresence);
+
+  function chatListAvatar(uid) {
+    return `<span class="r-chat-peer-ava">${ava(uid, 40)}<span class="r-online" role="img" title="${T('В сети')}" aria-label="${T('В сети')}" data-chat-online="${esc(uid)}" hidden></span></span>`;
+  }
+
   function drawChatList() {
     const box = document.getElementById('chat-items');
     if (!box) return;
@@ -3805,13 +3943,14 @@ export function setupSocial(ctx) {
       const preview = chatPreview(c, latestForChatPreview(c));
       return `
         <a class="r-chat-item${c.id === roomId ? ' active' : ''}${unread(c) ? ' unread' : ''}${isMuted(c) ? ' muted' : ''}" href="${c.group ? `#group/${esc(c.id)}` : handle(peer) ? `#chat/${esc(handle(peer))}` : `#dm/${esc(peer)}`}">
-          ${c.group ? groupAva(c, 40) : ava(peer, 40)}
+          ${c.group ? groupAva(c, 40) : chatListAvatar(peer)}
           <span class="r-chat-text">
             <span class="r-chat-line"><b>${c.group ? esc(c.name) : nm(peer)}${isMuted(c) ? `<span class="r-chat-muted" title="${T('Без звука')}">${ICON.muted}</span>` : ''}</b><small>${ms(c.lastAt) ? ago(c.lastAt) : ''}</small></span>
             <span class="r-chat-last">${preview.label ? esc(preview.label) + ' ' : ''}${esc(preview.text)}</span>
           </span>
         </a>`;
     }).join('') + people) || `<p class="empty r-note">${T(chatQuery ? 'Ничего не нашлось.' : chatUnreadOnly ? 'Нет непрочитанных чатов.' : 'Переписок пока нет.')}</p>`;
+    watchChatListPresence();
     verifyLegacyChatPreviews(list);
   }
 
@@ -5780,6 +5919,7 @@ export function setupSocial(ctx) {
   /* ---------- Вход и выход ---------- */
 
   async function onUser(u) {
+    closeChatListPresence();
     closeRoomTasks();
     closeRoomLive();
     stopMsgs?.();
@@ -5817,7 +5957,7 @@ export function setupSocial(ctx) {
   function route([name, a, b]) {
     const part = name === 'saved' ? a : b;
     const message = part?.startsWith('m.') && MSG_ID.test(part.slice(2)) ? part.slice(2) : '';
-    if (name === 'feed') return { name: 'feed', sort: SORTS.some(s => s[0] === a) ? a : 'hot', social: true };
+    if (name === 'feed') return { name: 'feed', sort: SORTS.some(s => s[0] === a) ? a : 'new', social: true };
     if (name === 'post' && a) return { name: 'post', id: a, focus: b || '', social: true };
     if (name === 'u' && a) return { name: 'u', handle: a.toLowerCase(), tab: PROFILE_TABS.some(t => t[0] === b) ? b || '' : '', social: true };
     if (name === 'uid' && a) return { name: 'uid', uid: a, social: true };
@@ -5831,7 +5971,8 @@ export function setupSocial(ctx) {
   }
 
   function render(r) {
-    if (r.name !== 'chat') { messageSelection = null; closeGroupPresence(); stopMsgs?.(); stopMsgs = null; roomId = null; roomMsgs = []; historyWindow = roomSearch = messageJump = null; pendingMsg = ''; closeRoomTasks(); }
+    if (r.name !== 'feed') stopFeedPaging();
+    if (r.name !== 'chat') { closeChatListPresence(); messageSelection = null; closeGroupPresence(); stopMsgs?.(); stopMsgs = null; roomId = null; roomMsgs = []; historyWindow = roomSearch = messageJump = null; pendingMsg = ''; closeRoomTasks(); }
     finishRecording(false);
     playing?.audio.pause();
     playing = null;
@@ -6192,7 +6333,7 @@ export function setupSocial(ctx) {
   return {
     route,
     render,
-    cancelPendingRender() { seq++; closeGroupPresence(); },
+    cancelPendingRender() { seq++; stopFeedPaging(); closeGroupPresence(); closeChatListPresence(); },
     preparePostComposer,
     onUser,
     onSubmit,

@@ -604,6 +604,14 @@ a.r-stat:hover b { text-decoration: underline; }
 .r-chat-item { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; }
 .r-chat-item:hover { background: var(--hover); }
 .r-chat-item.active { background: var(--fill); }
+.r-chat-peer-ava { position: relative; display: flex; flex: none; isolation: isolate; }
+.r-chat-item { --chat-online-ring: var(--panel); }
+.r-chat-item:hover { --chat-online-ring: var(--hover); }
+.r-chat-item.active { --chat-online-ring: var(--fill); }
+.r-chat-item .r-chat-peer-ava > .r-online {
+  right: 0; bottom: 0; width: 10px; height: 10px; z-index: 2;
+  box-shadow: 0 0 0 2px var(--chat-online-ring); pointer-events: none;
+}
 .r-chat-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .r-chat-line { display: flex; justify-content: space-between; gap: 8px; }
 .r-chat-line b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
