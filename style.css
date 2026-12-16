@@ -1169,14 +1169,17 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 .r-c-body:empty { display: none; }
 
 /* Шапка профиля: аватарка заходит на шапку, имя и соцсети стоят с ней в одну линию */
-.r-profile .r-phead { align-items: flex-end; gap: 18px; margin-top: -52px; padding: 0 20px 6px; }
+.r-profile .r-phead { align-items: flex-end; gap: 18px; padding: 0 20px 6px; }
+/* Только аватар перекрывает обложку; все строки текста начинаются ниже неё. */
+.r-profile .r-phead > .r-pava { align-self: flex-start; margin-top: -52px; }
 .r-pava .r-ava { box-shadow: 0 0 0 5px var(--panel); }
 .r-online { position: absolute; right: 8px; bottom: 8px; width: 20px; height: 20px; border-radius: 50%; background: #3DBE6C; box-shadow: 0 0 0 4px var(--panel); }
 .r-profile .r-phead-text { flex: 1; padding-bottom: 8px; }
 .r-phead-text .r-sub .r-dot { color: var(--faint); }
 .r-nets { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 45%; padding-bottom: 12px; }
 @media (max-width: 640px) {
-  .r-profile .r-phead { flex-wrap: wrap; gap: 8px 14px; margin-top: -40px; padding: 0 8px; }
+  .r-profile .r-phead { flex-wrap: wrap; gap: 8px 14px; padding: 0 8px; }
+  .r-profile .r-phead > .r-pava { margin-top: -40px; }
   .r-pava .r-ava { --s: 84px !important; font-size: 36px; }
   .r-online { right: 5px; bottom: 5px; width: 16px; height: 16px; }
   /* Имя и кнопки не накладываются: текст на первой строке, кнопки на второй */
