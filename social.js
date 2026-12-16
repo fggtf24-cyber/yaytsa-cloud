@@ -4019,6 +4019,11 @@ export function setupSocial(ctx) {
   const voiceBtn = id => view.querySelector(`[data-voice="${CSS.escape(id)}"]`);
   const waveKey = (room, id) => `${room}/${id}`;
   const voiceProgress = (audio, secs) => Math.min(1, audio.currentTime / (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : secs || 1));
+  const voiceTime = (secs, elapsed = null) => {
+    const total = Math.max(0, Math.floor(secs) || 0);
+    const label = n => clock(n).padStart(5, '0');
+    return elapsed == null ? label(total) : `${label(Math.max(0, Math.min(total, Math.floor(elapsed) || 0)))} / ${label(total)}`;
+  };
   const voiceTag = m => {
     const current = playing?.room === roomId && playing.id === m.id ? playing.audio : null;
     const wave = wavePath(validWave(m.wave) ? m.wave : voiceWaves.get(waveKey(roomId, m.id)));
@@ -4028,14 +4033,17 @@ export function setupSocial(ctx) {
       <span class="r-voice-btn">${current && !current.paused ? ICON.pause : ICON.play}</span>
       <svg class="r-voice-wave" viewBox="0 0 144 24" preserveAspectRatio="none" style="--voice-unplayed:${(1 - part) * 100}%" aria-hidden="true">
         <path d="${wave}"/><path class="r-voice-played" d="${wave}"/>
-      </svg><span class="r-voice-time">${clock(+m.secs || 0)}</span>
+      </svg><span class="r-voice-time">${voiceTime(+m.secs || 0, current?.currentTime)}</span>
     </button>`;
   };
 
-  function drawVoice(id, on, part = 0) {
+  function drawVoice(id, audio = null) {
     const btn = voiceBtn(id);
     if (!btn) return;
-    btn.querySelector('.r-voice-btn').innerHTML = on ? ICON.pause : ICON.play;
+    const secs = +btn.dataset.secs || 0, part = audio ? voiceProgress(audio, secs) : 0;
+    btn.querySelector('.r-voice-btn').innerHTML = audio && !audio.paused ? ICON.pause : ICON.play;
+    const time = btn.querySelector('.r-voice-time'), label = voiceTime(secs, audio?.currentTime);
+    if (time.textContent !== label) time.textContent = label;
     btn.querySelector('.r-voice-wave').style.setProperty('--voice-unplayed', `${(1 - part) * 100}%`);
   }
 
@@ -4056,18 +4064,18 @@ export function setupSocial(ctx) {
   }
 
   async function toggleVoice(btn) {
-    const id = btn.dataset.voice, room = roomId, actor = me(), secs = +btn.dataset.secs || 0;
+    const id = btn.dataset.voice, room = roomId, actor = me();
     const token = ++voiceRequest, stillHere = () => token === voiceRequest && room === roomId && actor === me();
     const cannotPlay = () => { if (stillHere()) ctx.toast(T('Не получилось воспроизвести запись.')); };
     if (playing?.room === room && playing.id === id) {
       const audio = playing.audio;
       if (audio.paused) audio.play().catch(cannotPlay); else audio.pause();
-      drawVoice(id, !audio.paused, voiceProgress(audio, secs));
+      drawVoice(id, audio);
       return;
     }
     if (playing) {
       playing.audio.pause();
-      if (playing.room === room) drawVoice(playing.id, false);
+      if (playing.room === room) drawVoice(playing.id);
       playing = null;
     }
     let url;
@@ -4077,10 +4085,10 @@ export function setupSocial(ctx) {
     const audio = new Audio(url);
     const current = playing = { id, room, audio };
     const update = () => {
-      if (playing === current && roomId === room) drawVoice(id, !audio.paused, voiceProgress(audio, secs));
+      if (playing === current && roomId === room) drawVoice(id, audio);
     };
     audio.ontimeupdate = audio.onplay = audio.onpause = update;
-    audio.onended = () => { if (playing === current) { playing = null; if (roomId === room) drawVoice(id, false); } };
+    audio.onended = () => { if (playing === current) { playing = null; if (roomId === room) drawVoice(id); } };
     audio.play().catch(() => { update(); cannotPlay(); });
     if (!validWave(visibleRoomMsgs().find(m => m.id === id)?.wave)) void fillVoiceWave(room, id, url);
   }
