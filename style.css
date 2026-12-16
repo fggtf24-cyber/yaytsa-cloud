@@ -573,10 +573,27 @@ button.r-sort { border: 0; background: none; font: inherit; cursor: pointer; }
 button.r-song-summary { border: 0; border-radius: 6px; padding: 0; background: none; color: inherit; text-align: start; font: inherit; cursor: pointer; }
 button.r-song-summary:hover .r-profile-song-label b { text-decoration: underline; }
 button.r-song-summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.r-song-dialog-title { margin: 0; overflow-wrap: anywhere; }
-.r-song-manage .r-crop-bar { flex-wrap: wrap; }
-.r-song-pick { position: relative; cursor: pointer; }
-.r-song-pick:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.r-crop.r-song-manage {
+  width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
+  border: 1px solid var(--edge); background: var(--card); color: var(--text);
+  box-shadow: 0 10px 38px #0004;
+}
+.r-song-dialog-shell { padding: 14px; }
+.r-song-dialog-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 2px 2px 11px; }
+.r-song-dialog-head h2 { font-size: 15px; line-height: 1.4; margin: 0; }
+.r-song-dialog-title { color: currentColor; opacity: .8; margin: 3px 0 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.r-song-close { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; font: 20px/1 system-ui;
+  color: inherit; background: transparent; border: 1px solid color-mix(in srgb,currentColor 22%,transparent); border-radius: 7px; cursor: pointer; }
+.r-song-dialog-actions { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid color-mix(in srgb,currentColor 16%,transparent); }
+.r-song-dialog-action {
+  width: 100%; min-width: 0; min-height: 38px; display: grid; grid-template-columns: 19px minmax(0, 1fr); align-items: center;
+  gap: 7px; padding: 7px 8px; color: inherit; font: inherit; font-size: 12px; line-height: 1.35; text-align: start;
+  border: 1px solid transparent; border-radius: 7px; background: transparent; cursor: pointer; position: relative;
+}
+.r-song-dialog-action span { min-width: 0; overflow-wrap: anywhere; }
+.r-song-dialog-action.danger { color: color-mix(in srgb, currentColor 77%, #f05962); }
+.r-song-dialog-action:hover, .r-song-close:hover { background: color-mix(in srgb,currentColor 7%,transparent); }
+.r-song-dialog-action:focus-visible, .r-song-dialog-action:focus-within, .r-song-close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .r-profile-record {
   width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: inherit; overflow: hidden;
   background: color-mix(in srgb, currentColor 11%, transparent);
@@ -606,6 +623,12 @@ button.r-song-summary:focus-visible { outline: 2px solid currentColor; outline-o
 .content:has(> :is([data-skin=pixel], [data-skin=win95], [data-skin=terminal]))
   :is(.r-profile-song, .r-profile-song-play, button.r-song-summary) { border-radius: 0; }
 .content:has(> [data-skin=pixel]) .r-profile-song { border: 2px solid currentColor; box-shadow: 2px 2px 0 color-mix(in srgb, currentColor 22%, transparent); }
+.content:has(> :is([data-skin=pixel], [data-skin=terminal], [data-skin=win95]))
+  :is(.r-crop.r-song-manage, .r-song-close, .r-song-dialog-action) { border-radius: 0; }
+.content:has(> [data-skin=pixel]) .r-crop.r-song-manage { background: var(--card); border: 3px solid #111;
+  box-shadow: 5px 5px 0 #1117; }
+.content:has(> [data-skin=pixel]) .r-song-dialog-action:hover { background: var(--pill); border-color: #111; }
+
 .perk-stage .r-profile-song { width: min(100%, 340px); }
 
 .r-phead { display: flex; align-items: center; gap: 16px; }
@@ -2293,7 +2316,7 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 }
 [data-skin=win95].r-skin { background: #008080; }
 .content:has(> [data-skin=win95]) :is(.r-card, .r-list > .r-post, .r-pill, .r-tabs a, .r-hero, .r-iconbtn) { border-radius: 0; }
-.content:has(> [data-skin=win95]) :is(.r-card, .r-list > .r-post, .r-pill, .r-tabs a) {
+.content:has(> [data-skin=win95]) :is(.r-card, .r-list > .r-post, .r-pill, .r-tabs a, .r-profile-song, .r-crop.r-song-manage) {
   background: #C0C0C0; color: #000;
   box-shadow: inset -1px -1px #0A0A0A, inset 1px 1px #FFF, inset -2px -2px #808080, inset 2px 2px #DFDFDF;
 }

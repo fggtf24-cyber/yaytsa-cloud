@@ -2798,20 +2798,61 @@ export function setupSocial(ctx) {
     const uid = me(), song = people.get(uid)?.song;
     if (!uid || shownProfile !== uid || !validSong(song) || view.querySelector('.r-song-manage')) return;
     const dlg = document.createElement('dialog');
-    dlg.className = 'r-crop r-ask r-song-manage';
+    dlg.className = 'r-crop r-song-manage';
     dlg.setAttribute('aria-labelledby', 'profile-song-edit-title');
     dlg.innerHTML = `
-      <div class="r-crop-box">
-        <h2 id="profile-song-edit-title">${T('Песня профиля')}</h2>
-        <p class="r-sub r-song-dialog-title">${esc(song.title)}</p>
-        <div class="r-crop-bar">
-          <button type="button" class="btn" data-s-song-cancel>${T('Отмена')}</button>
-          <button type="button" class="btn danger" data-s-song-remove>${T('Удалить песню')}</button>
-          ${premOf(uid) ? `<label class="btn primary r-song-pick">${T('Заменить MP3')}<input class="sr" type="file" accept=".mp3,audio/mpeg" data-s-song-file></label>` : ''}
+      <div class="r-song-dialog-shell">
+        <header class="r-song-dialog-head">
+          <div><h2 id="profile-song-edit-title">${T('Песня профиля')}</h2>
+            <p class="r-song-dialog-title">${esc(song.title)}</p></div>
+          <button type="button" class="r-song-close" data-s-song-cancel aria-label="${T('Закрыть')}" autofocus>×</button>
+        </header>
+        <div class="r-song-dialog-actions">
+          ${premOf(uid) ? `
+            <label class="r-song-dialog-action">${ICON.file}<span>${T('Заменить MP3')}</span>
+              <input class="sr" type="file" accept=".mp3,audio/mpeg" data-s-song-file aria-label="${T('Заменить MP3')}"></label>
+            <label class="r-song-dialog-action">${ICON.image}<span>${T('Обновить обложку')}</span>
+              <input class="sr" type="file" accept=".mp3,audio/mpeg,image/jpeg,image/png,image/webp" data-s-song-art aria-label="${T('Обновить обложку')}"></label>` : ''}
+          <button type="button" class="r-song-dialog-action danger" data-s-song-remove>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m2 0-.8 13H7.8L7 7m3 4v5m4-5v5"/></svg>
+            <span>${T('Удалить песню')}</span></button>
         </div>
       </div>`;
     dlg.addEventListener('close', () => dlg.remove(), { once: true });
     view.append(dlg); dlg.showModal();
+  }
+
+  async function refreshProfileSongCover(file) {
+    const uid = me(), song = people.get(uid)?.song;
+    if (!file || profileSongSaving || !premOf(uid) || !validSong(song)) return;
+    if (!file.size || file.size > SONG_UPLOAD_MAX) return ctx.toast(T('Выберите файл не больше 15 МБ.'));
+    profileSongSaving = true;
+    try {
+      const m = await import('./profile-song-cover.js?v=2');
+      const cover = await (/\.mp3$/i.test(file.name) ? m.readSongCover(file) : m.readSongCoverImage(file));
+      if (!cover) return ctx.toast(T('Не нашли обложку. Выберите исходный MP3 или картинку JPG, PNG или WebP.'));
+      if (me() !== uid) return;
+      const profile = ref('profiles', uid);
+      const next = await F().runTransaction(ctx.db, async tx => {
+        const saved = (await tx.get(profile)).data()?.song;
+        if (saved?.version !== song.version) return null;
+        tx.update(profile, { 'song.cover': cover });
+        return { ...saved, cover };
+      });
+      if (me() !== uid) return;
+      if (!next) return ctx.toast(T('Трек изменился. Откройте настройки песни ещё раз.'));
+      pub = { ...pub, song: next };
+      remember(uid, { ...people.get(uid), song: next });
+      if (ctx.route().name === 'u' && shownProfile === uid) {
+        const record = profileSongPlayer?.slot.closest('[data-profile-song-card]')?.querySelector('.r-profile-record');
+        if (record?.isConnected) {
+          const img = document.createElement('img'); img.src = cover; img.alt = ''; img.width = img.height = 32;
+          record.replaceChildren(img);
+        }
+        ctx.render();
+      }
+      ctx.toast(T('Обложка обновлена.'));
+    } catch (e) { fail(e); } finally { profileSongSaving = false; }
   }
 
   async function saveProfileSong(file) {
@@ -2835,7 +2876,7 @@ export function setupSocial(ctx) {
           return ctx.toast(T('Не получилось сжать MP3. Попробуйте файл до 5 МБ или песню короче 12 минут.'));
         }
       }
-      const cover = await import('./profile-song-cover.js?v=1').then(m => m.readSongCover(file)).catch(() => '');
+      const cover = await import('./profile-song-cover.js?v=2').then(m => m.readSongCover(file)).catch(() => '');
       if (me() !== uid) return;
       const f = F(), batch = f.writeBatch(ctx.db);
       const song = { title, version: crypto.randomUUID().replaceAll('-', ''), bytes: track.size, parts: songPartCount(track.size), ...(cover ? { cover } : {}) };
@@ -6380,6 +6421,11 @@ export function setupSocial(ctx) {
   });
 
   view.addEventListener('change', e => {
+    if (e.target.matches('[data-s-song-art]')) {
+      const file = e.target.files[0]; e.target.value = '';
+      if (file) { e.target.closest('dialog')?.close(); void refreshProfileSongCover(file); }
+      return;
+    }
     if (e.target.matches('[data-s-song-file]')) {
       const file = e.target.files[0]; e.target.value = '';
       if (file) { e.target.closest('dialog')?.close(); void saveProfileSong(file); }

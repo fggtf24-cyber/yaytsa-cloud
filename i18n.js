@@ -1,6 +1,11 @@
 // Английский перевод интерфейса. Ключ — русская строка из кода, поэтому отдельные имена ключей не нужны.
 // {name} и другие метки в фигурных скобках подставляет функция T в app.js.
 export const EN = {
+  'Обновить обложку': 'Update cover art',
+  'Обложка обновлена.': 'Cover art updated.',
+  'Не нашли обложку. Выберите исходный MP3 или картинку JPG, PNG или WebP.': 'No artwork found. Choose the original MP3 or a JPG, PNG or WebP image.',
+  'Трек изменился. Откройте настройки песни ещё раз.': 'The track changed. Open song settings again.',
+  'Выберите файл не больше 15 МБ.': 'Choose a file up to 15 MB.',
   'Изменить песню': 'Edit song',
   'MP3 до 15 МБ': 'MP3 up to 15 MB',
   'Сжимаем MP3 на устройстве…': 'Compressing MP3 on this device…',
