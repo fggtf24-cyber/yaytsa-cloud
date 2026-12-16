@@ -1655,10 +1655,10 @@ html { -webkit-tap-highlight-color: transparent; }
 .r-voice { display: flex; align-items: center; gap: 10px; width: 230px; max-width: 100%; padding: 2px 0; border: 0; background: none; color: inherit; }
 .r-voice-btn { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; }
 .r-msg.mine .r-voice-btn { background: #fff; color: var(--accent); }
-.r-voice-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--edge); overflow: hidden; }
-.r-msg.mine .r-voice-bar { background: rgba(255, 255, 255, .35); }
-.r-voice-bar i { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--accent); }
-.r-msg.mine .r-voice-bar i { background: #fff; }
+.r-voice-wave { display: block; flex: 1 1 0; width: 100%; min-width: 0; height: 24px; color: var(--accent); }
+.r-msg.mine .r-voice-wave { color: #fff; }
+.r-voice-wave path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: .46; }
+.r-voice-wave .r-voice-played { opacity: 1; clip-path: inset(0 var(--voice-unplayed, 100%) 0 0); }
 .r-voice-time { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---------- Телефон с крупным системным шрифтом: ничего не вылезает за экран ---------- */

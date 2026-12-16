@@ -1,6 +1,7 @@
 // Соцчасть: профили с @именем, посты с ветками комментариев, голоса, подписки, личные чаты.
 // Сервера нет: всё пишет браузер, а честность записей проверяют правила в firestore.rules.
 import { openImage as viewImages } from './viewer.js?v=2';
+import { decodeVoiceWave, wavePath } from './voice-wave.js?v=1';
 
 const USERNAME_RE = /^[a-z0-9_]{1,20}$/;
 // Картинки хранятся строкой в базе. Показываем только такие, SVG и прочее сюда не пройдёт.
@@ -3942,38 +3943,75 @@ export function setupSocial(ctx) {
   /* ---------- Голосовые ---------- */
 
   const AUDIO_DATA = /^data:audio\/(mp4|webm|ogg|mpeg)[^,]*;base64,[A-Za-z0-9+/=]+$/;
-  const voiceTag = m => `
-    <button type="button" class="r-voice" data-voice="${esc(m.id)}" data-secs="${+m.secs || 0}" data-parts="${+m.parts || 1}" aria-label="${T('Голосовое сообщение')}">
-      <span class="r-voice-btn">${ICON.play}</span><span class="r-voice-bar"><i></i></span><span class="r-voice-time">${clock(+m.secs || 0)}</span>
-    </button>`;
-
-  let playing = null; // { id, audio }
+  const voiceWaves = new Map(), decodingWaves = new Set();
+  let playing = null, voiceRequest = 0;
   const voiceBtn = id => view.querySelector(`[data-voice="${CSS.escape(id)}"]`);
+  const waveKey = (room, id) => `${room}/${id}`;
+  const voiceProgress = (audio, secs) => Math.min(1, audio.currentTime / (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : secs || 1));
+  const voiceTag = m => {
+    const current = playing?.room === roomId && playing.id === m.id ? playing.audio : null;
+    const wave = wavePath(voiceWaves.get(waveKey(roomId, m.id)));
+    const part = current ? voiceProgress(current, +m.secs) : 0;
+    return `
+    <button type="button" class="r-voice" data-voice="${esc(m.id)}" data-secs="${+m.secs || 0}" data-parts="${+m.parts || 1}" aria-label="${T('Голосовое сообщение')}">
+      <span class="r-voice-btn">${current && !current.paused ? ICON.pause : ICON.play}</span>
+      <svg class="r-voice-wave" viewBox="0 0 144 24" preserveAspectRatio="none" style="--voice-unplayed:${(1 - part) * 100}%" aria-hidden="true">
+        <path d="${wave}"/><path class="r-voice-played" d="${wave}"/>
+      </svg><span class="r-voice-time">${clock(+m.secs || 0)}</span>
+    </button>`;
+  };
 
   function drawVoice(id, on, part = 0) {
     const btn = voiceBtn(id);
     if (!btn) return;
     btn.querySelector('.r-voice-btn').innerHTML = on ? ICON.pause : ICON.play;
-    btn.querySelector('i').style.width = `${Math.round(part * 100)}%`;
+    btn.querySelector('.r-voice-wave').style.setProperty('--voice-unplayed', `${(1 - part) * 100}%`);
+  }
+
+  async function fillVoiceWave(room, id, url) {
+    const key = waveKey(room, id), actor = me();
+    if (voiceWaves.has(key) || decodingWaves.has(key)) return;
+    decodingWaves.add(key);
+    try {
+      const wave = await decodeVoiceWave(url);
+      if (actor !== me()) return;
+      voiceWaves.set(key, wave);
+      if (voiceWaves.size > 48) voiceWaves.delete(voiceWaves.keys().next().value);
+      if (room === roomId && wave) {
+        const path = wavePath(wave);
+        voiceBtn(id)?.querySelectorAll('.r-voice-wave path').forEach(p => p.setAttribute('d', path));
+      }
+    } finally { decodingWaves.delete(key); }
   }
 
   async function toggleVoice(btn) {
-    const id = btn.dataset.voice;
-    if (playing?.id === id) {
-      if (playing.audio.paused) playing.audio.play(); else playing.audio.pause();
-      drawVoice(id, !playing.audio.paused, playing.audio.currentTime / (+btn.dataset.secs || 1));
+    const id = btn.dataset.voice, room = roomId, actor = me(), secs = +btn.dataset.secs || 0;
+    const token = ++voiceRequest, stillHere = () => token === voiceRequest && room === roomId && actor === me();
+    const cannotPlay = () => { if (stillHere()) ctx.toast(T('Не получилось воспроизвести запись.')); };
+    if (playing?.room === room && playing.id === id) {
+      const audio = playing.audio;
+      if (audio.paused) audio.play().catch(cannotPlay); else audio.pause();
+      drawVoice(id, !audio.paused, voiceProgress(audio, secs));
       return;
     }
-    if (playing) { playing.audio.pause(); drawVoice(playing.id, false); }
-    const url = await loadChatFile(roomId, id, +btn.dataset.parts || 1);
-    if (!AUDIO_DATA.test(url)) return ctx.toast(T('Не получилось воспроизвести запись.'));
+    if (playing) {
+      playing.audio.pause();
+      if (playing.room === room) drawVoice(playing.id, false);
+      playing = null;
+    }
+    let url;
+    try { url = await loadChatFile(room, id, +btn.dataset.parts || 1); } catch { cannotPlay(); return; }
+    if (!stillHere()) return;
+    if (!AUDIO_DATA.test(url)) { cannotPlay(); return; }
     const audio = new Audio(url);
-    const secs = +btn.dataset.secs || 1;
-    playing = { id, audio };
-    audio.ontimeupdate = () => drawVoice(id, !audio.paused, Math.min(1, audio.currentTime / secs));
-    audio.onended = () => { drawVoice(id, false); playing = null; };
-    audio.play().catch(() => ctx.toast(T('Не получилось воспроизвести запись.')));
-    drawVoice(id, true);
+    const current = playing = { id, room, audio };
+    const update = () => {
+      if (playing === current && roomId === room) drawVoice(id, !audio.paused, voiceProgress(audio, secs));
+    };
+    audio.ontimeupdate = audio.onplay = audio.onpause = update;
+    audio.onended = () => { if (playing === current) { playing = null; if (roomId === room) drawVoice(id, false); } };
+    audio.play().catch(() => { update(); cannotPlay(); });
+    void fillVoiceWave(room, id, url);
   }
 
   // Запись. Сначала mp4: его понимают и iPhone, и компьютеры. Chrome пишет его только на 96 кбит/с,
@@ -4967,6 +5005,7 @@ export function setupSocial(ctx) {
       if (media) {
         chunks.forEach((data, i) => batch.set(ref('chats', roomId, 'media', i ? `${mRef.id}_${i}` : mRef.id), { from: me(), data }));
         mediaFiles.set(`${roomId}/${mRef.id}`, media.data);
+        if (media.kind === 'voice') void fillVoiceWave(targetRoom, mRef.id, media.data);
       }
       // Firestore may render the local write before commit resolves. Use its exact ID, once.
       motionKey = `${targetRoom}/${mRef.id}`;
