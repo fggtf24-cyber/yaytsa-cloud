@@ -3047,6 +3047,7 @@ export function setupSocial(ctx) {
         <h2 class="r-card-title"><span class="r-overview-name">${esc(p.name || p.username)}</span><span class="r-overview-about">${T('О себе')}</span></h2>
         ${p.bio ? `<p class="r-card-text">${rich(p.bio)}</p>` : ''}
         ${birthdayLine(p)}
+        ${!tab ? profileSongCard(p, uid) : ''}
         <div class="r-stats">
           ${stat(ins.length, 'Подписчики', `${base}/followers`)}
           ${stat(outs.length, 'Подписки', `${base}/following`)}
@@ -3083,7 +3084,6 @@ export function setupSocial(ctx) {
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
           ${PROFILE_TABS.map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
         </nav>
-        ${!tab ? profileSongCard(p, uid) : ''}
         ${isMe && tab === 'posts' ? `<a class="r-pill ghost r-create" href="#submit">${ICON.plus}<span>${T('Создать пост')}</span></a>` : ''}
         ${tab ? `<div class="r-list">${body || `<p class="empty r-note">${T(emptyText)}</p>`}</div>` : body ? `<div class="r-list r-overview-posts">${body}</div>` : ''}
       </div>`;

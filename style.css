@@ -567,6 +567,7 @@ button.r-sort { border: 0; background: none; font: inherit; cursor: pointer; }
   border-radius: 16px; background: linear-gradient(120deg, color-mix(in srgb, var(--link) 14%, var(--panel)), var(--panel) 70%);
   color: var(--text);
 }
+.r-pcard > .r-profile-song { margin: 10px 0 12px; }
 .r-profile-song-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 11px; align-items: center; }
 .r-profile-record {
   width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #fff;
