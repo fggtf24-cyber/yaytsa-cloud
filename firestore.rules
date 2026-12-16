@@ -772,7 +772,7 @@ service cloud.firestore {
     }
     match /chats/{id} {
       allow get: if signedIn()
-        && (resource == null ? request.auth.uid in id.split('_') : request.auth.uid in resource.data.members);
+        && (resource == null ? (id == 'saved~' + request.auth.uid || request.auth.uid in id.split('_')) : request.auth.uid in resource.data.members);
       allow list: if signedIn() && request.auth.uid in resource.data.members;
       allow create: if signedIn() && !restricted()
         && request.resource.data.keys().hasOnly(['members', 'lastText', 'lastFrom', 'lastAt', 'seen', 'group', 'name', 'owner'])
@@ -811,7 +811,7 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.get('group', false) == true && resource.data.owner == request.auth.uid;
       function canWriteTask(chat) {
         return request.auth.uid in chat.members
-          && (chat.get('group', false) || allowsDm(peerOf(chat.members)));
+          && (chat.get('group', false) || isSavedChat(chat, id) || allowsDm(peerOf(chat.members)));
       }
       // Проекты задач: название и автор. Удаляет только создатель группы (вместе с группой).
       match /projects/{pid} {

@@ -140,7 +140,7 @@ function placeChatMenu(menu, at) {
   menu.querySelector('button')?.focus({ preventScroll: true });
 }
 
-function bindChatContextMenu(scope, findItem, open, ignoreMouse = () => false) {
+function bindChatContextMenu(scope, findItem, open, ignoreMouse = () => false, allowTouch = true) {
   let hold;
   const cancel = () => clearTimeout(hold);
   scope.addEventListener('contextmenu', event => {
@@ -153,7 +153,7 @@ function bindChatContextMenu(scope, findItem, open, ignoreMouse = () => false) {
   scope.addEventListener('touchstart', event => {
     const item = findItem(event.target);
     cancel();
-    if (!item || event.touches.length !== 1) return;
+    if (!allowTouch || !item || event.touches.length !== 1) return;
     const { clientX: x, clientY: y } = event.touches[0];
     hold = setTimeout(() => {
       if (!item.isConnected) return;
@@ -233,7 +233,7 @@ const compareTaskRank = (a, b) => {
 };
 const taskActor = task => task.done && task.doneBy && task.doneAt?.toMillis?.() === task.doneByAt?.toMillis?.() ? task.doneBy : null;
 
-export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, renameProject, setProjectFinished, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
+export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, reorderTasks, renameProject, setProjectFinished, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
   const panel = chat.querySelector('.r-tasks');
   const opener = chat.querySelector('.r-tasks-toggle');
   const back = panel.querySelector('.r-tasks-back');
@@ -371,10 +371,10 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
   });
 
   // Все три меню используют одинаковые отступы, позиционирование и управление с клавиатуры.
-  const bindActions = (row, button, open) => {
+  const bindActions = (row, button, open, allowTouch = true) => {
     button.setAttribute('aria-haspopup', 'menu');
     button.setAttribute('aria-keyshortcuts', 'Shift+F10 ContextMenu');
-    bindChatContextMenu(row, () => button, (_, at) => open(at));
+    bindChatContextMenu(row, () => button, (_, at) => open(at), () => row.dataset.dragging === 'true', allowTouch);
     row.addEventListener('keydown', event => {
       if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
       event.preventDefault();
@@ -670,10 +670,146 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
       by.hidden = false;
     }
     details.onclick = () => openDetail(task);
-    if (form && moveTask) bindActions(row, details, at => taskActions(details, task, at));
+    const draggable = !!form && !!reorderTasks && !task.done;
+    if (form && moveTask) bindActions(row, details, at => taskActions(details, task, at), !draggable);
     row.append(label, details);
+    if (draggable) {
+      row.dataset.reorderTask = task.id;
+      const grip = document.createElement('span');
+      grip.className = 'r-task-grip';
+      grip.setAttribute('aria-hidden', 'true');
+      grip.textContent = '⠿';
+      row.append(grip);
+    }
     return row;
   };
+  // Удержание не мешает обычной прокрутке: захватываем жест только после паузы.
+  let drag = null;
+  let suppressDragClick = false;
+  const scrollBody = panel.querySelector('.r-tasks-body');
+  const currentTasks = () => items.filter(t => (t.project || '') === current && !t.done).sort(compareTaskRank);
+  const markDrop = y => {
+    const rows = drag.rows;
+    const peers = rows.filter(r => r !== drag.row);
+    const next = peers.find(r => y < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2);
+    const target = next || peers.at(-1);
+    const where = next ? 'before' : 'after';
+    if (drag.target && (drag.target !== target || drag.where !== where)) delete drag.target.dataset.drop;
+    drag.target = target;
+    drag.where = where;
+    if (target) target.dataset.drop = where;
+    drag.to = next ? peers.indexOf(next) : peers.length;
+    drag.proxy.style.top = `${Math.round(y - drag.offset)}px`;
+  };
+  const dragFrame = () => {
+    if (!drag?.proxy) return;
+    const rect = scrollBody.getBoundingClientRect();
+    const edge = 36;
+    const diff = drag.y < rect.top + edge ? -10 : drag.y > rect.bottom - edge ? 10 : 0;
+    if (diff) {
+      const was = scrollBody.scrollTop;
+      scrollBody.scrollTop += diff;
+      if (scrollBody.scrollTop !== was) markDrop(drag.y);
+    }
+    drag.frame = requestAnimationFrame(dragFrame);
+  };
+  const activateDrag = () => {
+    const d = drag;
+    if (!d || !d.row.isConnected) return;
+    dismissActions?.();
+    const rect = d.row.getBoundingClientRect();
+    d.offset = d.startY - rect.top;
+    d.proxy = document.createElement('div');
+    d.proxy.className = 'r-task-drag-proxy';
+    d.proxy.textContent = d.task.text;
+    d.proxy.setAttribute('aria-hidden', 'true');
+    Object.assign(d.proxy.style, { width: `${rect.width}px`, left: `${rect.left}px` });
+    document.body.append(d.proxy);
+    d.row.dataset.dragging = 'true';
+    panel.classList.add('task-dragging');
+    navigator.vibrate?.(10);
+    markDrop(d.y);
+    d.frame = requestAnimationFrame(dragFrame);
+  };
+  const startDrag = (target, x, y, id, type) => {
+    if (drag || target.closest('label, input') || !reorderTasks) return;
+    const row = target.closest('[data-reorder-task]');
+    const tasks = currentTasks();
+    const rows = [...list.querySelectorAll('[data-reorder-task]')];
+    const from = tasks.findIndex(t => t.id === row?.dataset.reorderTask);
+    if (from < 0 || tasks.length < 2 || rows.length !== tasks.length) return;
+    drag = { row, rows, tasks, task: tasks[from], project: current, from, to: from, startX:x, startY:y, y, id, type };
+    drag.timer = setTimeout(activateDrag, 350);
+  };
+  const finishDrag = (drop = false) => {
+    const d = drag;
+    if (!d) return;
+    drag = null;
+    clearTimeout(d.timer);
+    if (!d.proxy) return;
+    cancelAnimationFrame(d.frame);
+    delete d.row.dataset.dragging;
+    if (d.target) delete d.target.dataset.drop;
+    d.proxy.remove();
+    panel.classList.remove('task-dragging');
+    suppressDragClick = true;
+    setTimeout(() => { suppressDragClick = false; }, 250);
+    if (!drop || current !== d.project || d.from === d.to) return;
+    // Только затронутый диапазон, одной транзакцией. Переменный порядок читается ещё раз внутри неё.
+    const lo = Math.min(d.from, d.to), hi = Math.max(d.from, d.to);
+    const range = d.tasks.slice(lo, hi + 1);
+    const reordered = [...range];
+    reordered.splice(d.to - lo, 0, reordered.splice(d.from - lo, 1)[0]);
+    void reorderTasks(range, reordered).catch(fail);
+  };
+  const trackDrag = (event, x, y) => {
+    if (!drag) return;
+    if (!drag.proxy) {
+      if (Math.hypot(x - drag.startX, y - drag.startY) > 8) finishDrag();
+      return;
+    }
+    if (event.cancelable) event.preventDefault();
+    drag.y = y;
+    markDrop(y);
+  };
+  const dragEvents = new AbortController();
+  const dragOpts = { signal: dragEvents.signal };
+  list.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' && e.button === 0 && e.isPrimary) startDrag(e.target, e.clientX, e.clientY, e.pointerId, 'pointer');
+  }, dragOpts);
+  document.addEventListener('pointermove', e => {
+    if (drag?.type === 'pointer' && drag.id === e.pointerId) trackDrag(e, e.clientX, e.clientY);
+  }, { ...dragOpts, passive:false });
+  document.addEventListener('pointerup', e => {
+    if (drag?.type === 'pointer' && drag.id === e.pointerId) finishDrag(true);
+  }, dragOpts);
+  document.addEventListener('pointercancel', e => {
+    if (drag?.type === 'pointer' && drag.id === e.pointerId) finishDrag();
+  }, dragOpts);
+  list.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return finishDrag();
+    const p = e.touches[0];
+    startDrag(e.target, p.clientX, p.clientY, p.identifier, 'touch');
+  }, { ...dragOpts, passive:true });
+  list.addEventListener('touchmove', e => {
+    const p = drag?.type === 'touch' && [...e.touches].find(t => t.identifier === drag.id);
+    if (p) trackDrag(e, p.clientX, p.clientY);
+  }, { ...dragOpts, passive:false });
+  for (const type of ['touchend','touchcancel']) list.addEventListener(type, e => {
+    if (drag?.type !== 'touch' || ![...e.changedTouches].some(t => t.identifier === drag.id)) return;
+    if (drag.proxy && e.cancelable) e.preventDefault();
+    finishDrag(type === 'touchend');
+  }, { ...dragOpts, passive:false });
+  list.addEventListener('click', e => {
+    if (suppressDragClick) { e.preventDefault(); e.stopPropagation(); }
+  }, { ...dragOpts, capture:true });
+  list.addEventListener('contextmenu', e => {
+    if (drag?.proxy || drag?.type === 'touch') { e.preventDefault(); e.stopPropagation(); }
+  }, { ...dragOpts, capture:true });
+  window.addEventListener('blur', () => finishDrag(), dragOpts);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && drag) { e.preventDefault(); e.stopPropagation(); finishDrag(); }
+  }, { ...dragOpts, capture:true });
   const projectRow = (project, tasks) => {
     const done = tasks.filter(task => task.done).length;
     const row = document.createElement('li');
@@ -709,6 +845,7 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     return row;
   };
   const draw = () => {
+    finishDrag();
     if (actionsFor && overview.contains(actionsFor)) dismissActions?.();
     const focused = panel.querySelector('.r-tasks-body')?.contains(document.activeElement) ? document.activeElement : null;
     const byProject = new Map();
@@ -828,7 +965,7 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     paint,
     paintProjects,
     openTask: (id, commentId) => { pending = { id, commentId }; show(true); draw(); },
-    dispose: () => { dismissActions?.(); observer?.disconnect(); stopEntries?.(); active = null; },
+    dispose: () => { finishDrag(); dragEvents.abort(); dismissActions?.(); observer?.disconnect(); stopEntries?.(); active = null; },
   };
 }
 
@@ -3086,7 +3223,7 @@ export function setupSocial(ctx) {
     chatQuery = '';
     chatPeople = [];
     view.innerHTML = `
-      <div class="r-chat${peer || group ? ' has-room' : ''}${nextRoom && !saved ? ' has-tasks' : ''}">
+      <div class="r-chat${peer || group ? ' has-room' : ''}${nextRoom ? ' has-tasks' : ''}">
         <aside class="r-chat-list">
           <div class="r-chat-top">
             <h1>${T('Чаты')}</h1>
@@ -3103,7 +3240,7 @@ export function setupSocial(ctx) {
           ${group === 'new' ? newGroupForm() : nextGroup ? groupRoom(nextGroup) : peer ? `
             <header class="r-room-head">
               <a class="r-iconbtn r-room-back" href="#chat" aria-label="${T('Все чаты')}">${ICON.back}</a>
-              ${saved ? `<span class="r-who"><span class="r-ava" aria-hidden="true">${ICON.bookmark}</span><span><b>${T('Избранное')}</b><small>${T('Сообщения видны только вам')}</small></span></span>` : `<a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
+              ${saved ? `<span class="r-who"><span class="r-ava" aria-hidden="true">${ICON.bookmark}</span><span><b>${T('Избранное')}</b><small>${T('Сообщения видны только вам')}</small></span></span>${chatTasksButton(T)}` : `<a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
               ${muteBtn()}
               ${chatTasksButton(T)}`}
             </header>
@@ -3111,9 +3248,9 @@ export function setupSocial(ctx) {
             ${saved || allows(peer, 'dm') ? chatForm() : `<p class="r-composer-stub">${T('Этот человек не принимает сообщения от вас.')}</p>`}`
             : `<div class="r-room-empty"><p class="empty">${T('Выберите чат слева или откройте профиль человека и нажмите «Написать».')}</p></div>`}
         </section>
-        ${nextRoom && !saved ? chatTasksPanel(T, !!pub && (!!nextGroup || allows(peer, 'dm'))) : ''}
+        ${nextRoom ? chatTasksPanel(T, !!pub && (saved || !!nextGroup || allows(peer, 'dm'))) : ''}
       </div>`;
-    mountRoomTasks(saved ? null : nextRoom, peer);
+    mountRoomTasks(nextRoom, peer);
     drawChatList();
     drawMsgs();
     ctx.drawInboxCount();
@@ -3160,7 +3297,7 @@ export function setupSocial(ctx) {
           const chat = ref('chats', id);
           const snap = await tx.get(chat);
           if (!snap.exists() && peer) tx.set(chat, {
-            members: [uid, peer].sort(), lastText: '', lastFrom: uid,
+            members: id === savedChatId(uid) ? [uid] : [uid, peer].sort(), lastText: '', lastFrom: uid,
             lastAt: F().serverTimestamp(), seen: { [uid]: F().serverTimestamp() },
           });
           tx.set(target, data);
@@ -3253,6 +3390,23 @@ export function setupSocial(ctx) {
           if (ar === br || ar !== taskRank(first) || br !== taskRank(second)) return;
           tx.update(aRef, { rank: br });
           tx.update(bRef, { rank: ar });
+        });
+      },
+      reorderTasks: async (before, after) => {
+        if (before.length > 200) return ctx.toast(T('Переместите задачу меньшим шагом'));
+        await F().runTransaction(ctx.db, async tx => {
+          const refs = before.map(task => ref('chats', id, 'tasks', task.id));
+          const current = await Promise.all(refs.map(r => tx.get(r)));
+          const ranks = before.map(taskRank);
+          if (current.some((snap, i) => {
+            const task = snap.data(), old = before[i];
+            return !task || task.done || (task.project || '') !== (old.project || '') || taskRank({ ...task, id: old.id }) !== ranks[i];
+          })) return ctx.toast(T('Порядок уже изменился. Попробуйте ещё раз.'));
+          const positions = new Map(after.map((task, i) => [task.id, ranks[i]]));
+          before.forEach((task, i) => {
+            const rank = positions.get(task.id);
+            if (rank !== ranks[i]) tx.update(refs[i], { rank });
+          });
         });
       },
       addProject: async name => {
