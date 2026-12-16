@@ -266,6 +266,24 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
   const attachBtn = detail.querySelector('.r-task-attach');
   const feedback = detail.querySelector('.r-task-feedback');
   let items = [];
+  let pendingOrder = null;
+  let disposedTasks = false;
+  const clearPendingOrder = () => {
+    clearTimeout(pendingOrder?.timer);
+    pendingOrder = null;
+  };
+  const orderState = (order, tasks) => {
+    const byId = new Map(tasks.map(t => [t.id, t]));
+    let before = true, after = true;
+    for (const [id, ranks] of order.ranks) {
+      const t = byId.get(id);
+      if (!t || t.done || (t.project || '') !== order.project) return 'changed';
+      const rank = taskRank(t);
+      before &&= rank === ranks.before;
+      after &&= rank === ranks.after;
+    }
+    return after ? 'after' : before ? 'before' : 'changed';
+  };
   let projects = [];
   let projectsLoaded = false;
   let tasksMessage = '';
@@ -410,7 +428,7 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
   const taskActions = (button, task, at) => {
     const title = T(task.project ? 'Перенести в проект' : 'Добавить в проект');
     showActions(button, at, title, popup => {
-      if (swapTasks && !task.done) {
+      if (swapTasks && !task.done && !pendingOrder) {
         const open = items.filter(t => (t.project || '') === (task.project || '') && !t.done).sort(compareTaskRank);
         const i = open.findIndex(t => t.id === task.id);
         for (const [step, icon, key] of [[-1, ICON.up, 'Переместить выше'], [1, ICON.down, 'Переместить ниже']]) {
@@ -734,7 +752,7 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     d.frame = requestAnimationFrame(dragFrame);
   };
   const startDrag = (target, x, y, id) => {
-    if (drag || !target.closest('.r-task-drag-area') || !reorderTasks) return;
+    if (drag || pendingOrder || !target.closest('.r-task-drag-area') || !reorderTasks) return;
     const row = target.closest('[data-reorder-task]');
     const tasks = currentTasks();
     const rows = [...list.querySelectorAll('[data-reorder-task]')];
@@ -759,7 +777,33 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     const range = d.tasks.slice(lo, hi + 1);
     const reordered = [...range];
     reordered.splice(d.to - lo, 0, reordered.splice(d.from - lo, 1)[0]);
-    void reorderTasks(range, reordered).catch(fail);
+    const beforeRanks = new Map(range.map(t => [t.id, taskRank(t)]));
+    const order = { project: d.project, confirmed: false, ranks: new Map(reordered.map((t, i) => [
+      t.id, { before: beforeRanks.get(t.id), after: taskRank(range[i]) },
+    ])) };
+    pendingOrder = order;
+    // Только визуально: двигаем тот же DOM-узел до завершения транзакции.
+    const peers = d.rows.filter(row => row !== d.row);
+    list.insertBefore(d.row, peers[d.to] || null);
+    void (async () => {
+      try {
+        const saved = await reorderTasks(range, reordered);
+        if (disposedTasks || pendingOrder !== order) return;
+        if (saved === false) { clearPendingOrder(); draw(); return; }
+        order.confirmed = true;
+        if (orderState(order, items) !== 'before') { clearPendingOrder(); return; }
+        // Обычно серверный снимок приходит сразу после транзакции. Не держим жест заблокированным,
+        // если подписка оборвалась и подтверждение порядка так и не пришло.
+        order.timer = setTimeout(() => {
+          if (pendingOrder === order) { clearPendingOrder(); draw(); }
+        }, 4000);
+      } catch (error) {
+        if (disposedTasks || pendingOrder !== order) return;
+        clearPendingOrder();
+        draw();
+        fail(error);
+      }
+    })();
   };
   const trackDrag = (event, x, y) => {
     if (!drag) return;
@@ -887,7 +931,10 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
         : form ? T('Проектов пока нет. Создайте первый — например, «Сайт» или «Переезд».') : T('Проектов пока нет.'));
     } else {
       const tasks = byProject.get(current) || [];
-      const todo = tasks.filter(task => !task.done).sort(compareTaskRank);
+      const order = pendingOrder;
+      const optimistic = order?.project === current && orderState(order, items) === 'before';
+      const todo = tasks.filter(task => !task.done).map(task => optimistic && order.ranks.has(task.id)
+        ? { ...task, rank: order.ranks.get(task.id).after } : task).sort(compareTaskRank);
       // Архив: последние выполненные сверху.
       const done = tasks.filter(task => task.done).sort((a, b) => (b.doneAt?.toMillis?.() || 0) - (a.doneAt?.toMillis?.() || 0));
       projectList.replaceChildren();
@@ -928,6 +975,7 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     })) return;
     items = tasks;
     tasksMessage = message || '';
+    if (pendingOrder?.confirmed && orderState(pendingOrder, items) !== 'before') clearPendingOrder();
     draw();
   };
   const paintProjects = list => {
@@ -961,7 +1009,7 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     paint,
     paintProjects,
     openTask: (id, commentId) => { pending = { id, commentId }; show(true); draw(); },
-    dispose: () => { finishDrag(); dragEvents.abort(); dismissActions?.(); observer?.disconnect(); stopEntries?.(); active = null; },
+    dispose: () => { disposedTasks = true; clearPendingOrder(); finishDrag(); dragEvents.abort(); dismissActions?.(); observer?.disconnect(); stopEntries?.(); active = null; },
   };
 }
 
@@ -3389,21 +3437,24 @@ export function setupSocial(ctx) {
         });
       },
       reorderTasks: async (before, after) => {
-        if (before.length > 200) return ctx.toast(T('Переместите задачу меньшим шагом'));
-        await F().runTransaction(ctx.db, async tx => {
+        if (before.length > 200) { ctx.toast(T('Переместите задачу меньшим шагом')); return false; }
+        const committed = await F().runTransaction(ctx.db, async tx => {
           const refs = before.map(task => ref('chats', id, 'tasks', task.id));
           const current = await Promise.all(refs.map(r => tx.get(r)));
           const ranks = before.map(taskRank);
           if (current.some((snap, i) => {
             const task = snap.data(), old = before[i];
             return !task || task.done || (task.project || '') !== (old.project || '') || taskRank({ ...task, id: old.id }) !== ranks[i];
-          })) return ctx.toast(T('Порядок уже изменился. Попробуйте ещё раз.'));
+          })) return false;
           const positions = new Map(after.map((task, i) => [task.id, ranks[i]]));
           before.forEach((task, i) => {
             const rank = positions.get(task.id);
             if (rank !== ranks[i]) tx.update(refs[i], { rank });
           });
+          return true;
         });
+        if (!committed) ctx.toast(T('Порядок уже изменился. Попробуйте ещё раз.'));
+        return committed;
       },
       addProject: async name => {
         const project = F().doc(projects);
