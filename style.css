@@ -1523,6 +1523,8 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
 }
 @media (max-width: 1080px) {
   .r-room-head .r-tasks-toggle, .r-tasks-head .r-tasks-back { display: inline-flex; flex: none; }
+  /* В «Избранном» нет кнопки звука; значок задач сам прижимается вправо. */
+  .r-room-head > span.r-who + .r-tasks-toggle { margin-inline-start: auto; }
   .r-tasks-icon { display: none; }
   .r-tasks { display: none; grid-area: 1 / 2; align-self: stretch; }
   .r-chat.tasks-open .r-room { grid-area: 1 / 2; visibility: hidden; }
