@@ -3106,11 +3106,12 @@ export function setupSocial(ctx) {
       <button class="btn primary">${T('Создать группу')}</button>
     </form>`;
 
+  const roomSearchButton = () => `<button type="button" class="r-iconbtn r-room-search-toggle" data-s-room-search
+    aria-expanded="false" aria-controls="room-search" aria-label="${T('Поиск в переписке')}" title="${T('Поиск в переписке')}">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+  </button>`;
   const roomToolsHtml = () => `
-    <div class="r-room-tools">
-      <button type="button" class="r-pill ghost small" data-s-room-search aria-expanded="false" aria-controls="room-search">${T('Поиск в переписке')}</button>
-      <button type="button" class="r-pill ghost small" data-s-room-latest hidden>${T('К новым сообщениям')}</button>
-    </div>
+    <button type="button" class="r-pill ghost small r-room-latest" data-s-room-latest hidden>${T('К новым сообщениям')}</button>
     <div class="r-room-search" id="room-search" hidden>
       <input type="search" autocomplete="off" maxlength="160" placeholder="${T('Поиск в переписке')}" aria-label="${T('Поиск в переписке')}" data-room-search-query>
       <p class="r-room-search-note" role="status"></p>
@@ -3123,6 +3124,7 @@ export function setupSocial(ctx) {
       <a class="r-iconbtn r-room-back" href="#chat" aria-label="${T('Все чаты')}">${ICON.back}</a>
       ${groupAva(g, 36)}
       <span class="r-group-who"><b>${esc(g.name)}</b><small data-room-default>${g.members.map(uid => `<a href="${profileHref(uid)}">${userLabel(uid)}</a>`).join(', ')}</small>${roomStatusTag}</span>
+      ${roomSearchButton()}
       ${muteBtn()}
       ${chatTasksButton(T)}
       <details class="r-menu">
@@ -3349,7 +3351,8 @@ export function setupSocial(ctx) {
           ${group === 'new' ? newGroupForm() : nextGroup ? groupRoom(nextGroup) : peer ? `
             <header class="r-room-head">
               <a class="r-iconbtn r-room-back" href="#chat" aria-label="${T('Все чаты')}">${ICON.back}</a>
-              ${saved ? `<span class="r-who"><span class="r-ava" aria-hidden="true">${ICON.egg}</span><span><b>${T('Избранное')}</b><small>${T('Сообщения видны только вам')}</small></span></span>${chatTasksButton(T)}` : `<a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
+              ${saved ? `<span class="r-who"><span class="r-ava" aria-hidden="true">${ICON.egg}</span><span><b>${T('Избранное')}</b><small>${T('Сообщения видны только вам')}</small></span></span>${roomSearchButton()}${chatTasksButton(T)}` : `<a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
+              ${roomSearchButton()}
               ${muteBtn()}
               ${chatTasksButton(T)}`}
             </header>

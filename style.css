@@ -620,8 +620,14 @@ a.r-stat:hover b { text-decoration: underline; }
 .r-room-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
 .r-room-back { display: none; }
 /* Поиск внутри переписки и возврат из контекста старого сообщения. */
-.r-room-tools { flex: none; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding: 6px 12px; }
-.r-room-tools .r-pill, .r-room-search .r-pill { min-height: 32px; }
+.r-room-head .r-room-search-toggle { flex: none; margin-inline-start: auto; }
+.r-room-head .r-room-search-toggle + .r-mute { margin-left: 0; }
+.r-room-search-toggle[aria-expanded=true] { background: var(--pill); color: var(--text); }
+@media (max-width: 440px) {
+  .r-room-head:has(> .r-group-who) { gap: 5px; padding-inline: 8px; }
+}
+.r-room .r-room-latest { flex: none; align-self: flex-end; margin: 6px 12px; }
+.r-room .r-room-latest, .r-room-search .r-pill { min-height: 32px; }
 .r-room-search { flex: 0 1 auto; min-height: 0; max-height: min(40%, 320px); overflow: auto; padding: 0 12px 8px; border-bottom: 1px solid var(--rule); }
 .r-room-search input { width: 100%; padding: 7px 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; }
 .r-room-search-note { color: var(--sub); margin: 5px 0; font-size: 12px; }
