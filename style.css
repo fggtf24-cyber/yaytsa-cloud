@@ -1657,7 +1657,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .r-voice {
   display: grid; grid-template-columns: 44px minmax(0, 1fr);
   grid-template-rows: 24px 16px; column-gap: 10px; row-gap: 4px;
-  align-items: center; width: 376px; max-width: 100%; padding: 3px 0;
+  align-items: center; width: 230px; max-width: 100%; padding: 3px 0;
   border: 0; background: none; color: inherit; text-align: start; cursor: pointer;
 }
 .r-voice-btn {
@@ -1672,7 +1672,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .r-voice-wave path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .48; }
 .r-voice-wave .r-voice-played { stroke: var(--link); opacity: 1; clip-path: inset(0 var(--voice-unplayed, 100%) 0 0); }
 .r-msg.mine .r-voice-wave .r-voice-played { stroke: #fff; }
-.r-voice-time { grid-area: 2 / 2; color: var(--sub); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
+.r-voice-time { grid-area: 2 / 2; color: var(--sub); font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; }
 .r-msg.mine .r-voice-time { color: rgba(255, 255, 255, .8); }
 .r-bubble:has(> .r-voice) > .r-quote { width: 100%; min-width: 0; }
 .r-bubble:has(> .r-voice) > .r-quote span { max-width: 100%; }
