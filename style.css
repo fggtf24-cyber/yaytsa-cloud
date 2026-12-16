@@ -2034,6 +2034,15 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .r-ctx-item:hover, .r-ctx-item:focus-visible { background: var(--pill); }
 .r-ctx-item svg { color: var(--sub); flex: none; }
 .r-ctx-item.danger, .r-ctx-item.danger svg { color: #FF6B6B; }
+/* Меню сообщения не меняет ширину от координат клика, а подписи имеют общую направляющую. */
+#react-pick { width: max-content; min-width: 0; }
+#react-pick.is-scrollable { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#react-pick > * { flex: none; max-width: 100%; }
+#react-pick .r-ctx { width: max-content; min-width: min(200px, 100%); }
+#react-pick .r-ctx-item { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; }
+#react-pick .r-ctx-icon { display: grid; place-items: center; font-style: normal; }
+#react-pick .r-ctx-icon svg { width: 18px; height: 18px; }
+#react-pick .r-ctx-item > span { min-width: 0; overflow-wrap: anywhere; }
 .r-task-context .r-ctx { animation-delay: 0s; max-height: min(60dvh, 360px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .r-task-context .r-ctx-item { flex: none; }
 .r-task-context .r-ctx-item span { min-width: 0; overflow-wrap: anywhere; }

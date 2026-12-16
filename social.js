@@ -133,13 +133,34 @@ function chatMenuItem(icon, label, attrs, danger = false) {
   return `<button type="button" role="menuitem" class="r-ctx-item${danger ? ' danger' : ''}" ${attrs}>${icon}<span>${label}</span></button>`;
 }
 
-function placeChatMenu(menu, at) {
+function placeTaskMenu(menu, at) {
   const anchor = at.getBoundingClientRect?.();
   const x = anchor ? anchor.left : at.x;
   const y = anchor ? anchor.bottom : at.y;
   menu.style.left = `${Math.min(innerWidth - menu.offsetWidth - 8, Math.max(8, x))}px`;
   menu.style.top = `${y + menu.offsetHeight + 8 > innerHeight ? Math.max(8, y - menu.offsetHeight) : y}px`;
   menu.querySelector('button')?.focus({ preventScroll: true });
+}
+function placeChatMenu(menu, at, focus = true) {
+  if (menu.id !== 'react-pick') return placeTaskMenu(menu, at);
+  const anchor = at.getBoundingClientRect?.();
+  const x = anchor ? anchor.left : at.x;
+  const y = anchor ? anchor.bottom : at.y;
+  const viewport = window.visualViewport;
+  const left = (viewport?.offsetLeft || 0) + 8;
+  const top = (viewport?.offsetTop || 0) + 8;
+  const right = left + (viewport?.width || innerWidth) - 16;
+  const bottom = top + (viewport?.height || innerHeight) - 16;
+  menu.style.maxWidth = `${Math.max(1, Math.min(380, right - left))}px`;
+  menu.style.maxHeight = `${Math.max(1, bottom - top)}px`;
+  menu.classList.toggle('is-scrollable', menu.scrollHeight > menu.clientHeight);
+  const maxLeft = Math.max(left, right - menu.offsetWidth);
+  const maxTop = Math.max(top, bottom - menu.offsetHeight);
+  menu.style.left = `${Math.min(maxLeft, Math.max(left, x))}px`;
+  const above = (anchor?.top ?? y) - menu.offsetHeight;
+  const preferred = y + menu.offsetHeight <= bottom || above < top ? y : above;
+  menu.style.top = `${Math.min(maxTop, Math.max(top, preferred))}px`;
+  if (focus) menu.querySelector('button')?.focus({ preventScroll: true });
 }
 
 function bindChatContextMenu(scope, findItem, open, ignoreMouse = () => false, allowTouch = true) {
@@ -4052,9 +4073,10 @@ export function setupSocial(ctx) {
     const m = visibleRoomMsgs().find(x => x.id === mid);
     if (!m) return;
     const mine = m.from === me();
-    const item = (attr, icon, label, danger) => chatMenuItem(icon, T(label), `${attr}="${esc(mid)}"`, danger);
+    const item = (attr, icon, label, danger) => chatMenuItem(`<i class="r-ctx-icon" aria-hidden="true">${icon}</i>`, T(label), `${attr}="${esc(mid)}"`, danger);
     const pick = document.createElement('div');
     pick.id = 'react-pick';
+    pick.menuAnchor = at;
     pick.className = 'r-react-pick';
     pick.setAttribute('role', 'menu');
     pick.innerHTML = `
@@ -4070,7 +4092,7 @@ export function setupSocial(ctx) {
         ${canCreateTaskFromMessage() ? item('data-s-msg-task', ICON.plus, 'Создать задачу из сообщения') : ''}
         ${m.text ? item('data-s-msg-copy', ICON.copy, 'Копировать текст') : ''}
         ${item('data-s-msg-link', ICON.copy, 'Копировать ссылку на сообщение')}
-        ${m.text && !inSavedChat() ? item('data-s-msg-save', ICON.bookmark, 'Сохранить текст в Избранное') : ''}
+        ${m.text && !inSavedChat() ? item('data-s-msg-save', ICON.egg, 'Сохранить текст в Избранное') : ''}
         ${mine && m.text ? item('data-s-msg-edit', ICON.edit, 'Изменить') : ''}
         ${mine || roomGroup?.owner === me() ? item('data-s-msg-del', ICON.trash, 'Удалить', true) : ''}
       </div>`;
@@ -4290,7 +4312,7 @@ export function setupSocial(ctx) {
   const closePick = () => document.getElementById('react-pick')?.remove();
   document.addEventListener('click', e => { if (!e.target.closest('#react-pick, [data-s-react]')) closePick(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closePick(); });
-  document.addEventListener('scroll', closePick, true);
+  document.addEventListener('scroll', e => { if (!e.target.closest?.('#react-pick')) closePick(); }, true);
   bindChatContextMenu(view, target => target.closest('.r-msg[data-mid]'),
     (msg, at) => openReactPicker(at, msg.dataset.mid), target => target.closest('a, .r-media'));
   // Двойной клик по сообщению — 👍, как быстрая реакция в Telegram.
@@ -5157,7 +5179,12 @@ export function setupSocial(ctx) {
     else if (d.sUnschedule) F().deleteDoc(ref('scheduled', d.sUnschedule)).then(() => ctx.toast(T('Отменено.'))).catch(fail);
     else if (d.sReact) openReactPicker(t, d.sReact);
     else if (d.sReactPick) react(d.mid, d.sReactPick);
-    else if (d.sReactMore !== undefined) { const eggs = t.closest('.r-react-bar').querySelector('.r-react-eggs'); eggs.hidden = !eggs.hidden; }
+    else if (d.sReactMore !== undefined) {
+      const pick = t.closest('#react-pick');
+      const eggs = pick.querySelector('.r-react-eggs');
+      eggs.hidden = !eggs.hidden;
+      placeChatMenu(pick, pick.menuAnchor, false);
+    }
     else if (d.sMsgReply) { closePick(); startReply(d.sMsgReply); }
     else if (d.sMsgPin) { closePick(); toggleRoomPin(d.sMsgPin); }
     else if (d.sReplyCancel !== undefined) stopReply();
