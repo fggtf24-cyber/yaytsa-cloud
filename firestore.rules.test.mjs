@@ -137,6 +137,16 @@ await no('пустое сообщение', setDoc(doc(collection(alice, 'chats'
   await no('чужой не пишет в Избранное', setDoc(msg(bob, 'bad'), { from: 'bob', text: 'intrusion', createdAt: serverTimestamp() }));
   await no('в Избранное нельзя добавить участника', updateDoc(chat(alice), { members: ['alice', 'bob'] }));
   await ok('владелец редактирует сообщение', updateDoc(msg(alice, 'note'), { text: 'new', edited: serverTimestamp() }));
+  await no('чужой не видит проекты Избранного', getDocs(collection(bob, 'chats', path, 'projects')));
+  const first = writeBatch(bob), personal = 'saved~bob';
+  first.set(doc(bob, 'chats', personal), header('bob'));
+  first.set(doc(bob, 'chats', personal, 'projects', 'p'), { name: 'Private', from: 'bob', createdAt: serverTimestamp() });
+  await ok('первое действие в Избранном — создать проект', first.commit());
+  const noteTask = doc(bob, 'chats', personal, 'tasks', 't');
+  await ok('владелец создаёт задачу в Избранном', setDoc(noteTask, { from:'bob', text:'Private', done:false, createdAt:serverTimestamp(), project:'p' }));
+  await no('чужой не читает задачи Избранного', getDoc(doc(alice, 'chats', personal, 'tasks', 't')));
+  await no('чужой не меняет задачи Избранного', updateDoc(doc(alice, 'chats', personal, 'tasks', 't'), { done:true }));
+  await ok('владелец меняет положение задачи в Избранном', updateDoc(noteTask, { rank:'000000000000123:t' }));
   await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'profiles', 'alice'), { dm: deleteField() }));
 }
 

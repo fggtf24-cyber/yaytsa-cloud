@@ -1400,6 +1400,14 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
 }
 .r-tasks-list li:has(input:checked) .r-task-open .r-task-text { text-decoration: line-through; color: var(--sub); }
 .r-task-done-by:not([hidden]) { display: block; color: var(--sub); font-size: 11px; line-height: 1.35; }
+.r-tasks-list li[data-reorder-task] { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.r-task-grip { flex: 0 0 18px; align-self: center; color: var(--sub); cursor: grab; text-align: center; font-size: 18px; }
+.r-tasks-list li[data-dragging=true] { opacity: .35; }
+.r-tasks-list li[data-drop]::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; height: 2px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.r-tasks-list li[data-drop=before]::after { top: -1px; }
+.r-tasks-list li[data-drop=after]::after { bottom: -1px; }
+.r-task-drag-proxy { position: fixed; z-index: 110; pointer-events: none; border: 1px solid var(--accent); border-radius: 10px; background: var(--card); color: var(--text); box-shadow: 0 6px 20px #0005; padding: 9px 12px; overflow-wrap: anywhere; }
+.r-tasks.task-dragging .r-tasks-body { overscroll-behavior: contain; }
 .r-tasks-list li.r-task-leaving { animation: r-task-leave .45s ease forwards; }
 @keyframes r-task-leave { 60% { opacity: 1; } to { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .r-tasks-list li.r-task-leaving { animation: none; } .r-tasks-progress i, .r-proj { transition: none; } }
@@ -2216,6 +2224,8 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .content:has(> [data-skin=pixel]) .r-pill.primary { background: #E63946; color: #FFF; }
 .content:has(> [data-skin=pixel]) :is(.r-phead-text h1, .r-card-title, .r-tabs a, .r-pill) { font-family: "Press Start 2P", monospace; letter-spacing: 0; }
 .content:has(> [data-skin=pixel]) .r-phead-text h1 { font-size: 18px; line-height: 1.5; color: #FFF; text-shadow: 3px 3px 0 #000; }
+.content:has(> [data-skin=pixel]) .r-phead-text h1 .r-nm { text-shadow: 1px 1px 0 #12102c, 2px 2px 0 #12102c; }
+.content:has(> [data-skin=pixel]) .r-phead-text h1 .r-nm.n-violet { color: #e8dbff; }
 .content:has(> [data-skin=pixel]) .r-phead-text .r-sub { color: #FFF; }
 .content:has(> [data-skin=pixel]) :is(.r-card-title, .r-tabs a, .r-pill) { font-size: 10px; }
 .content:has(> [data-skin=pixel]) .r-hero { box-shadow: 0 0 0 3px #000; image-rendering: pixelated; }
