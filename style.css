@@ -2125,10 +2125,17 @@ html[data-theme=light] .r-tag.prem { color: #B4540A; }
 .r-reply-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-msg.flash .r-bubble { outline: 2px solid var(--link); outline-offset: 2px; transition: outline-color .3s; }
 
-/* Реакции внутри пузыря, как в Telegram: пилюля с эмодзи и аватарками, время справа */
-.r-bubble .r-reacts { display: inline-flex; margin: 4px 6px 0 0; vertical-align: bottom; }
-/* Реакции — отдельной строкой под текстом, время справа от них, как в Telegram */
-.r-bubble:has(.r-reacts) .r-msg-text { display: block; }
+/* Реакции и время делят нижнюю строку; при переносе реакций время остаётся внизу справа. */
+.r-bubble:has(> .r-reacts) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.r-bubble:has(> .r-reacts) > :not(.r-reacts, .r-msg-info) { grid-column: 1 / -1; }
+.r-bubble > .r-reacts { grid-column: 1; align-self: end; min-width: 0; margin: 4px 0 0; }
+.r-bubble:has(> .r-reacts) > .r-msg-info {
+  grid-column: 2; float: none; align-self: end; justify-self: end;
+  margin: 0 0 1px 6px; white-space: nowrap;
+}
 .r-bubble .r-react { padding: 2px 4px 2px 7px; gap: 3px; border: 0; background: rgba(255, 255, 255, .1); }
 .r-msg.mine .r-bubble .r-react { background: rgba(255, 255, 255, .22); color: #fff; }
 .r-bubble .r-react.on { background: var(--link); color: #fff; }
