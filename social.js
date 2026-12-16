@@ -1,7 +1,7 @@
 // Соцчасть: профили с @именем, посты с ветками комментариев, голоса, подписки, личные чаты.
 // Сервера нет: всё пишет браузер, а честность записей проверяют правила в firestore.rules.
 import { openImage as viewImages } from './viewer.js?v=2';
-import { decodeVoiceWave, wavePath } from './voice-wave.js?v=1';
+import { decodeVoiceWave, validWave, wavePath } from './voice-wave.js?v=2';
 
 const USERNAME_RE = /^[a-z0-9_]{1,20}$/;
 // Картинки хранятся строкой в базе. Показываем только такие, SVG и прочее сюда не пройдёт.
@@ -1116,7 +1116,7 @@ export function setupSocial(ctx) {
   let following = new Set();   // на кого подписан я
   let followers = new Set();   // кто подписан на меня
   let chats = [];
-  const checkedChatPreviews = new Map();
+  const checkedChatPreviews = new Map(), legacyPreviewChecks = new Set();
   let stopChats = null;
   let stopMsgs = null;
   let roomTasks = null;
@@ -3371,6 +3371,7 @@ export function setupSocial(ctx) {
     chats = [];
     chatListReady = false;
     checkedChatPreviews.clear();
+    legacyPreviewChecks.clear();
     if (!ctx.user) return;
     stopChats = F().onSnapshot(
       F().query(col('chats'), F().where('members', 'array-contains', me())),
@@ -3714,13 +3715,13 @@ export function setupSocial(ctx) {
   }
 
   // В уже открытом чате опираемся на фактическое сообщение, если превью хранит его текст,
-  // но lastFrom остался от удалённого сообщения. Для закрытых чатов дополнительных чтений нет.
+  // но lastFrom остался от удалённого сообщения.
   const deletedChatPreview = text => text === 'Сообщение удалено' || text === 'Message deleted';
 
   function chatPreview(chat, latest) {
     const stored = chat.lastText || '';
     const deleted = deletedChatPreview(stored);
-    const useLatest = latest?.from && (ms(latest.createdAt) >= ms(chat.lastAt)
+    const useLatest = latest?.from && (latest.verifiedPreview || ms(latest.createdAt) >= ms(chat.lastAt)
       || (latest.text && summary(latest) === stored) || deleted);
     const text = useLatest ? summary(latest) : stored;
     const from = useLatest ? latest.from : deleted ? '' : chat.lastFrom;
@@ -3729,19 +3730,49 @@ export function setupSocial(ctx) {
   }
 
   const chatPreviewKey = chat => JSON.stringify([ms(chat.lastAt), chat.lastFrom, chat.lastText]);
-  function checkChatPreview(chat, latest) {
+  // Только старые превью с подозрительной подписью «Вы», максимум три чата за сеанс.
+  const LEGACY_PREVIEW_CUTOFF = Date.parse('2026-12-16T11:00:00Z');
+  function shouldCheckLegacyPreview(chat, uid, currentRoom, key, confirmed, attempts) {
+    const at = ms(chat.lastAt);
+    return attempts.size < 3 && chat.group && chat.id !== currentRoom && chat.lastFrom === uid
+      && chat.members?.includes(uid) && at > 0 && at < LEGACY_PREVIEW_CUTOFF
+      && !!chat.lastText && !deletedChatPreview(chat.lastText) && !confirmed && !attempts.has(key);
+  }
+
+  function checkChatPreview(chat, latest, verifiedPreview = false) {
     if (!chat) return;
     if (!latest || !latest.from) { checkedChatPreviews.delete(chat.id); return; }
     const { from, media, sticker, createdAt } = latest;
     checkedChatPreviews.delete(chat.id);
     checkedChatPreviews.set(chat.id, {
-      key: chatPreviewKey(chat), latest: { from, media, sticker, createdAt, text: (latest.text || '').slice(0, 200) },
+      key: chatPreviewKey(chat), latest: { from, media, sticker, createdAt, verifiedPreview, text: (latest.text || '').slice(0, 200) },
     });
     if (checkedChatPreviews.size > 40) checkedChatPreviews.delete(checkedChatPreviews.keys().next().value);
   }
   function latestForChatPreview(chat) {
     const known = checkedChatPreviews.get(chat.id);
     return chat.id === roomId ? roomMsgs.at(-1) : known?.key === chatPreviewKey(chat) ? known.latest : null;
+  }
+
+  function verifyLegacyChatPreviews(list) {
+    const uid = me();
+    if (!uid || !chatListReady || document.hidden || roomId) return;
+    for (const chat of list) {
+      const key = chatPreviewKey(chat);
+      const attemptKey = chat.id + ':' + key;
+      if (!shouldCheckLegacyPreview(chat, uid, roomId, attemptKey, latestForChatPreview(chat), legacyPreviewChecks)) continue;
+      legacyPreviewChecks.add(attemptKey);
+      F().getDocsFromServer(F().query(col('chats', chat.id, 'msgs'), F().orderBy('createdAt', 'desc'), F().limit(1)))
+        .then(async snap => {
+          const latest = rows(snap)[0];
+          if (!latest || me() !== uid) return;
+          await loadPeople([latest.from]);
+          const current = chats.find(c => c.id === chat.id);
+          if (me() !== uid || !current?.members.includes(uid) || chatPreviewKey(current) !== key) return;
+          checkChatPreview(current, latest, true);
+          if (ctx.route().name === 'chat') drawChatList();
+        }).catch(console.error);
+    }
   }
 
   function drawChatList() {
@@ -3768,7 +3799,8 @@ export function setupSocial(ctx) {
           <span class="r-chat-text"><span class="r-chat-line"><b>${savedName}</b></span>
             <span class="r-chat-last">${esc(saved?.lastText || T('Сообщения видны только вам'))}</span></span>
         </a>` : '';
-    box.innerHTML = (savedLink + chats.filter(c => c.id !== savedChatId(me()) && (!chatUnreadOnly || unread(c)) && found(c)).map(c => {
+    const list = chats.filter(c => c.id !== savedChatId(me()) && (!chatUnreadOnly || unread(c)) && found(c));
+    box.innerHTML = (savedLink + list.map(c => {
       const peer = peerOf(c);
       const preview = chatPreview(c, latestForChatPreview(c));
       return `
@@ -3780,6 +3812,7 @@ export function setupSocial(ctx) {
           </span>
         </a>`;
     }).join('') + people) || `<p class="empty r-note">${T(chatQuery ? 'Ничего не нашлось.' : chatUnreadOnly ? 'Нет непрочитанных чатов.' : 'Переписок пока нет.')}</p>`;
+    verifyLegacyChatPreviews(list);
   }
 
   let chatSearchSeq = 0;
@@ -3988,7 +4021,7 @@ export function setupSocial(ctx) {
   const voiceProgress = (audio, secs) => Math.min(1, audio.currentTime / (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : secs || 1));
   const voiceTag = m => {
     const current = playing?.room === roomId && playing.id === m.id ? playing.audio : null;
-    const wave = wavePath(voiceWaves.get(waveKey(roomId, m.id)));
+    const wave = wavePath(validWave(m.wave) ? m.wave : voiceWaves.get(waveKey(roomId, m.id)));
     const part = current ? voiceProgress(current, +m.secs) : 0;
     return `
     <button type="button" class="r-voice" data-voice="${esc(m.id)}" data-secs="${+m.secs || 0}" data-parts="${+m.parts || 1}" aria-label="${T('Голосовое сообщение')}">
@@ -4049,7 +4082,7 @@ export function setupSocial(ctx) {
     audio.ontimeupdate = audio.onplay = audio.onpause = update;
     audio.onended = () => { if (playing === current) { playing = null; if (roomId === room) drawVoice(id, false); } };
     audio.play().catch(() => { update(); cannotPlay(); });
-    void fillVoiceWave(room, id, url);
+    if (!validWave(visibleRoomMsgs().find(m => m.id === id)?.wave)) void fillVoiceWave(room, id, url);
   }
 
   // Запись. Сначала mp4: его понимают и iPhone, и компьютеры. Chrome пишет его только на 96 кбит/с,
@@ -4078,7 +4111,7 @@ export function setupSocial(ctx) {
     const mimeType = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t));
     const rec = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 });
     const parts = [];
-    const r = { rec, stream, form, send: false, started: Date.now() };
+    const r = { rec, stream, form, send: false, started: Date.now(), room: roomId, owner: me() };
     rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
     rec.onstop = async () => {
       const secs = Math.max(1, Math.round((Date.now() - r.started) / 1000));
@@ -4091,7 +4124,8 @@ export function setupSocial(ctx) {
         reader.readAsDataURL(blob);
       });
       if (data.length > VOICE_MAX) return ctx.toast(T('Запись слишком большая.'));
-      sendChat(form, { media: { kind: 'voice', data, secs } });
+      const wave = await decodeVoiceWave(data);
+      if (form.isConnected && r.room === roomId && r.owner === me()) sendChat(form, { media: { kind: 'voice', data, secs, wave } });
     };
     r.timer = setInterval(() => {
       const secs = (Date.now() - r.started) / 1000;
@@ -4889,7 +4923,7 @@ export function setupSocial(ctx) {
       }
       const payload = chunks.join('');
       if (voice ? payload.length > VOICE_MAX || !AUDIO_DATA.test(payload) : !DATA_IMAGE.test(payload)) throw new Error('asset');
-      if (voice) Object.assign(record, { media: 'voice', secs: message.secs, parts: count });
+      if (voice) Object.assign(record, { media: 'voice', secs: message.secs, parts: count, ...(validWave(message.wave) ? { wave: message.wave } : {}) });
       else Object.assign(record, { media: 'image', ratio: Math.min(3, Math.max(.4, Number(message.ratio) || 1)) });
     }
     if (!text && !sticker && !chunks.length) throw new Error('asset');
@@ -5040,12 +5074,12 @@ export function setupSocial(ctx) {
         from: me(), text, createdAt: F().serverTimestamp(),
         ...(reply ? { reply } : {}),
         ...(sticker ? { sticker } : {}),
-        ...(media ? { media: media.kind, ...(media.kind === 'voice' ? { secs: media.secs, parts } : { ratio: media.ratio }) } : {}),
+        ...(media ? { media: media.kind, ...(media.kind === 'voice' ? { secs: media.secs, parts, ...(validWave(media.wave) ? { wave: media.wave } : {}) } : { ratio: media.ratio }) } : {}),
       });
       if (media) {
         chunks.forEach((data, i) => batch.set(ref('chats', roomId, 'media', i ? `${mRef.id}_${i}` : mRef.id), { from: me(), data }));
         mediaFiles.set(`${roomId}/${mRef.id}`, media.data);
-        if (media.kind === 'voice') void fillVoiceWave(targetRoom, mRef.id, media.data);
+        if (media.kind === 'voice' && !validWave(media.wave)) void fillVoiceWave(targetRoom, mRef.id, media.data);
       }
       // Firestore may render the local write before commit resolves. Use its exact ID, once.
       motionKey = `${targetRoom}/${mRef.id}`;

@@ -797,6 +797,28 @@ await no('с истёкшим премом рамку нельзя', updateDoc(d
   await no('forward cannot exceed basic text limit', setDoc(path(alice, 'forward-limit'), { ...rec, text: 'x'.repeat(2001), forwarded: true }));
   await ok('forwarded text remains editable by sender', updateDoc(path(alice, 'forward-good'), { text: 'edit', edited: serverTimestamp() }));
 }
+
+{
+  const path = (db, id) => doc(db, 'chats', 'alice_bob', 'msgs', id);
+  const wave = '0123456789'.repeat(3) + '012345';
+  const audio = (id, value, extra = {}) => {
+    const b = writeBatch(alice);
+    b.set(doc(alice, 'chats', 'alice_bob', 'media', id), { from:'alice', data:'data:audio/webm;base64,AAAA' });
+    b.set(path(alice, id), { from:'alice', text:'', media:'voice', secs:2, parts:1, createdAt:serverTimestamp(), wave:value, ...extra });
+    return b.commit();
+  };
+  await ok('voice waveform accepts exactly 36 digits', audio('wave-good', wave));
+  await ok('forwarded voice preserves waveform', audio('wave-forward', wave, { forwarded:true }));
+  await no('voice waveform rejects 35 digits', audio('wave-short', wave.slice(1)));
+  await no('voice waveform rejects 37 digits', audio('wave-long', wave + '1'));
+  await no('voice waveform rejects non-digits', audio('wave-bad', 'x'.repeat(36)));
+  await no('voice waveform rejects arrays', audio('wave-array', Array(36).fill(2)));
+  await no('text must not include waveform', setDoc(path(alice,'wave-text'), { from:'alice', text:'hello', wave, createdAt:serverTimestamp() }));
+  await no('images must not include waveform', audio('wave-image', wave, { media:'image' }));
+  await no('cannot change waveform after sending', updateDoc(path(alice,'wave-good'), { wave:'9'.repeat(36) }));
+  await no('outside user cannot read voice waveform', getDoc(path(admin,'wave-good')));
+  await ok('other member can read voice waveform', getDoc(path(bob,'wave-good')));
+}
 await env.cleanup();
 assert.ok(n > 30);
 console.log(`\nвсе проверки прошли: ${n}`);

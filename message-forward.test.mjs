@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { validWave } from './voice-wave.js';
 import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('./social.js', import.meta.url), 'utf8');
 const body = source.slice(source.indexOf('  const CHAT_FORWARD_ENABLED'), source.indexOf('  function resizeChatInput'));
@@ -17,7 +18,7 @@ function fixture() {
     shownName: uid=>uid, handle: uid=>uid, MSG_ID:/^[\w-]{1,128}$/, textLimit:()=>2000,
     DATA_IMAGE:/^data:image\/png;base64,[A-Za-z0-9+/=]+$/,
     AUDIO_DATA:/^data:audio\/webm;base64,[A-Za-z0-9+/=]+$/, VOICE_MAX:3000000,
-    stickerSrc: sticker=>sticker==='egg01'?'egg01.webp':'',
+    validWave, stickerSrc: sticker=>sticker==='egg01'?'egg01.webp':'',
     summary: m=>(m.text || '[attachment]').slice(0,200),
     ref:(...p)=>Object.assign(new String(p.join('/')),{id:p.at(-1)}),
     F:()=>({
@@ -44,7 +45,7 @@ test('forward copies exact text and known sticker but no source metadata',async 
 });
 test('voice forwarding requires every part and preserves bytes and metadata',async()=>{
   const f=fixture();
-  const m={id:'voice',media:'voice',secs:10,parts:2,text:''};
+  const m={id:'voice',media:'voice',secs:10,parts:2,text:'',wave:'1234567890'.repeat(3)+'123456'};
   f.values.set('chats/secret/media/voice',{data:'data:audio/webm;base64,QU'});
   await assert.rejects(f.prepare('secret',m),/asset/);
   assert.equal(f.writes.length,0);
@@ -53,6 +54,7 @@ test('voice forwarding requires every part and preserves bytes and metadata',asy
   assert.equal(Array.from(item.chunks).join(''),'data:audio/webm;base64,QUJD');
   assert.equal(item.record.parts,2);
   assert.equal(item.record.secs,10);
+  assert.equal(item.record.wave,m.wave);
   await f.commit({id:'saved~me',saved:true},'me',item,'random',0);
   assert.equal(String(f.writes[0][1]),'chats/saved~me');
   assert.equal(String(f.writes[3][1]),'chats/saved~me/media/random_00_1');

@@ -1,5 +1,6 @@
 export const WAVE_BARS = 36;
 const defaultWave = '2'.repeat(WAVE_BARS);
+export const validWave = wave => typeof wave === 'string' && /^[0-9]{36}$/.test(wave);
 
 export function waveEnvelope(samples) {
   if (!samples.length) return defaultWave;
@@ -17,7 +18,7 @@ export function waveEnvelope(samples) {
 }
 
 export function wavePath(wave) {
-  const shape = typeof wave === 'string' && /^[0-9]{36}$/.test(wave) ? wave : defaultWave;
+  const shape = validWave(wave) ? wave : defaultWave;
   return Array.from(shape, (height, i) => {
     const x = 2 + i * 4, reach = 1 + Number(height);
     return `M${x} ${12 - reach}v${2 * reach}`;

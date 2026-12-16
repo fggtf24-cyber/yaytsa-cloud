@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 const source = readFileSync(new URL('./social.js', import.meta.url), 'utf8');
-const range = source.slice(source.indexOf('  const deletedChatPreview'), source.indexOf('  function drawChatList()'));
+const range = source.slice(source.indexOf('  const deletedChatPreview'), source.indexOf('  function verifyLegacyChatPreviews'));
 const summary = source.match(/^  const summary = .+$/m)[0];
 const preview = new Function('const me = () => "egor", T = s => s, ms = n => n || 0, shownName = uid => ({black:"Блэк 52",egor:"Егор"})[uid];\n' + summary + '\n' + range + '\nreturn chatPreview;')();
 test('nickname for another sender, You only for the viewer', () => {
@@ -30,4 +30,16 @@ test('closing a group on mobile keeps its checked last author, but never overrid
   assert.equal(lookup(chat).from,'black');
   assert.equal(lookup({...chat,lastAt:4,lastText:'newer'}),null);
   assert.equal(lookup({...chat,id:'other'}),null);
+});
+
+test('cold list startup checks only legacy group self-previews, at most three distinct cases', () => {
+  const eligible = new Function('const ms = n => n || 0;\n' + range + '\nreturn shouldCheckLegacyPreview;')();
+  const chat = {id:'g', group:true, members:['egor','black'], lastAt:Date.parse('2026-12-16T09:29:00Z'), lastFrom:'egor', lastText:'Привет'};
+  assert(eligible(chat,'egor',null,'g',null,new Set()));
+  assert(!eligible(chat,'egor','g','g',null,new Set()));
+  assert(!eligible(chat,'egor',null,'g',null,new Set(['g'])));
+  assert(!eligible(chat,'egor',null,'g',null,new Set(['x','y','z'])));
+  assert(!eligible({...chat,lastAt:Date.parse('2026-12-17')},'egor',null,'g',null,new Set()));
+  assert(!eligible({...chat,lastFrom:'black'},'egor',null,'g',null,new Set()));
+  assert.deepEqual(preview(chat,{verifiedPreview:true,createdAt:1,from:'black',text:'Фактическое последнее сообщение'}),{label:'Блэк 52:',text:'Фактическое последнее сообщение'});
 });
