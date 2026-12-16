@@ -797,6 +797,13 @@ service cloud.firestore {
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['muted'])
           && request.resource.data.muted is map
           && request.resource.data.muted.diff(resource.data.get('muted', {})).affectedKeys().hasOnly([request.auth.uid]))
+        // Один закреп; менять его может только создатель группы.
+        || (!restricted() && resource.data.get('group', false) == true && resource.data.owner == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pin'])
+          && (!('pin' in request.resource.data) || (
+            request.resource.data.pin is string
+            && request.resource.data.pin.matches('^[A-Za-z0-9_-]{1,128}$')
+            && existsAfter(/databases/$(database)/documents/chats/$(id)/msgs/$(request.resource.data.pin)))))
         // Создатель группы меняет участников, название и фото, любой участник может выйти.
         || (resource.data.get('group', false) == true && resource.data.owner == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'name', 'photo'])
@@ -841,11 +848,15 @@ service cloud.firestore {
         // project — id проекта из projects; у старых задач его нет.
         allow create: if signedIn() && !restricted()
           && canWriteTask(getAfter(/databases/$(database)/documents/chats/$(id)).data)
-          && request.resource.data.keys().hasOnly(['text', 'done', 'from', 'createdAt', 'project'])
+          && request.resource.data.keys().hasOnly(['text', 'done', 'from', 'createdAt', 'project', 'sourceMessageId'])
           && str(request.resource.data.text, 1, 240)
           && request.resource.data.done == false
           && request.resource.data.from == request.auth.uid
           && request.resource.data.createdAt == request.time
+          && (!('sourceMessageId' in request.resource.data)
+            || (request.resource.data.sourceMessageId is string
+              && request.resource.data.sourceMessageId.matches('^[A-Za-z0-9_-]{1,128}$')
+              && exists(/databases/$(database)/documents/chats/$(id)/msgs/$(request.resource.data.sourceMessageId))))
           && (!('project' in request.resource.data)
             || (request.resource.data.project is string && request.resource.data.project.matches('^[A-Za-z0-9_-]{1,128}$')
               && existsAfter(/databases/$(database)/documents/chats/$(id)/projects/$(request.resource.data.project))));

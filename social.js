@@ -1058,8 +1058,8 @@ export function setupSocial(ctx) {
   const MSG_ID = /^[A-Za-z0-9_-]{1,128}$/;
   const ROOM_SEARCH_PAGE = 50;
   const CHAT_WINDOW = 300;
-  // Включается после выкладки правил для двух новых операций записи.
-  const CHAT_MESSAGE_WRITES = false;
+  // Для этих операций запись проверяют правила Firestore.
+  const CHAT_MESSAGE_WRITES = true;
   let editingMsg = null;       // id своего сообщения, которое правим в строке ввода
   let thread = null;           // открытый пост: { post, comments, focus }
   let commentSort = 'best';

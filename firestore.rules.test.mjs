@@ -155,6 +155,20 @@ const taskRef = (db, chat, id = 'task') => doc(db, 'chats', chat, 'tasks', id);
 const taskData = (from, text = 'Проверить чат') => ({ from, text, done: false, createdAt: serverTimestamp() });
 await ok('задача в существующем чате', setDoc(taskRef(alice, 'alice_bob'), taskData('alice')));
 {
+  const path = 'alice_bob';
+  const task = taskRef(alice, path, 'message-task');
+  const data = taskData('alice');
+  await no('источник задачи должен существовать в том же чате', setDoc(task, { ...data, sourceMessageId: 'note' }));
+  await no('источник задачи не принимает путь', setDoc(task, { ...data, sourceMessageId: 'saved~alice/msgs/note' }));
+  await no('источник задачи должен быть строкой', setDoc(task, { ...data, sourceMessageId: 7 }));
+  await ok('участник создаёт задачу из сообщения своего чата', setDoc(task, { ...data, sourceMessageId: 'limit-free' }));
+  await no('нельзя изменить источник при отметке задачи', updateDoc(task, { done: true, sourceMessageId: 'limit-prime' }));
+  await no('нельзя удалить источник после создания', updateDoc(task, { sourceMessageId: deleteField() }));
+  await no('посторонний не создаёт задачу из сообщения', setDoc(taskRef(admin, path, 'foreign-source'), { ...taskData('adm'), sourceMessageId: 'limit-free' }));
+  await ok('отметка задачи сохраняет ссылку на сообщение', updateDoc(task, { done: true }));
+  assert.equal((await getDoc(task)).data().sourceMessageId, 'limit-free');
+}
+{
   const attrib = db => taskRef(db, 'alice_bob', 'attribution');
   const rank = '000000000000010:attribution';
   const done = who => ({ done: true, doneAt: serverTimestamp(), doneBy: who, doneByAt: serverTimestamp() });
@@ -323,6 +337,27 @@ await ok('участник пишет в группу', (() => { const b = write
   b.set(doc(collection(bob, 'chats', 'g1', 'msgs')), { from: 'bob', text: 'hi', createdAt: serverTimestamp() }); return b.commit(); })());
 await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'profiles', 'eve'), { username: 'eve', name: 'e', photo: '', bio: '', createdAt: new Date() }));
 const eve = as('eve');
+// Закреп принадлежит той же группе и изменяется отдельно от других полей.
+const gpin = db => doc(db, 'chats', 'g1');
+await ok('сообщение для закрепа', setDoc(doc(bob, 'chats', 'g1', 'msgs', 'pin-real'), { from: 'bob', text: 'pin', createdAt: serverTimestamp() }));
+await ok('создатель закрепляет существующее сообщение', updateDoc(gpin(alice), { pin: 'pin-real' }));
+assert.equal((await getDoc(gpin(bob))).data().pin, 'pin-real');
+await no('участник не открепляет', updateDoc(gpin(bob), { pin: deleteField() }));
+await no('посторонний не открепляет', updateDoc(gpin(eve), { pin: deleteField() }));
+await no('не закрепляет отсутствующее сообщение', updateDoc(gpin(alice), { pin: 'not-here' }));
+await env.withSecurityRulesDisabled(async c => {
+  const other = doc(c.firestore(), 'chats', 'outside-pin-fixture', 'msgs', 'other-room-id');
+  await setDoc(other, { from: 'alice', text: 'outside', createdAt: new Date() });
+});
+await no('даже существующее сообщение из другого чата не закрепляется', updateDoc(gpin(alice), { pin: 'other-room-id' }));
+
+await no('не принимает путь вместо id', updateDoc(gpin(alice), { pin: '../pin-real' }));
+await no('не принимает объект вместо id', updateDoc(gpin(alice), { pin: { id: 'pin-real' } }));
+await no('не совмещает снятие закрепа с заменой владельца', updateDoc(gpin(alice), { pin: deleteField(), owner: 'bob' }));
+await no('не закрепляет в личном чате', updateDoc(doc(alice, 'chats', 'alice_bob'), { pin: 'pin-real' }));
+await ok('автор удаляет закреплённое сообщение', deleteDoc(doc(bob, 'chats', 'g1', 'msgs', 'pin-real')));
+await ok('создатель снимает устаревший закреп', updateDoc(gpin(alice), { pin: deleteField() }));
+assert.ok(!('pin' in (await getDoc(gpin(bob))).data()));
 await no('чужой не читает группу', getDoc(doc(eve, 'chats', 'g1')));
 await no('чужой не читает сообщения', getDocs(collection(eve, 'chats', 'g1', 'msgs')));
 await no('чужой не пишет в группу', setDoc(doc(collection(eve, 'chats', 'g1', 'msgs')), { from: 'eve', text: 'x', createdAt: serverTimestamp() }));
