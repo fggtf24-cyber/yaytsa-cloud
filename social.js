@@ -2633,6 +2633,10 @@ export function setupSocial(ctx) {
           <div class="r-phead-text">
             <h1>${deco(uid, esc(p.name || p.username))}${premTag(uid)}${roleTags(uid)}</h1>
             <p class="r-sub"><span>@${esc(p.username)}</span>${!isOnline(lastSeen, isMe, seen.away) && ms(lastSeen) ? `<span>${T('Был(а) в сети {when}', { when: ago(lastSeen) })}</span>` : ''}${!isMe && followers.has(uid) ? `<span>${T('подписан(а) на вас')}</span>` : ''}</p>
+            <div class="r-phead-counts">
+              <a href="${base}/followers">${T('Подписчики')}: <b>${fmt(ins.length)}</b></a>
+              <a href="${base}/following">${T('Подписки')}: <b>${fmt(outs.length)}</b></a>
+            </div>
           </div>
           ${netLinks(uid)}
         </header>
@@ -2640,10 +2644,6 @@ export function setupSocial(ctx) {
           ${isMe
             ? `<a class="r-pill ghost" href="#account">${T('Изменить профиль')}</a>`
             : `${followBtn(uid, '', false)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Prime')}" aria-label="${T('Подарить Prime')}">🎁</button>${modMenu(uid)}`}
-          <span class="r-sub r-phead-counts">
-            <span>${T('Подписчики')}: <b>${fmt(ins.length)}</b></span>
-            <span>${T('Подписки')}: <b>${fmt(outs.length)}</b></span>
-          </span>
         </div>
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
           ${PROFILE_TABS.filter(([id]) => id || narrowProfile.matches).map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
