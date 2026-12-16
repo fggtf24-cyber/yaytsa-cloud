@@ -886,7 +886,7 @@ service cloud.firestore {
       }
       match /taskEntries/{eid} {
         function validCommentText(text) {
-          return str(text, 1, 2000) && text.trim().size() > 0;
+          return str(text, 1, 8000) && text.trim().size() > 0 && (text.size() <= 2000 || myPrem());
         }
         function validEntry(d) {
           return d.taskId is string && d.taskId.matches('^[A-Za-z0-9_-]{1,128}$')

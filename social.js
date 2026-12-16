@@ -102,6 +102,7 @@ const ICON = {
 const TASK_CHUNK = 700 * 1024;
 const TASK_FILE_MAX = 3 * 1024 * 1024;
 
+const CHAT_TEXT_LIMIT = 2000;
 const PRIME_CHAT_TEXT_LIMIT = 8000;
 
 export function chatComposer(T, emoji = '', stickers = '', canSchedule = true) {
@@ -167,7 +168,7 @@ function bindChatContextMenu(scope, findItem, open, ignoreMouse = () => false, a
   }
 }
 
-export function chatTasksPanel(T, canAdd = true) {
+export function chatTasksPanel(T, canAdd = true, commentLimit = CHAT_TEXT_LIMIT) {
   return `<aside class="r-tasks" id="chat-tasks" aria-labelledby="chat-tasks-title">
     <div class="r-tasks-overview">
     <header class="r-tasks-head">
@@ -220,7 +221,7 @@ export function chatTasksPanel(T, canAdd = true) {
           <span>${T('Редактирование комментария')}</span>
           <button type="button" class="link linkbtn">${T('Отмена')}</button>
         </div>
-        <textarea name="comment" rows="1" maxlength="2000" required aria-label="${T('Комментарий к задаче')}" placeholder="${T('Написать комментарий…')}"></textarea>
+        <textarea name="comment" rows="1" maxlength="${commentLimit}" required aria-label="${T('Комментарий к задаче')}" placeholder="${T('Написать комментарий…')}"></textarea>
         <button type="submit" class="r-send" aria-label="${T('Отправить комментарий')}">${ICON.send}</button>
       </form>` : ''}
     </section>
@@ -234,7 +235,7 @@ const compareTaskRank = (a, b) => {
 };
 const taskActor = task => task.done && task.doneBy && task.doneAt?.toMillis?.() === task.doneByAt?.toMillis?.() ? task.doneBy : null;
 
-export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, reorderTasks, renameProject, setProjectFinished, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
+export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, reorderTasks, renameProject, setProjectFinished, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid, commentLimit = () => CHAT_TEXT_LIMIT }) {
   const panel = chat.querySelector('.r-tasks');
   const opener = chat.querySelector('.r-tasks-toggle');
   const back = panel.querySelector('.r-tasks-back');
@@ -559,10 +560,14 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     setEditing(null);
     commentInput.focus();
   });
+  commentInput?.addEventListener('focus', () => { commentInput.maxLength = commentLimit(); });
   commentForm?.addEventListener('submit', event => {
     event.preventDefault();
     const text = commentInput.value.trim();
     if (!text || commentInput.readOnly) return;
+    const limit = commentLimit();
+    commentInput.maxLength = limit;
+    if (text.length > limit) return report(T('Комментарий к задаче: максимум {n} символов.', { n: limit }));
     const session = active;
     const edit = editing;
     submitDetail(commentSubmit, async id => {
@@ -1096,7 +1101,7 @@ export function setupSocial(ctx) {
     return st ? `<span class="r-deco">${named}${st}</span>` : named;
   }
   const isPrem = () => !!premOf(me());
-  const textLimit = () => (isPrem() ? PRIME_CHAT_TEXT_LIMIT : 2000);
+  const textLimit = () => (isPrem() ? PRIME_CHAT_TEXT_LIMIT : CHAT_TEXT_LIMIT);
   const chatLimitNotice = n => upsell(T('Сообщение без Prime — до 2000 символов, у вас {n}. С Prime — до 8000.', { n }));
   // Фото: без према до 1280 px, с премом HD до 2560 px. Документ в базе — до 1 МиБ, поэтому строка до 780 КБ.
   let photoNoted = false;
@@ -3239,7 +3244,7 @@ export function setupSocial(ctx) {
             ${saved || allows(peer, 'dm') ? chatForm() : `<p class="r-composer-stub">${T('Этот человек не принимает сообщения от вас.')}</p>`}`
             : `<div class="r-room-empty"><p class="empty">${T('Выберите чат слева или откройте профиль человека и нажмите «Написать».')}</p></div>`}
         </section>
-        ${nextRoom ? chatTasksPanel(T, !!pub && (saved || !!nextGroup || allows(peer, 'dm'))) : ''}
+        ${nextRoom ? chatTasksPanel(T, !!pub && (saved || !!nextGroup || allows(peer, 'dm')), textLimit()) : ''}
       </div>`;
     mountRoomTasks(nextRoom, peer);
     drawChatList();
@@ -3297,7 +3302,7 @@ export function setupSocial(ctx) {
       if (roomTasks?.id === id && me() === uid) watchRoomTasks(true);
     };
     const { paint, paintProjects, openTask, dispose } = bindChatTasks(view.querySelector('.r-chat'), {
-      T, fail, uid,
+      T, fail, uid, commentLimit: textLimit,
       identify: from => from === uid ? T('Вы') : shownName(from),
       subscribe: (taskId, draw) => {
         let revision = 0;

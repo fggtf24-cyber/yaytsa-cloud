@@ -251,6 +251,21 @@ await no('текст задачи ограничен', setDoc(taskRef(alice, 'al
   await no('комментарий из пробелов', setDoc(entry(alice, 'empty'), comment('alice', '   ')));
   await no('посторонний не читает обсуждение', getDoc(entry(admin, 'comment')));
   await no('посторонний не комментирует', setDoc(entry(admin, 'external'), comment('adm', 'Чужой чат')));
+  const writeLimit = (db, from, id, n) => setDoc(entry(db, id), comment(from, 'я'.repeat(n)));
+  const editLimit = (db, id, n) => updateDoc(entry(db, id), { text: 'a'.repeat(n), editedAt: serverTimestamp() });
+  await ok('комментарий без Prime: 2000 символов', writeLimit(alice, 'alice', 'free-limit', 2000));
+  await no('комментарий без Prime: 2001 символ', writeLimit(alice, 'alice', 'free-over', 2001));
+  await no('редактирование комментария без Prime: 2001 символ', editLimit(alice, 'free-limit', 2001));
+  const giveCommentPrime = until => env.withSecurityRulesDisabled(c =>
+    updateDoc(doc(c.firestore(), 'profiles', 'bob'), { premium: { until } }));
+  await giveCommentPrime(null);
+  await ok('комментарий с Prime: 8000 символов', writeLimit(bob, 'bob', 'prime-limit', 8000));
+  await no('комментарий с Prime: 8001 символ', writeLimit(bob, 'bob', 'prime-over', 8001));
+  await ok('редактирование комментария с Prime: 8000 символов', editLimit(bob, 'prime-limit', 8000));
+  await no('редактирование комментария с Prime: 8001 символ', editLimit(bob, 'prime-limit', 8001));
+  await giveCommentPrime(new Date(Date.now() - 60000));
+  await no('истёкший Prime не увеличивает лимит', editLimit(bob, 'prime-limit', 2001));
+  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'profiles', 'bob'), { premium: deleteField() }));
   await no('вложение без данных', setDoc(entry(alice, 'missing-data'), file(1, 1)));
   {
     const upload = writeBatch(alice);

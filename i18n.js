@@ -48,6 +48,7 @@ export const EN = {
   'Открыть задачу: {name}': 'Open task: {name}',
   'Вложений пока нет.': 'No attachments yet.',
   'Комментариев пока нет.': 'No comments yet.',
+  'Комментарий к задаче: максимум {n} символов.': 'Task comment: maximum {n} characters.',
   'Комментарий к задаче': 'Task comment',
   'Написать комментарий…': 'Write a comment…',
   'Отправить комментарий': 'Send comment',
