@@ -19,12 +19,19 @@ export function openImage(list, start, T, { avatar = false } = {}) {
     </div>
     <button type="button" class="r-view-nav prev" data-view-prev aria-label="${T('Предыдущая')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button type="button" class="r-view-nav next" data-view-next aria-label="${T('Следующая')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
-    <div class="r-view-stage"><img alt="" draggable="false"></div>`;
+    <div class="r-view-stage"><img alt="" draggable="false"></div>
+    <div class="r-view-zoom" role="group" aria-label="${T('Масштаб')}">
+      <button type="button" data-view-minus aria-label="${T('Уменьшить фото')}">−</button>
+      <button type="button" data-view-reset aria-label="${T('Сбросить масштаб')}">100%</button>
+      <button type="button" data-view-plus aria-label="${T('Увеличить фото')}">+</button>
+    </div>`;
   const stage = dlg.querySelector('.r-view-stage');
   const image = stage.querySelector('img');
   const copy = dlg.querySelector('[data-view-copy]');
   const save = dlg.querySelector('[data-view-save]');
   const count = dlg.querySelector('.r-view-count');
+  const minus = dlg.querySelector('[data-view-minus]'), plus = dlg.querySelector('[data-view-plus]');
+  const reset = dlg.querySelector('[data-view-reset]');
   // Аватарка маленькая (256 px): показываем её крупно, а не крошечным квадратом посреди экрана.
   image.classList.toggle('avatar', avatar);
 
@@ -33,6 +40,9 @@ export function openImage(list, start, T, { avatar = false } = {}) {
     image.classList.toggle('smooth', smooth);
     image.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
     dlg.classList.toggle('zoomed', s > 1.01);
+    minus.disabled = s <= 1;
+    plus.disabled = s >= MAX;
+    reset.textContent = `${Math.round(s * 100)}%`;
   };
   // Не даём увести картинку за край: край картинки не заходит внутрь экрана, пока она больше экрана.
   const clamp = () => {
@@ -45,13 +55,21 @@ export function openImage(list, start, T, { avatar = false } = {}) {
   const zoomAt = (next, x, y, smooth) => {
     next = Math.min(MAX, Math.max(1, next));
     const r = stage.getBoundingClientRect();
-    const px = x - r.left - r.width / 2, py = y - r.top - r.height / 2;
+    // Центр изображения смещён от центра stage из-за верхней панели.
+    const cx = r.left + image.offsetLeft + image.offsetWidth / 2;
+    const cy = r.top + image.offsetTop + image.offsetHeight / 2;
+    const px = x - cx, py = y - cy;
     tx = px - (px - tx) * next / s;
     ty = py - (py - ty) * next / s;
     s = next;
     if (s === 1) tx = ty = 0;
     clamp();
     apply(smooth);
+  };
+
+  const centerZoom = (next, smooth = true) => {
+    const rect = stage.getBoundingClientRect();
+    zoomAt(next, rect.left + rect.width / 2, rect.top + rect.height / 2, smooth);
   };
 
   const show = i => {
@@ -101,14 +119,17 @@ export function openImage(list, start, T, { avatar = false } = {}) {
 
   // Перетаскивание и щипок двумя пальцами. moved — чтобы отпускание после перетаскивания не закрыло окно.
   const pointers = new Map();
-  let pan = null, pinch = null, moved = false, lastTap = 0;
+  let pan = null, pinch = null, moved = false, backdropDown = false, lastTap = 0;
   stage.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!pointers.size) { moved = false; backdropDown = e.target === stage; }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    stage.setPointerCapture(e.pointerId);
-    moved = false;
+    // Сохраняем цель click/dblclick: захват на stage превращал клики по фото в клик по фону.
+    (e.target === image ? image : stage).setPointerCapture(e.pointerId);
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
-      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s };
+      pinch = { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), s };
+      moved = true;
       pan = null;
     } else pan = { x: e.clientX, y: e.clientY, tx, ty };
     // Двойное касание пальцем — то же, что двойной клик.
@@ -132,7 +153,7 @@ export function openImage(list, start, T, { avatar = false } = {}) {
   });
   const up = e => {
     // Свайп вбок без приближения листает, как в галерее телефона.
-    if (pan && !pinch && s <= 1.01 && list.length > 1 && pointers.size === 1) {
+    if (e.type === 'pointerup' && pan && !pinch && s <= 1.01 && list.length > 1 && pointers.size === 1) {
       const dx = e.clientX - pan.x;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - pan.y)) show(index + (dx < 0 ? 1 : -1));
     }
@@ -143,23 +164,27 @@ export function openImage(list, start, T, { avatar = false } = {}) {
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', up);
   // Клик мимо картинки закрывает просмотр, как в Telegram.
-  stage.addEventListener('click', e => { if (!moved && e.target === stage) dlg.close(); });
+  stage.addEventListener('click', e => { if (!moved && backdropDown && e.target === stage) dlg.close(); });
 
   dlg.addEventListener('click', e => {
     if (e.target === dlg || e.target.closest('[data-view-close]')) dlg.close();
     else if (e.target.closest('[data-view-prev]')) show(index - 1);
     else if (e.target.closest('[data-view-next]')) show(index + 1);
+    else if (e.target.closest('[data-view-minus]')) centerZoom(s / 1.4);
+    else if (e.target.closest('[data-view-plus]')) centerZoom(s * 1.4);
+    else if (e.target.closest('[data-view-reset]')) centerZoom(1);
   });
   dlg.addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft' && list.length > 1) show(index - 1);
     else if (e.key === 'ArrowRight' && list.length > 1) show(index + 1);
-    else if (e.key === '+' || e.key === '=') zoomAt(s * 1.4, innerWidth / 2, innerHeight / 2, true);
-    else if (e.key === '-') zoomAt(s / 1.4, innerWidth / 2, innerHeight / 2, true);
-    else if (e.key === '0') zoomAt(1, innerWidth / 2, innerHeight / 2, true);
+    else if (e.key === '+' || e.key === '=') centerZoom(s * 1.4);
+    else if (e.key === '-') centerZoom(s / 1.4);
+    else if (e.key === '0') centerZoom(1);
   });
-  addEventListener('resize', clamp);
+  const resize = () => { clamp(); apply(); };
+  addEventListener('resize', resize);
   dlg.addEventListener('close', () => {
-    removeEventListener('resize', clamp);
+    removeEventListener('resize', resize);
     dlg.remove();
     list[index]?.focus?.({ preventScroll: true });
   });

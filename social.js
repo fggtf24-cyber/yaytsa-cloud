@@ -1,10 +1,9 @@
 // Соцчасть: профили с @именем, посты с ветками комментариев, голоса, подписки, личные чаты.
 // Сервера нет: всё пишет браузер, а честность записей проверяют правила в firestore.rules.
-import { openImage as viewImages } from './viewer.js?v=1';
+import { openImage as viewImages } from './viewer.js?v=2';
 
 const USERNAME_RE = /^[a-z0-9_]{1,20}$/;
 // Картинки хранятся строкой в базе. Показываем только такие, SVG и прочее сюда не пройдёт.
-const FEED_CARD = '.r-post[data-href]'; // В ленте клик по картинке открывает пост, а не просмотр.
 const DATA_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 // Соцсети в профиле: [id, подпись, сайты]. Значок лежит в assets/net/<id>.svg.
 const NETS = [
@@ -187,6 +186,60 @@ function bindChatContextMenu(scope, findItem, open, ignoreMouse = () => false, a
   for (const type of ['touchend', 'touchmove', 'touchcancel']) {
     scope.addEventListener(type, cancel, { passive: true });
   }
+}
+
+// A gesture starts only on message content, not links, quote/reaction controls, or media.
+export function bindSwipeReply(scope, reply, menuOpen) {
+  let drag;
+  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish = (event, released = false) => {
+    if (!drag || (event && drag.id !== event.pointerId)) return;
+    const { row, bubble, arrow, sign, distance, active, target } = drag;
+    drag = null;
+    arrow?.remove();
+    if (active && distance && bubble.isConnected) {
+      bubble.style.removeProperty('translate');
+      if (!reducedMotion()) bubble.animate?.([{ translate: `${distance * sign}px` }, { translate: '0px' }], { duration: 135, easing: 'ease-out' });
+    }
+    if (released && active && distance >= 48 && row.isConnected) reply(target);
+  };
+  scope.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch') return;
+    if (drag) return finish();
+    if (!event.isPrimary || menuOpen() || getSelection()?.toString()) return;
+    if (event.target.closest('a, button, input, textarea, .r-media, .r-voice, img, video, audio')) return;
+    const bubble = event.target.closest('.r-bubble');
+    const row = bubble?.closest('.r-msg[data-mid]');
+    if (!row) return;
+    drag = {
+      id: event.pointerId, row, bubble, target: row.dataset.mid,
+      sign: row.classList.contains('mine') ? 1 : -1,
+      x: event.clientX, y: event.clientY, at: event.timeStamp, distance: 0,
+    };
+  });
+  scope.addEventListener('pointermove', event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { row, bubble, x, y, at, sign } = drag;
+    if (!row.isConnected || menuOpen()) return finish(event);
+    const dx = (event.clientX - x) * sign;
+    const dy = Math.abs(event.clientY - y);
+    if (!drag.active) {
+      if (event.timeStamp - at >= 450 || dy >= 10 && dy * 1.4 >= Math.abs(dx) || dx <= -10) return finish(event);
+      if (dx < 12 || dx < dy * 1.4) return;
+      drag.active = true;
+      const arrow = drag.arrow = document.createElement('span');
+      arrow.className = 'r-swipe-reply';
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.innerHTML = ICON.reply;
+      row.append(arrow);
+    }
+    drag.distance = Math.max(0, Math.min(60, dx));
+    if (!reducedMotion()) bubble.style.translate = `${drag.distance * sign}px`;
+    drag.arrow.classList.toggle('ready', drag.distance >= 48);
+  });
+  scope.addEventListener('pointerup', event => finish(event, true));
+  scope.addEventListener('pointercancel', event => finish(event));
+  scope.addEventListener('lostpointercapture', event => finish(event));
 }
 
 export function chatTasksPanel(T, canAdd = true, commentLimit = CHAT_TEXT_LIMIT) {
@@ -1540,7 +1593,28 @@ export function setupSocial(ctx) {
     update: !!form.elements.update?.checked,
   });
 
+  const postComposerKey = r => r?.name === 'submit' && !r.drafts
+    ? JSON.stringify([r.appId || '', r.draft || '']) : '';
+  const activePostComposer = () => view.querySelector('.r-submit[data-s-form="post"]');
+  function preparePostComposer(next) {
+    const form = activePostComposer();
+    if (!form || form.draftOwner !== me()) return false;
+    if (postComposerKey(next) === form.draftRoute) {
+      // Обновление каталога или сессии не должно сбрасывать ввод и вложения.
+      return form.dataset.postSaving !== undefined
+        || !!form.postVideo || !!form.querySelector('[name=image]')
+        || JSON.stringify(postDraftFields(form)) !== form.draftFields;
+    }
+    savePostDraft(form);
+    return false;
+  }
+  addEventListener('pagehide', () => {
+    const form = activePostComposer();
+    if (form) savePostDraft(form);
+  });
+
   function savePostDraft(form) {
+    if (form.draftOwner !== me() || form.postPublished) return;
     const fields = postDraftFields(form);
     const serialized = JSON.stringify(fields);
     if (serialized === form.draftFields) return;
@@ -2002,12 +2076,12 @@ export function setupSocial(ctx) {
       await pre.decode().catch(() => {});
       decoded.add(url);
     }
-    box.innerHTML = `<img class="r-media-bg" src="${url}" alt="" decoding="async"><img class="r-media-img" src="${url}" decoding="async" alt="${T(chat ? 'Фото в сообщении' : 'Картинка в посте')}"${box.closest(FEED_CARD) ? '' : ' tabindex="0" role="button"'}>`;
+    box.innerHTML = `<img class="r-media-bg" src="${url}" alt="" decoding="async"><img class="r-media-img" src="${url}" decoding="async" alt="${T(chat ? 'Фото в сообщении' : 'Картинка в посте')}" tabindex="0" role="button">`;
   }
 
   // Просмотр картинки поверх страницы, как в Telegram (viewer.js). Листать можно все картинки на экране:
   // в чате — фото переписки, в посте — картинку поста и комментариев. Аватарка в профиле открывается так же.
-  const VIEWABLE = '.c-image, .attach-preview img, .r-media-img:not(' + FEED_CARD + ' *), .r-pava .r-ava img';
+  const VIEWABLE = '.c-image, .attach-preview img, .r-media-img, .r-pava .r-ava img';
   function openImage(source) {
     const avatar = !!source.closest('.r-pava');
     const list = avatar ? [source] : [...view.querySelectorAll(VIEWABLE)].filter(img => img.src && img.offsetParent !== null && !img.closest('.r-pava'));
@@ -2016,7 +2090,7 @@ export function setupSocial(ctx) {
   }
   const viewable = el => el.closest(VIEWABLE);
   view.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && viewable(e.target)) openImage(e.target);
+    if (e.key === 'Enter' && viewable(e.target)) { e.preventDefault(); openImage(e.target); }
   });
 
   // Качаем картинку, только когда карточка подъезжает к экрану.
@@ -2814,6 +2888,8 @@ export function setupSocial(ctx) {
       </section>`;
     view.innerHTML = page(main, `${scheduledPostsCard()}${aside}`);
     const form = view.querySelector('.r-submit');
+    form.draftOwner = me();
+    form.draftRoute = postComposerKey({ name: 'submit', appId, draft: openDraft });
     const d = openDraft && postDrafts().find(x => x.id === openDraft);
     if (d) {
       form.dataset.draftId = d.id;
@@ -2829,7 +2905,6 @@ export function setupSocial(ctx) {
 
   async function addPost(form) {
     if (needAccount() || form.dataset.postSaving !== undefined) return;
-    const draftId = form.dataset.draftId;
     const draftOwner = me();
     const { title, body, tag } = Object.fromEntries(new FormData(form));
     const images = [...form.querySelectorAll('[name=image]')].map(i => i.value).filter(Boolean).slice(0, imgLimit());
@@ -2865,10 +2940,11 @@ export function setupSocial(ctx) {
         });
       }
       await batch.commit();
-      if (me() === draftOwner) putPostDraft(draftId, null);
+      form.postPublished = true;
+      if (me() === draftOwner) putPostDraft(form.dataset.draftId, null);
       notifyMentions(`${title} ${body}`, pRef.id, '');
       myVotes.set(`p_${pRef.id}`, 1);
-      location.hash = `post/${pRef.id}`;
+      if (form.isConnected && me() === draftOwner) location.hash = `post/${pRef.id}`;
     } catch (e) {
       fail(e);
     } finally { delete form.dataset.postSaving; button.disabled = false; }
@@ -2898,6 +2974,18 @@ export function setupSocial(ctx) {
 
   const personLine = (uid, name) => `${ava(uid, 28)}<span><b>${nm(uid)}</b><small>@${esc(name)}</small></span>`;
 
+  function chatMentionPeople(q) {
+    if (!roomId) return [];
+    // Профили уже загружены при открытии переписки. Не ищем по общей базе.
+    const members = roomGroup?.members || (roomPeer ? [roomPeer] : []);
+    return [...new Set(members)].filter(uid => uid !== me()).map(uid => ({ uid, name: handle(uid) }))
+      .filter(({ uid, name }) => name && (name.toLowerCase().startsWith(q) ||
+        shownName(uid).toLowerCase().split(/\s+/).some(word => word.startsWith(q))))
+      .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) ||
+        a.name.localeCompare(b.name))
+      .slice(0, 6);
+  }
+
   let suggest = null; // открытый список: { box, input, start, items, active }
   let suggestSeq = 0;
 
@@ -2921,10 +3009,12 @@ export function setupSocial(ctx) {
 
   // Ищем слово с # или @ прямо перед курсором.
   async function updateSuggest(input) {
+    const room = input.matches('.r-chat-form textarea');
+    if (room && (document.activeElement !== input || input.selectionStart !== input.selectionEnd)) return closeSuggest();
     const whole = input.dataset.suggest === 'app';
     const before = input.value.slice(0, input.selectionStart);
     const m = whole ? [null, '#', input.value.trim().replace(/^#/, '')] : before.match(/(?:^|[\s(])([#@])([^\s#@]*)$/);
-    if (!m || (!whole && !input.dataset.suggest.includes(m[1]))) return closeSuggest();
+    if (!m || (!whole && !(room ? m[1] === '@' : input.dataset.suggest.includes(m[1])))) return closeSuggest();
     const [, sign, q] = m;
     const low = q.toLowerCase();
     const my = ++suggestSeq;
@@ -2939,7 +3029,7 @@ export function setupSocial(ctx) {
           insert: appTag(ctx.nm(a)), html: `<img src="${ctx.icon(a)}" alt=""><span><b>${esc(ctx.nm(a))}</b><small>#${esc(appTag(ctx.nm(a)))}</small></span>`,
         }));
     } else {
-      const found = await findPeople(low).catch(e => { console.error(e); return []; });
+      const found = room ? chatMentionPeople(low) : await findPeople(low).catch(e => { console.error(e); return []; });
       if (my !== suggestSeq) return;
       items = found.map(f => ({ insert: f.name, html: personLine(f.uid, f.name) }));
       if (ctx.isAdmin && input.closest('.r-submit') && 'everyone'.startsWith(low)) {
@@ -2952,10 +3042,11 @@ export function setupSocial(ctx) {
     if (!items.length) return closeSuggest();
     const box = suggest?.box || Object.assign(document.createElement('div'), { className: 'pop suggest' });
     const fresh = !suggest;
+    box.classList.toggle('r-chat-suggest', room);
     box.setAttribute('role', 'listbox');
     input.parentElement.append(box);
-    box.style.top = input.tagName === 'TEXTAREA' && !input.closest('.r-ask') ? `${input.offsetTop + caretBottom(input) + 4}px` : '';
-    suggest = { box, input, whole, start: before.length - q.length, items, active: 0 };
+    box.style.top = !room && input.tagName === 'TEXTAREA' && !input.closest('.r-ask') ? `${input.offsetTop + caretBottom(input) + 4}px` : '';
+    suggest = { box, input, whole, room, value: input.value, caret: input.selectionStart, start: before.length - q.length, items, active: 0 };
     drawSuggest();
     if (whole) {
       // Не прокручиваем страницу ради меню. Учитываем клавиатуру и нижнюю навигацию.
@@ -2971,19 +3062,22 @@ export function setupSocial(ctx) {
       box.style.bottom = up ? 'calc(100% + 4px)' : '';
       box.style.maxHeight = Math.max(0, Math.min(320, up ? above : below)) + 'px';
       box.scrollTop = 0;
-    } else if (fresh) box.scrollIntoView({ block: 'nearest' });
+    } else if (fresh && !room) box.scrollIntoView({ block: 'nearest' });
   }
 
   function pickSuggest(i) {
-    const { input, whole, start, items } = suggest;
+    const { input, whole, room, value, caret, start, items } = suggest;
+    if (room && (input.value !== value || input.selectionStart !== caret || input.selectionEnd !== caret)) return closeSuggest();
     const head = whole ? items[i].insert : `${input.value.slice(0, start)}${items[i].insert} `;
-    const tail = whole ? '' : input.value.slice(input.selectionStart);
+    let tail = whole ? '' : input.value.slice(input.selectionStart);
+    if (room) tail = tail.replace(/^[a-z0-9_]* ?/i, '');
     closeSuggest();
+    if (room && input.maxLength >= 0 && head.length + tail.length > input.maxLength) return;
     input.value = head + tail;
     input.setSelectionRange(head.length, head.length);
     input.focus();
     if (!whole) input.dispatchEvent(new Event('input', { bubbles: true })); // обновит счётчик символов
-    else if (input.form?.matches('.r-submit')) { syncUpdateCheck(input.form); savePostDraft(input.form); } // тег из списка
+    else if (input.form?.matches('.r-submit')) syncUpdateCheck(input.form); // тег из списка
   }
 
   /* ---------- Поиск в шапке ---------- */
@@ -3122,8 +3216,8 @@ export function setupSocial(ctx) {
   const groupRoom = g => `
     <header class="r-room-head">
       <a class="r-iconbtn r-room-back" href="#chat" aria-label="${T('Все чаты')}">${ICON.back}</a>
-      ${groupAva(g, 36)}
-      <span class="r-group-who"><b>${esc(g.name)}</b><small data-room-default>${g.members.map(uid => `<a href="${profileHref(uid)}">${userLabel(uid)}</a>`).join(', ')}</small>${roomStatusTag}</span>
+      <button type="button" class="r-room-info-avatar" data-s-room-info aria-label="${T('О чате')}">${groupAva(g, 36)}</button>
+      <span class="r-group-who"><button type="button" class="r-room-info-title" data-s-room-info aria-label="${T('О чате')}"><b>${esc(g.name)}</b></button><small data-room-default>${g.members.map(uid => `<a href="${profileHref(uid)}">${userLabel(uid)}</a>`).join(', ')}</small>${roomStatusTag}</span>
       ${roomSearchButton()}
       ${muteBtn()}
       ${chatTasksButton(T)}
@@ -3271,8 +3365,12 @@ export function setupSocial(ctx) {
         chatListReady = true;
         ctx.drawInboxCount();
         if (ctx.route().name === 'chat') {
-          if (roomGroup) roomGroup = chats.find(c => c.id === roomGroup.id) || roomGroup;
+          if (roomGroup) {
+            roomGroup = chats.find(c => c.id === roomGroup.id) || roomGroup;
+            watchGroupPresence();
+          }
           drawChatList();
+          if (!snap.metadata.hasPendingWrites && !chats.some(c => c.id === roomId)) view.querySelector('.r-chat-info')?.close();
           drawMuteBtn();
           drawMsgs(); // собеседник мог прочитать: обновятся галочки
           // Пока чат не дошёл до базы, читать его сообщения нельзя: подписка сразу оборвалась бы.
@@ -3288,6 +3386,7 @@ export function setupSocial(ctx) {
   }
 
   async function renderChat(name, group = '', peerUid = '', task = '', message = '') {
+    if (group !== roomGroup?.id) closeGroupPresence();
     editingMsg = null;
     openTaskLink = /^[tc]\.[A-Za-z0-9_-]{1,128}$/.test(task) ? task : null;
     if (notReady()) return;
@@ -3328,6 +3427,7 @@ export function setupSocial(ctx) {
     roomId = nextRoom;
     roomPeer = peer;
     roomGroup = nextGroup;
+    closeSuggest();
     chatQuery = '';
     chatPeople = [];
     view.innerHTML = `
@@ -3351,7 +3451,7 @@ export function setupSocial(ctx) {
           ${group === 'new' ? newGroupForm() : nextGroup ? groupRoom(nextGroup) : peer ? `
             <header class="r-room-head">
               <a class="r-iconbtn r-room-back" href="#chat" aria-label="${T('Все чаты')}">${ICON.back}</a>
-              ${saved ? `<span class="r-who"><span class="r-ava" aria-hidden="true">${ICON.egg}</span><span><b>${T('Избранное')}</b><small>${T('Сообщения видны только вам')}</small></span></span>${roomSearchButton()}${chatTasksButton(T)}` : `<a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
+              ${saved ? `<span class="r-who"><span class="r-ava" aria-hidden="true">${ICON.egg}</span><span><b>${T('Избранное')}</b><small>${T('Сообщения видны только вам')}</small></span></span>${roomSearchButton()}${chatTasksButton(T)}` : `<button type="button" class="r-who r-room-info-title" data-s-room-info aria-label="${T('О чате')}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></button>
               ${roomSearchButton()}
               ${muteBtn()}
               ${chatTasksButton(T)}`}
@@ -3647,8 +3747,67 @@ export function setupSocial(ctx) {
   /* ---------- «В сети» и «печатает…» в открытом чате ---------- */
 
   let liveRoom = null, stopLive = null, peerPresence = null, typingUntil = new Map(), statusTimer = 0, typingSent = 0;
+  let groupPresence = null;
+  const groupMemberPlural = new Intl.PluralRules('ru');
+
+  function closeGroupPresence() {
+    const current = groupPresence;
+    groupPresence = null;
+    current?.stops.forEach(stop => stop());
+  }
+
+  function watchGroupPresence() {
+    const group = roomGroup;
+    const route = ctx.route();
+    if (!group || !group.members.includes(me()) || liveRoom !== group.id || route.group !== group.id || document.hidden) {
+      if (groupPresence) {
+        closeGroupPresence();
+        drawRoomStatus();
+      }
+      return;
+    }
+    const ids = [...new Set(group.members)].filter(uid => uid !== me()).sort();
+    const key = JSON.stringify([group.id, ids]);
+    if (groupPresence?.key === key) return;
+    closeGroupPresence();
+    // В группе до 50 человек. Слушаем только видимую группу, двумя запросами максимум:
+    // старые отметки не загружаются, а свежие истекают на клиенте без запросов по таймеру.
+    const cutoff = new Date(Date.now() - 2 * BEAT);
+    const current = groupPresence = { key, stops: [], batches: Array(Math.ceil(ids.length / 30)).fill(null) };
+    for (let offset = 0; offset < ids.length; offset += 30) {
+      const index = offset / 30;
+      const memberIds = F().where(F().documentId(), 'in', ids.slice(offset, offset + 30));
+      const subscribe = withCutoff => {
+        const filters = withCutoff ? [memberIds, F().where('at', '>', cutoff)] : [memberIds];
+        const query = F().query(col('presence'), ...filters);
+        current.stops[index] = F().onSnapshot(query, { includeMetadataChanges: true }, snap => {
+          if (groupPresence !== current || current.failed || snap.metadata.fromCache) return;
+          current.batches[index] = snap.docs.map(d => d.data());
+          drawRoomStatus();
+        }, error => {
+          if (groupPresence !== current || current.failed) return;
+          current.stops[index]?.();
+          // Запасной вариант без составного индекса: читаем только участников этой группы.
+          if (withCutoff && error.code === 'failed-precondition') return subscribe(false);
+          current.failed = true;
+          current.stops.forEach(stop => stop());
+          drawRoomStatus();
+          console.error(error);
+        });
+      };
+      subscribe(true);
+    }
+    drawRoomStatus();
+  }
+  document.addEventListener('visibilitychange', watchGroupPresence);
+  addEventListener('focus', drawRoomStatus);
+  addEventListener('blur', drawRoomStatus);
+
   function openRoomLive() {
-    if (liveRoom === roomId) return drawRoomStatus();
+    if (liveRoom === roomId) {
+      watchGroupPresence();
+      return drawRoomStatus();
+    }
     closeRoomLive();
     if (!roomId || inSavedChat()) return;
     const id = liveRoom = roomId;
@@ -3664,8 +3823,10 @@ export function setupSocial(ctx) {
     }, () => { if (liveRoom === id) liveRoom = null; })]; // личного чата ещё нет в базе: подпишемся, когда он появится
     if (roomPeer) stops.push(F().onSnapshot(ref('presence', roomPeer), d => { peerPresence = d.data() || null; drawRoomStatus(); }, console.error));
     stopLive = () => stops.forEach(stop => stop());
+    watchGroupPresence();
   }
   function closeRoomLive() {
+    closeGroupPresence();
     replyTo = null;
     stopLive?.();
     clearTimeout(statusTimer);
@@ -3679,7 +3840,7 @@ export function setupSocial(ctx) {
     if (!liveRoom || liveRoom !== roomId || !box) return;
     const now = Date.now();
     const typers = [...typingUntil].filter(([, until]) => until > now).map(([uid]) => uid);
-    let text = '', cls = '';
+    let text = '', cls = '', presenceExpires = Infinity;
     if (typers.length) {
       text = roomGroup ? T('{who} печатает…', { who: typers.map(shownName).join(', ') }) : T('печатает…');
       cls = 'typing';
@@ -3687,13 +3848,24 @@ export function setupSocial(ctx) {
       const on = isOnline(peerPresence.at, false, peerPresence.away);
       text = on ? T('в сети') : T('Был(а) в сети {when}', { when: ago(peerPresence.at) });
       cls = on ? 'online' : '';
+    } else if (roomGroup && groupPresence && !groupPresence.failed && groupPresence.batches.every(Boolean)) {
+      let online = Number(here());
+      for (const seen of groupPresence.batches.flat()) {
+        if (!isOnline(seen.at, false, seen.away)) continue;
+        online++;
+        presenceExpires = Math.min(presenceExpires, ms(seen.at) + 2 * BEAT - now);
+      }
+      const total = roomGroup.members.length;
+      const plural = ctx.lang === 'en' ? total === 1 ? 'one' : 'other' : groupMemberPlural.select(total);
+      const members = T(plural === 'one' ? '{count} участник' : plural === 'few' ? '{count} участника' : '{count} участников', { count: total });
+      text = T('{online} в сети · {members}', { members, online });
     }
-    box.textContent = text;
+    if (box.textContent !== text) box.textContent = text;
     box.className = `r-room-status ${cls}`;
     box.hidden = !text;
     box.parentElement.querySelector('[data-room-default]').hidden = !!text;
     // Перерисовать, когда «печатает» истечёт, и раз в полминуты — для «в сети» и «был(а) N минут назад».
-    statusTimer = setTimeout(drawRoomStatus, Math.min(30e3, ...typers.map(uid => typingUntil.get(uid) - now)) + 50);
+    statusTimer = setTimeout(drawRoomStatus, Math.max(0, Math.min(30e3, presenceExpires, ...typers.map(uid => typingUntil.get(uid) - now))) + 50);
   }
   // Своя отметка «печатаю» — не чаще раза в 4 секунды; пустое поле или отправка её снимают.
   function sendTyping(text) {
@@ -3895,7 +4067,9 @@ export function setupSocial(ctx) {
     finally { pinBusy = false; drawRoomPin(); }
   }
 
+  const pendingSentMotion = new Set();
   function drawMsgs() {
+    const sentNow = [];
     drawRoomPin();
     const box = document.getElementById('chat-msgs');
     if (!box) return;
@@ -3917,6 +4091,7 @@ export function setupSocial(ctx) {
         prev = null;
       }
       const grouped = prev && prev.from === m.from && t - (ms(prev.createdAt) || Date.now()) < 5 * 60e3;
+      if (!historyWindow && pendingSentMotion.delete(`${roomId}/${m.id}`) && m.from === me()) sentNow.push(m.id);
       html += `
         <div class="r-msg${grouped ? ' grouped' : ''}${m.from === me() ? ' mine' : ''}" id="msg-${esc(m.id)}" data-mid="${esc(m.id)}">
           ${grouped ? '<span class="r-msg-gap"></span>' : `<a href="${profileHref(m.from)}" tabindex="-1">${ava(m.from, 32)}</a>`}
@@ -3940,6 +4115,14 @@ export function setupSocial(ctx) {
     }
     box.innerHTML = html || `<div class="r-room-hello">${roomGroup ? groupAva(roomGroup, 64) : ava(roomPeer, 64)}<b>${roomGroup ? esc(roomGroup.name) : nm(roomPeer)}</b><p class="empty">${T('Это начало вашей переписки.')}</p></div>`;
     if (!historyWindow && (stick || !roomMsgs.length)) box.scrollTop = box.scrollHeight;
+    if (sentNow.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const id of sentNow) {
+        const bubble = document.getElementById(`msg-${id}`)?.querySelector('.r-bubble');
+        bubble?.animate?.([{ opacity: 0.62, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], {
+          duration: 170, easing: 'ease-out',
+        });
+      }
+    }
   }
 
   /* ---------- Отложенные сообщения и посты (Prime) ---------- */
@@ -4029,7 +4212,6 @@ export function setupSocial(ctx) {
 
   async function schedulePost(form) {
     if (needAccount() || form.dataset.postSaving !== undefined) return;
-    const draftId = form.dataset.draftId;
     const draftOwner = me();
     if (!isPrem()) return upsell(T('Отложенные посты — с Prime: выйдут в ленту в нужное время.'));
     const { title, body, tag } = Object.fromEntries(new FormData(form));
@@ -4040,15 +4222,17 @@ export function setupSocial(ctx) {
     const tagged = tagName ? appByTag(appTag(tagName)) : null;
     if (tagName && !tagged) return ctx.toast(T('Такой программы нет. Выберите её из списка.'));
     const at = await askWhen();
-    if (!at) return;
+    if (!at || !form.isConnected || me() !== draftOwner || form.dataset.postSaving !== undefined) return;
+    form.dataset.postSaving = '';
     try {
       await F().addDoc(col('scheduled'), { uid: me(), kind: 'post', title: title.trim(), body: body.trim(), appId: tagged?.id || '', at: F().Timestamp.fromDate(at), createdAt: F().serverTimestamp() });
-      if (me() === draftOwner) putPostDraft(draftId, null);
+      if (me() === draftOwner) putPostDraft(form.dataset.draftId, null);
       form.reset();
       delete form.dataset.draftId;
       form.draftFields = JSON.stringify(postDraftFields(form));
       ctx.toast(T('Пост выйдет {when}.', { when: whenText({ toMillis: () => +at }) }));
     } catch (e) { fail(e); }
+    finally { delete form.dataset.postSaving; }
   }
 
   /* ---------- Реакции на сообщения, как в Telegram ---------- */
@@ -4207,6 +4391,109 @@ export function setupSocial(ctx) {
     gotoMsg(id);
   }
 
+  function chatDetailLinks(text) {
+    const urls = new Set();
+    for (const raw of String(text || '').matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+      try {
+        const url = new URL(raw[0].replace(/[.,;:!?)\]]+$/, ''));
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) continue;
+        urls.add(url.href);
+      } catch {}
+      if (urls.size === 8) break;
+    }
+    return [...urls];
+  }
+
+  function openChatDetails() {
+    const uid = me(), id = roomId, group = roomGroup, peer = roomPeer;
+    if (!uid || !id || (!group && !peer) || inSavedChat() || view.querySelector('.r-chat-info')) return;
+    if (group && !group.members.includes(uid)) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'r-chat-info';
+    dialog.setAttribute('aria-labelledby', 'room-info-title');
+    const tabs = [['photos', T('Фото')], ['voice', T('Голосовые')], ['links', T('Ссылки')]];
+    dialog.innerHTML = `
+      <header class="r-chat-info-head">
+        <div class="r-chat-info-person">${group ? groupAva(group, 54) : ava(peer, 54)}
+          <div><h2 id="room-info-title">${group ? esc(group.name) : nm(peer)}</h2>
+          ${group ? `<small>${T('Участники')}: ${group.members.length}</small>` : `<a class="r-link" href="${profileHref(peer)}">${T('Открыть профиль')}</a>`}</div>
+        </div>
+        <form method="dialog"><button class="r-iconbtn" type="submit" aria-label="${T('Закрыть')}">×</button></form>
+      </header>
+      ${group ? `<details class="r-chat-info-members"><summary>${T('Участники')}</summary>
+        <div>${group.members.map(member => `<a href="${profileHref(member)}">${ava(member, 24)}<span>${nm(member)}</span></a>`).join('')}</div>
+      </details>` : ''}
+      <div class="r-chat-info-tabs" role="group" aria-label="${T('Медиа и ссылки')}">
+        ${tabs.map(([key, title]) => `<button class="r-pill ghost small" type="button" data-info-tab="${key}">${title}</button>`).join('')}
+      </div>
+      <p class="r-chat-info-note">${T('Из уже загруженных сообщений')}</p>
+      <div class="r-chat-info-result"></div>`;
+    view.querySelector('.r-room').append(dialog);
+    const infoPage = 12;
+    let active = 'photos', shown = infoPage;
+    const result = dialog.querySelector('.r-chat-info-result');
+    const belongs = () => me() === uid && roomId === id && dialog.isConnected && (!group || roomGroup?.members.includes(uid));
+    const jump = m => `data-info-jump="${esc(m.id)}"`;
+    const photo = (url, alt = '') => {
+      const img = document.createElement('img');
+      img.alt = alt;
+      img.loading = 'lazy';
+      img.src = blobSrc(url);
+      return img;
+    };
+    const pendingThumbs = new Set();
+    function loadVisibleThumbs() {
+      if (!belongs() || active !== 'photos') return;
+      for (const tile of result.querySelectorAll('[data-info-image]')) {
+        const mid = tile.dataset.infoImage;
+        if (tile.firstElementChild?.matches('img') || pendingThumbs.has(mid)) continue;
+        pendingThumbs.add(mid);
+        loadChatFile(id, mid).then(url => {
+          if (!belongs() || active !== 'photos' || !DATA_IMAGE.test(url || '')) return;
+          const current = result.querySelector(`[data-info-image="${CSS.escape(mid)}"]`);
+          current?.replaceChildren(photo(url));
+        }).catch(console.error).finally(() => pendingThumbs.delete(mid));
+      }
+    }
+    function paint() {
+      if (!belongs()) return;
+      const combined = [...new Map([...roomMsgs, ...visibleRoomMsgs()].map(m => [m.id, m])).values()]
+        .filter(m => MSG_ID.test(m.id)).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+      const entries = active === 'links'
+        ? combined.flatMap(m => chatDetailLinks(m.text).map(url => ({ m, url })))
+        : combined.filter(m => m.media === (active === 'photos' ? 'image' : 'voice')).map(m => ({ m }));
+      for (const btn of dialog.querySelectorAll('[data-info-tab]')) btn.setAttribute('aria-pressed', String(btn.dataset.infoTab === active));
+      result.innerHTML = `
+        <div class="r-chat-info-items${active === 'photos' ? ' photos' : ''}">
+          ${entries.slice(0, shown).map(({ m, url }) => {
+            const stamp = esc(fullDate(m.createdAt));
+            if (url) return `<div class="r-chat-info-link"><a class="r-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer nofollow ugc">${esc(url)}</a><button type="button" class="link linkbtn" ${jump(m)}>${T('К сообщению')}</button></div>`;
+            if (active === 'voice') return `<button type="button" class="r-pill ghost r-chat-info-voice" ${jump(m)}>${ICON.play}<span>${clock(+m.secs || 0)} · ${stamp}</span></button>`;
+            const cached = mediaFiles.get(`${id}/${m.id}`);
+            return `<button type="button" class="r-chat-info-photo" data-info-image="${esc(m.id)}" ${jump(m)} aria-label="${T('Фото в сообщении')}, ${stamp}">
+              ${DATA_IMAGE.test(cached || '') ? `<img src="${blobSrc(cached)}" alt="" loading="lazy">` : `<span>${T('Фото в сообщении')}</span>`}</button>`;
+          }).join('')}
+        </div>
+        ${!entries.length ? `<p class="empty">${T('Здесь пока ничего нет.')}</p>` : ''}
+        ${entries.length > shown ? `<button type="button" class="r-pill ghost" data-info-more>${T('Показать ещё')}</button>` : ''}`;
+      loadVisibleThumbs();
+    }
+    dialog.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!belongs() || !btn) return;
+      const { infoTab, infoMore, infoJump, infoImage } = btn.dataset;
+      if (infoTab && tabs.some(([key]) => key === infoTab)) { active = infoTab; shown = infoPage; paint(); }
+      else if (infoMore !== undefined) { shown += infoPage; paint(); }
+      else if (infoImage && btn.firstElementChild?.matches('img')) {
+        const images = [...result.querySelectorAll('[data-info-image] img')];
+        viewImages(images, btn.firstElementChild, T);
+      } else if (infoJump) { dialog.close(); gotoMsg(infoJump); }
+    });
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    paint();
+    dialog.showModal();
+  }
+
   async function gotoMsg(id) {
     if (!MSG_ID.test(id) || !roomId || !ctx.user || !view.querySelector('#chat-msgs')) return;
     const token = messageJump = { room: roomId, uid: me(), seq };
@@ -4318,6 +4605,7 @@ export function setupSocial(ctx) {
   document.addEventListener('scroll', e => { if (!e.target.closest?.('#react-pick')) closePick(); }, true);
   bindChatContextMenu(view, target => target.closest('.r-msg[data-mid]'),
     (msg, at) => openReactPicker(at, msg.dataset.mid), target => target.closest('a, .r-media'));
+  bindSwipeReply(view, startReply, () => !!view.querySelector('#react-pick'));
   // Двойной клик по сообщению — 👍, как быстрая реакция в Telegram.
   view.addEventListener('dblclick', e => {
     const msg = e.target.closest('.r-msg');
@@ -4388,6 +4676,7 @@ export function setupSocial(ctx) {
     if (!text && !extra) return;
     if (text.length > textLimit()) return chatLimitNotice(text.length);
     if (caption) { input.value = ''; resizeChatInput(input); setDraft(`chat:${roomId}`, null); sendTyping(''); }
+    let motionKey;
     try {
       const batch = F().writeBatch(ctx.db);
       const label = sticker ? '[стикер]' : media?.kind === 'voice' ? '[голосовое]' : '[фото]';
@@ -4410,11 +4699,16 @@ export function setupSocial(ctx) {
         chunks.forEach((data, i) => batch.set(ref('chats', roomId, 'media', i ? `${mRef.id}_${i}` : mRef.id), { from: me(), data }));
         mediaFiles.set(`${roomId}/${mRef.id}`, media.data);
       }
+      // Firestore may render the local write before commit resolves. Use its exact ID, once.
+      motionKey = `${targetRoom}/${mRef.id}`;
+      pendingSentMotion.add(motionKey);
+      setTimeout(() => pendingSentMotion.delete(motionKey), 5000);
       await batch.commit();
       if (sender !== me()) return;
       if (targetRoom !== savedChatId(sender)) ctx.push?.('chat', targetRoom); // уведомление только собеседнику
       if (roomId === targetRoom && !stopMsgs) openRoomStream();
     } catch (e) {
+      pendingSentMotion.delete(motionKey);
       if (sender !== me()) return;
       if (caption && !input.value && roomId === targetRoom && form.isConnected) {
         input.value = text;
@@ -5103,7 +5397,7 @@ export function setupSocial(ctx) {
   }
 
   function render(r) {
-    if (r.name !== 'chat') { stopMsgs?.(); stopMsgs = null; roomId = null; roomMsgs = []; historyWindow = roomSearch = messageJump = null; pendingMsg = ''; closeRoomTasks(); }
+    if (r.name !== 'chat') { closeGroupPresence(); stopMsgs?.(); stopMsgs = null; roomId = null; roomMsgs = []; historyWindow = roomSearch = messageJump = null; pendingMsg = ''; closeRoomTasks(); }
     finishRecording(false);
     playing?.audio.pause();
     playing = null;
@@ -5192,6 +5486,7 @@ export function setupSocial(ctx) {
     else if (d.sMsgPin) { closePick(); toggleRoomPin(d.sMsgPin); }
     else if (d.sReplyCancel !== undefined) stopReply();
     else if (d.sGoto) gotoMsg(d.sGoto);
+    else if (d.sRoomInfo !== undefined) openChatDetails();
     else if (d.sRoomSearch !== undefined) toggleRoomSearch();
     else if (d.sRoomSearchMore !== undefined) searchOlderRoom();
     else if (d.sRoomResult) { toggleRoomSearch(false); gotoMsg(d.sRoomResult); }
@@ -5255,7 +5550,7 @@ export function setupSocial(ctx) {
   });
 
   view.addEventListener('change', e => {
-    if (e.target.closest('.r-submit')) { syncUpdateCheck(e.target.closest('form')); savePostDraft(e.target.closest('form')); } // тег, выбранный из подсказки
+    if (e.target.closest('.r-submit')) syncUpdateCheck(e.target.closest('form')); // тег, выбранный из подсказки
     if (e.target.matches('[data-s-privacy]')) setPrivacy(e.target.dataset.sPrivacy, e.target.value);
     if (e.target.matches('[data-s-pown]')) setPremiumLook('status', e.target.value);
     if (e.target.matches('[data-s-pcolor]') && HEX.test(e.target.value)) setPremiumLook('nameColor', e.target.value.toLowerCase());
@@ -5311,14 +5606,17 @@ export function setupSocial(ctx) {
 
   view.addEventListener('input', e => {
     if (e.target.matches('.r-submit [name=title]')) view.querySelector('.r-counter').textContent = `${e.target.value.length}/300`;
-    if (e.target.matches('[data-suggest]')) updateSuggest(e.target);
+    if (e.target.matches('[data-suggest], .r-chat-form textarea')) {
+      if (e.isComposing) closeSuggest();
+      else updateSuggest(e.target);
+    }
     if (e.target.id === 'chat-search') searchChats(e.target.value);
     if (roomSearch && e.target.matches('[data-room-search-query]')) {
       roomSearch = { room: roomId, q: e.target.value.trim().toLocaleLowerCase(), cursor: null, paged: false, page: null, busy: false, error: false };
       drawRoomSearch();
     }
     if (e.target.matches('[name=net]')) e.target.closest('.net-row').querySelector('img').src = netIcon(e.target.value.trim());
-    if (e.target.closest('.r-submit')) { syncUpdateCheck(e.target.closest('form')); savePostDraft(e.target.closest('form')); }
+    if (e.target.closest('.r-submit')) syncUpdateCheck(e.target.closest('form'));
     if (e.target.matches('.r-chat-form textarea') && roomId && !editingMsg) {
       setDraft(`chat:${roomId}`, e.target.value);
       if (e.isTrusted) sendTyping(e.target.value); // не при подстановке черновика
@@ -5338,9 +5636,16 @@ export function setupSocial(ctx) {
     pickSuggest(+item.dataset.i);
   });
   view.addEventListener('focusout', e => { if (e.target === suggest?.input) closeSuggest(); });
+  view.addEventListener('compositionend', e => {
+    if (e.target.matches('[data-suggest], .r-chat-form textarea')) updateSuggest(e.target);
+  });
+  view.addEventListener('selectionchange', e => {
+    if (suggest?.room && e.target === suggest.input &&
+        (e.target.selectionStart !== suggest.caret || e.target.selectionEnd !== suggest.caret)) closeSuggest();
+  });
   // beforeinput, а не keydown: клавиатура Android шлёт Enter внутри набора слова, keydown там не ловится.
   view.addEventListener('beforeinput', e => {
-    if (e.inputType === 'insertLineBreak' && e.target.matches('.r-submit textarea, .r-composer textarea') && continueList(e.target)) e.preventDefault();
+    if (!e.isComposing && e.inputType === 'insertLineBreak' && e.target.matches('.r-submit textarea, .r-composer textarea') && continueList(e.target)) e.preventDefault();
   });
   view.addEventListener('focusin', e => {
     if (e.target.matches('[data-suggest=app]')) updateSuggest(e.target);
@@ -5353,21 +5658,26 @@ export function setupSocial(ctx) {
       toggleRoomSearch(false);
       return;
     }
+    if (e.isComposing || e.keyCode === 229) return;
     if (suggest && e.target === suggest.input) {
       const n = suggest.items.length;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         suggest.active = (suggest.active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
         drawSuggest();
-      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        return;
+      } else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         pickSuggest(suggest.active);
-      } else if (e.key === 'Escape') closeSuggest();
-      return;
+        return;
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeSuggest();
+        return;
+      }
     }
     // Enter отправляет сообщение; Shift+Enter, Ctrl+Enter и ⌘+Enter добавляют новую строку.
-    if (e.key === 'Enter' && e.target.matches('.r-chat-form textarea')) {
-      if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter' && e.target.matches('.r-chat-form textarea, .r-task-comment textarea, [data-s-form=comment] textarea, [data-s-form=edit-comment] textarea')) {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
         const field = e.target;
@@ -5381,7 +5691,7 @@ export function setupSocial(ctx) {
         e.target.form.requestSubmit();
       }
     }
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('.r-composer textarea')) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('[data-s-form=edit-post] textarea')) {
       e.preventDefault();
       e.target.form.requestSubmit();
     }
@@ -5427,7 +5737,8 @@ export function setupSocial(ctx) {
   return {
     route,
     render,
-    cancelPendingRender() { seq++; },
+    cancelPendingRender() { seq++; closeGroupPresence(); },
+    preparePostComposer,
     onUser,
     onSubmit,
     fillAppThreads,

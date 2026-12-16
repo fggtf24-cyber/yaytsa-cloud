@@ -1,6 +1,6 @@
-import { EN, TERMS } from './i18n.js?v=125';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=134';
-import { openImage } from './viewer.js?v=1';
+import { EN, TERMS } from './i18n.js?v=126';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=135';
+import { openImage } from './viewer.js?v=2';
 import { setupNewYear, newYearBadge } from './newyear.js?v=1';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
@@ -1276,6 +1276,10 @@ const promo = () => {
   </article>`;
 };
 
+// Категория описывает назначение, а не зависимость от сторонней программы.
+const catalogAddons = new Set(['smooth-cursor', 'fig2ae', 'clean-voice']);
+const recommendationTier = a => Number(catsOf(a).includes('Утилиты') || catalogAddons.has(a.id));
+
 function renderApps() {
   const q = search.value.trim().toLowerCase();
   const found = a => !q || `${a.name} ${nm(a)} ${authorName(a)} ${tr(a, 'desc')} ${catsOf(a).map(c => T(c)).join(' ')}`.toLowerCase().includes(q);
@@ -1291,6 +1295,7 @@ function renderApps() {
     const sort = onCommunity ? communitySort : officialSort;
     const by = { top: likes, dl: downloads }[sort];
     if (sort !== 'default') list.sort(by ? (a, b) => (by[b.id] || 0) - (by[a.id] || 0) || addedAt(b) - addedAt(a) : (a, b) => addedAt(b) - addedAt(a));
+    else if (onOfficial) list.sort((a, b) => recommendationTier(a) - recommendationTier(b));
     if (realAdmin) fillAddedAt();
   }
   const types = cats.length ? `
@@ -2730,7 +2735,7 @@ async function loadContent() {
 // Лайки программ сообщества: applikes/<id программы> = { n }. Свой лайк — votes/a_<id>_<uid>, как у постов.
 let likes = {};
 let communitySort = 'new'; // new — по дате выхода, top — по лайкам, dl — по скачиваниям
-let officialSort = 'default'; // «Все приложения»: default — наш порядок из кода, new, dl
+let officialSort = 'default'; // «Все приложения»: default — сначала самостоятельные программы, new, dl
 let appCat = 'all'; // фильтр по типу программы во «Всех приложениях» и «Сообществе»
 async function loadLikes() {
   try { (await fs.getDocs(fs.collection(db, 'applikes'))).forEach(d => { likes[d.id] = d.data().n || 0; }); }
@@ -3489,6 +3494,7 @@ async function initFirebase() {
       isMod = !!u && social.isModUid(u.uid);
       drawBanBar(u);
       isAdmin = realAdmin && savedAdminView();
+      if (user?.uid !== u?.uid) social.preparePostComposer(null);
       user = u;
       latestChatTime = 0;
       heard.bell = heard.inbox = 0;
@@ -3550,6 +3556,7 @@ function render() {
     if (r.name !== 'terms' && a.dataset.route === (RAIL[r.name] || 'apps')) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  if (social.preparePostComposer(r)) return;
   if (r.social) { social.render(r); return; } // заголовок вкладки social.js ставит сам, когда загрузит данные
   social.cancelPendingRender();
   if (r.name === 'account') renderAccount();
