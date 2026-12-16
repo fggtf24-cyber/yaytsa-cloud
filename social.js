@@ -100,6 +100,8 @@ const ICON = {
 const TASK_CHUNK = 700 * 1024;
 const TASK_FILE_MAX = 3 * 1024 * 1024;
 
+const PRIME_CHAT_TEXT_LIMIT = 8000;
+
 export function chatComposer(T, emoji = '', stickers = '') {
   const tool = (label, icon) => `<button type="button" class="r-iconbtn" aria-label="${T(label)}">${icon}</button>`;
   return `<form class="r-chat-form" data-s-form="chat">
@@ -108,7 +110,7 @@ export function chatComposer(T, emoji = '', stickers = '') {
     <label class="r-iconbtn r-chat-photo" title="${T('Отправить фото')}">${ICON.image}<span class="sr">${T('Отправить фото')}</span>
       <input class="sr" type="file" accept="image/*,.heic,.heif" data-chat-photo></label>
     <span class="r-chat-staged" hidden></span>
-    <textarea name="text" rows="1" maxlength="4000" aria-label="${T('Сообщение')}" placeholder="${T('Сообщение')}"></textarea>
+    <textarea name="text" rows="1" maxlength="${PRIME_CHAT_TEXT_LIMIT}" aria-label="${T('Сообщение')}" placeholder="${T('Сообщение')}"></textarea>
     <span class="r-rec"><i></i><b data-rec-time>0:00</b><button type="button" class="link linkbtn" data-rec-cancel>${T('Отмена')}</button></span>
     <button type="button" class="r-iconbtn r-mic" data-rec-start title="${T('Записать голосовое')}" aria-label="${T('Записать голосовое')}">${ICON.mic}</button>
     <button type="button" class="r-iconbtn r-later" data-s-later title="${T('Отправить позже')}" aria-label="${T('Отправить позже')}">${ICON.clock}</button>
@@ -943,7 +945,8 @@ export function setupSocial(ctx) {
     return st ? `<span class="r-deco">${named}${st}</span>` : named;
   }
   const isPrem = () => !!premOf(me());
-  const textLimit = () => (isPrem() ? 4000 : 2000);
+  const textLimit = () => (isPrem() ? PRIME_CHAT_TEXT_LIMIT : 2000);
+  const chatLimitNotice = n => upsell(T('Сообщение без Prime — до 2000 символов, у вас {n}. С Prime — до 8000.', { n }));
   // Фото: без према до 1280 px, с премом HD до 2560 px. Документ в базе — до 1 МиБ, поэтому строка до 780 КБ.
   let photoNoted = false;
   const photoOpts = () => (isPrem() ? { max: 2560, limit: 780000 } : {
@@ -3625,6 +3628,7 @@ export function setupSocial(ctx) {
     const input = form.elements.text;
     const text = input.value.trim();
     if (!text) return ctx.toast(T('Сначала напишите сообщение.'));
+    if (text.length > textLimit()) return chatLimitNotice(text.length);
     if (form.photos?.length) return ctx.toast(T('Отложить можно только текст, фото пока нельзя.'));
     if (!chats.some(c => c.id === roomId)) return ctx.toast(T('Сначала отправьте в этот чат хотя бы одно сообщение.'));
     const at = await askWhen();
@@ -3803,7 +3807,7 @@ export function setupSocial(ctx) {
     const caption = !sticker && media?.kind !== 'voice'; // текст из строки ввода уходит с сообщением или как подпись к фото
     const text = caption ? input.value.trim() : '';
     if (!text && !extra) return;
-    if (text.length > textLimit()) return upsell(T('Сообщение без Prime — до 2000 символов, у вас {n}. С Prime — до 4000.', { n: text.length }));
+    if (text.length > textLimit()) return chatLimitNotice(text.length);
     if (caption) { input.value = ''; resizeChatInput(input); setDraft(`chat:${roomId}`, null); sendTyping(''); }
     try {
       const batch = F().writeBatch(ctx.db);
@@ -3876,7 +3880,7 @@ export function setupSocial(ctx) {
     const m = roomMsgs.find(x => x.id === id);
     if (!m || !text) return;
     if (text === m.text) return stopMsgEdit();
-    if (text.length > textLimit()) return upsell(T('Сообщение без Prime — до 2000 символов, у вас {n}. С Prime — до 4000.', { n: text.length }));
+    if (text.length > textLimit()) return chatLimitNotice(text.length);
     try {
       const batch = F().writeBatch(ctx.db);
       batch.update(ref('chats', roomId, 'msgs', id), { text, edited: F().serverTimestamp() });

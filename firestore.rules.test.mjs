@@ -92,6 +92,32 @@ await ok('собеседник видит файл', getDoc(doc(bob, 'chats', 'a
 await no('посторонний не видит файл', getDoc(doc(admin, 'chats', 'alice_bob', 'media', 'm1')));
 await no('пустое сообщение', setDoc(doc(collection(alice, 'chats', 'alice_bob', 'msgs')), { from: 'alice', text: '', createdAt: serverTimestamp() }));
 
+// Лимиты текста: 2 000 без Prime, 8 000 с Prime, включая правку и отложенные сообщения.
+{
+  const chat = 'alice_bob';
+  await env.withSecurityRulesDisabled(async c => {
+    await updateDoc(doc(c.firestore(), 'profiles', 'bob'), { premium: { until: null } });
+  });
+  const msg = (db, id) => doc(db, 'chats', chat, 'msgs', id);
+  const send = (db, uid, id, n) => setDoc(msg(db, id), { from: uid, text: 'a'.repeat(n), createdAt: serverTimestamp() });
+  const edit = (db, id, n) => updateDoc(msg(db, id), { text: 'x'.repeat(n), edited: serverTimestamp() });
+  const scheduled = (db, uid, id, n) => setDoc(doc(db, 'scheduled', id), { uid, kind: 'msg', chatId: chat, text: 'a'.repeat(n), at: new Date(Date.now() + 3600000), createdAt: serverTimestamp() });
+  await ok('без Prime: 2000 символов', send(alice, 'alice', 'limit-free', 2000));
+  await no('без Prime: 2001 символ', send(alice, 'alice', 'limit-free-over', 2001));
+  await no('без Prime: правка до 2001 символа', edit(alice, 'limit-free', 2001));
+  await ok('Prime: 8000 символов', send(bob, 'bob', 'limit-prime', 8000));
+  await no('Prime: 8001 символ', send(bob, 'bob', 'limit-prime-over', 8001));
+  await no('участник не правит чужой текст', edit(alice, 'limit-prime', 100));
+  await ok('Prime: правка до 8000 символов', edit(bob, 'limit-prime', 8000));
+  await no('Prime: правка до 8001 символа', edit(bob, 'limit-prime', 8001));
+  await ok('Prime: отложенные 8000 символов', scheduled(bob, 'bob', 'limit-scheduled', 8000));
+  await no('Prime: отложенные 8001 символ', scheduled(bob, 'bob', 'limit-scheduled-over', 8001));
+  await no('без Prime: отложенное сообщение', scheduled(alice, 'alice', 'limit-scheduled-free', 1));
+  await env.withSecurityRulesDisabled(async c => {
+    await updateDoc(doc(c.firestore(), 'profiles', 'bob'), { premium: deleteField() });
+  });
+}
+
 // Общий список задач не меняет переписку и закрыт от посторонних.
 const taskRef = (db, chat, id = 'task') => doc(db, 'chats', chat, 'tasks', id);
 const taskData = (from, text = 'Проверить чат') => ({ from, text, done: false, createdAt: serverTimestamp() });
