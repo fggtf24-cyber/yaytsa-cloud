@@ -1489,10 +1489,11 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
 .r-task-editing button { color: var(--link); }
 .r-task-comment textarea {
   width: 100%; min-width: 0; min-block-size: 36px; max-block-size: clamp(36px, 38dvh, 9lh);
-  resize: none; overscroll-behavior: contain; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent;
+  resize: none; overscroll-behavior: contain; overflow-y: auto; scrollbar-width: none;
   field-sizing: content; border: 0; outline: 0; background: transparent;
   color: var(--text); font: inherit; font-size: 14px; padding: 4px 3px 3px 6px;
 }
+.r-task-comment textarea::-webkit-scrollbar { display: none; }
 .r-task-comment .r-send { flex: none; width: 29px; height: 29px; margin: 1px; }
 .r-task-comment .r-send svg { width: 15px; height: 15px; }
 .r-task-detail button:disabled { opacity: .56; }
