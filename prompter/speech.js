@@ -14,21 +14,31 @@ const bridge = window.YaytsaAndroid;
 export const nativeSpeech = inApp && typeof bridge?.speech === 'function';
 export const speechSupported = nativeSpeech || (!!Rec && !inApp);
 
+// Forget what was heard so far: after a manual move those words belong to another place.
+// The phrase being recognized keeps coming with its old words in front, so they are skipped.
+function dropHeard(l) {
+  l.carry = [];
+  l.session = [];
+  l.skip = l.total;
+}
+
 class NativeListener {
   constructor({ lang = 'ru-RU', onWords, onState, onError }) {
     Object.assign(this, { lang, onWords, onState, onError });
     this.active = false;
     this.carry = [];
     this.session = [];
+    this.skip = this.total = 0;
     this.onEvent = e => {
       const m = e.detail || {};
       if (!this.active) return;
       if (m.type === 'speech') {
         const words = String(m.text || '').split(/\s+/).map(normWord).filter(Boolean);
-        this.session = words;
-        this.onWords?.(this.carry.concat(words));
+        this.total = words.length;
+        this.session = words.slice(this.skip);
+        this.onWords?.(this.carry.concat(this.session));
         // a finished phrase becomes context for the next one
-        if (m.final) { this.carry = this.carry.concat(words).slice(-8); this.session = []; }
+        if (m.final) { this.carry = this.carry.concat(this.session).slice(-8); this.session = []; this.skip = this.total = 0; }
       } else if (m.type === 'speech-state') this.onState?.(m.state);
       else if (m.type === 'speech-error') { this.onError?.(m.error); this.stop(); }
     };
@@ -37,6 +47,7 @@ class NativeListener {
   start() {
     if (this.active) return;
     this.active = true;
+    this.skip = this.total = 0;
     addEventListener('yaytsa-app', this.onEvent);
     bridge.speech(JSON.stringify({ type: 'start', lang: this.lang }));
   }
@@ -47,6 +58,8 @@ class NativeListener {
     removeEventListener('yaytsa-app', this.onEvent);
     this.onState?.('off');
   }
+
+  drop() { dropHeard(this); }
 }
 
 class WebListener {
@@ -56,8 +69,11 @@ class WebListener {
     this.rec = null;
     this.carry = [];
     this.session = [];
+    this.skip = this.total = 0; // words of this session to ignore / heard in all
     this.fails = 0;
   }
+
+  drop() { dropHeard(this); }
 
   start() {
     if (!Rec || this.active) return;
@@ -88,6 +104,7 @@ class WebListener {
     if ('processLocally' in r) r.processLocally = false;
     this.carry = this.carry.concat(this.session).slice(-8);
     this.session = [];
+    this.skip = this.total = 0;
     this.last = Date.now();
     r.onstart = () => { this.onState?.('on'); this.last = Date.now(); };
     r.onresult = e => {
@@ -96,9 +113,15 @@ class WebListener {
       // The newest results first, until there are enough words. On Android one result often
       // already holds the whole phrase so far; older ones then only add context.
       let words = [];
-      for (let k = e.results.length - 1; k >= 0 && words.length < 16; k--) {
-        words = e.results[k][0].transcript.split(/\s+/).map(normWord).filter(Boolean).concat(words);
+      let total = 0;
+      for (let k = e.results.length - 1; k >= 0; k--) {
+        const part = e.results[k][0].transcript.split(/\s+/).map(normWord).filter(Boolean);
+        total += part.length;
+        if (words.length < 16) words = part.concat(words);
       }
+      this.total = total;
+      const fresh = Math.max(0, total - this.skip);
+      if (fresh < words.length) words = words.slice(words.length - fresh);
       this.session = words;
       this.onWords?.(this.carry.concat(words));
     };

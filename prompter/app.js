@@ -4,7 +4,7 @@ import { tokenize, Tracker, sentenceStart } from './align.js';
 import { Listener, speechSupported, inApp } from './speech.js';
 import { googleDocId, fetchGoogleDoc, readFile, titleFrom, htmlToText, cleanMarkdown, isGoogleLink } from './importer.js';
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const NAME = 'Яйца Суфлёр'; // the name is always in Cyrillic, whatever the interface language
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -17,7 +17,7 @@ const store = {
 };
 const DEFAULTS = {
   theme: 'auto', font: 'golos', size: 0, line: 1.5, margin: 6, readLine: 42, smooth: 'soft',
-  mirror: false, mode: 'voice', wpm: 130, lang: 'auto', retakes: true, back: 600, wake: true, fullscreen: true,
+  mirror: false, mode: 'voice', wpm: 130, lang: 'auto', retakes: true, sense: 'calm', back: 600, wake: true, fullscreen: true,
   uiLang: '', highlight: 'para', format: true, upside: false, keepBack: true,
 };
 const settings = Object.assign({}, DEFAULTS, store.get('sufler.settings', {}));
@@ -104,6 +104,11 @@ const EN = {
   'Мягко': 'Soft',
   'Средне': 'Medium',
   'Быстро': 'Quick',
+  'Чувствительность': 'Sensitivity',
+  'Спокойно — текст не скачет от похожих слов, но дубль узнаёт чуть позже': 'Calm: similar words don’t make the text jump, but a retake is noticed a little later',
+  'Спокойно': 'Calm',
+  'Обычно': 'Normal',
+  'Чутко': 'Quick',
   'Язык речи': 'Speech language',
   'Дубли': 'Retakes',
   'Сам возвращаться, когда начинаю отрывок заново': 'Jump back when I start a passage again',
@@ -547,7 +552,7 @@ function renderPrompter(script) {
 
   const stage = $('#stage'), textEl = $('#text'), playBtn = $('#play'), statusEl = $('#status'), dot = $('#dot'), zoomPill = $('#zoom');
   const spans = Array.from(textEl.querySelectorAll('span[data-i]'));
-  const tracker = new Tracker(words, { back: settings.back, retakes: settings.retakes });
+  const tracker = new Tracker(words, { back: settings.back, retakes: settings.retakes, sense: settings.sense });
 
   let pos = Math.min(script.pos ?? -1, N - 1); // last spoken word
   let posF = pos + 1;                         // steady mode: fractional word
@@ -655,6 +660,7 @@ function renderPrompter(script) {
     pos = Math.max(-1, Math.min(N - 1, p));
     posF = pos + 1;
     tracker.set(pos);
+    listener.drop();
     lastProg = null;
     markRead(pos);
     if (why) toast(why, 1500);
@@ -1001,6 +1007,7 @@ function renderPrompter(script) {
       <div class="set col">${seg('mode', [['voice', T('По голосу')], ['speed', T('Ровно')]])}</div>
       <div class="set" data-show="speed"><span>${T('Слов в минуту')}</span>${range('wpm', 60, 220, 5)}</div>
       <div class="set col"><span>${T('Плавность')}</span>${seg('smooth', [['soft', T('Мягко')], ['medium', T('Средне')], ['fast', T('Быстро')]])}</div>
+      <div class="set col" data-show="voice"><span>${T('Чувствительность')}<small>${T('Спокойно — текст не скачет от похожих слов, но дубль узнаёт чуть позже')}</small></span>${seg('sense', [['calm', T('Спокойно')], ['normal', T('Обычно')], ['quick', T('Чутко')]])}</div>
       <div class="set col" data-show="voice"><span>${T('Язык речи')}</span>${seg('lang', [['auto', T('Авто')], ['ru-RU', 'Русский'], ['en-US', 'English']])}</div>
       <div data-show="voice">${toggle('retakes', T('Дубли'), T('Сам возвращаться, когда начинаю отрывок заново'))}</div>
       <h3>${T('Экран')}</h3>
@@ -1064,6 +1071,7 @@ function renderPrompter(script) {
           showModes();
           if (was) start();
         }
+        if (k === 'sense') tracker.sense = settings.sense;
         if (k === 'lang') listener.lang = speechLang();
         return;
       }

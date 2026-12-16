@@ -82,6 +82,19 @@ const GAP_HEARD = 0.45;  // a heard word that is not in the text (ad-lib, misrec
 const GAP_TEXT = 0.3;    // a text word that was not heard (skipped or dropped by the recognizer)
 const MISS = 0.5;
 const TAIL = 0.6;        // per heard word after the match end: the match must reach the latest words
+const NEAR = 30;         // up to this many words ahead it is still "reading on", further is a jump
+
+// How much proof a move needs.
+// skip, perWord: newly heard words must match this much text to pass over skipped words
+// jump, jumpMid: match needed to go back or far ahead, to a sentence start / into the middle of one
+// long: at least this many long words in that match
+// margin: how much better the far place must fit than the place where the speaker already is
+// grow: the match must go on for this many more words before the text moves
+const SENSE = {
+  calm: { skip: 1.4, perWord: 0.15, jump: 3.4, jumpMid: 4.4, long: 4, margin: 1.5, grow: 2 },
+  normal: { skip: 1.2, perWord: 0.1, jump: 3, jumpMid: 3.6, long: 3, margin: 1, grow: 1 },
+  quick: { skip: 1, perWord: 0.05, jump: 2.6, jumpMid: 3.2, long: 3, margin: 0.5, grow: 1 },
+};
 
 export class Tracker {
   constructor(words, opts = {}) {
@@ -90,6 +103,7 @@ export class Tracker {
     this.back = opts.back ?? 600;  // how far back a retake is searched for (words)
     this.fwd = opts.fwd ?? 400;
     this.retakes = opts.retakes ?? true;
+    this.sense = opts.sense;
     this.pending = null;
     this.holdUntil = 0;
     const freq = new Map();
@@ -101,21 +115,31 @@ export class Tracker {
     });
   }
 
-  // heard: normalized words, oldest first. Returns null or { pos, from, kind: 'forward' | 'jump' | 'retake' }
+  // heard: normalized words, oldest first. Returns null or { pos, from, kind: 'forward' | 'meaning' | 'jump' | 'retake' }
   update(heard) {
     const q = heard.filter(Boolean).slice(-Q);
     const m = q.length;
     const N = this.words.length;
     if (!m || !N) return null;
+    const C = SENSE[this.sense] || SENSE.calm;
+    const held = Date.now() < this.holdUntil;
     const p = this.pos;
     const lo = Math.max(0, p - (this.retakes ? this.back : 3));
     const hi = Math.min(N, Math.max(p, 0) + this.fwd + 1);
     const n = hi - lo;
     const W = n + 1;
-    const H = new Float32Array((m + 1) * W);
-    const K = new Int16Array((m + 1) * W);   // long words matched along the path
-    const S = new Int32Array((m + 1) * W);   // text index where the path starts
-    let best = null;
+    const size = (m + 1) * W;
+    const H = new Float32Array(size);
+    const K = new Int16Array(size);   // long words matched along the path
+    const S = new Int32Array(size);   // text index where the path starts
+    // The same, only for text after the current position: what was heard there is the proof that
+    // the speaker moved on. Words before it say only that the speaker was here.
+    const F = new Float32Array(size);
+    const FK = new Int16Array(size);
+    const FN = new Int16Array(size);
+    let here = null; // best match that ends where the speaker already is
+    let step = null; // best believable match a little ahead
+    let far = null;  // best match anywhere else
     for (let i = 1; i <= m; i++) {
       const qw = q[i - 1];
       const rq = 0.55 + 0.45 * i / m; // the latest words matter more
@@ -126,61 +150,80 @@ export class Tracker {
         const diag = H[d] + (s > 0 ? s * this.wt[t] * rq : -MISS);
         const up = H[u] - GAP_HEARD;
         const left = H[l] - GAP_TEXT;
-        let h = 0, k = 0, st = t;
         if (diag >= up && diag >= left && diag > 0) {
-          h = diag;
-          k = K[d] + (s > 0 && this.words[t].norm.length >= 4 ? 1 : 0);
-          st = H[d] > 0 ? S[d] : t;
-        } else if (up >= left && up > 0) { h = up; k = K[u]; st = S[u]; }
-        else if (left > 0) { h = left; k = K[l]; st = S[l]; }
-        H[c] = h; K[c] = k; S[c] = st;
-        if (s > 0 && h === diag && h > 0) {
-          const val = h - TAIL * (m - i);
-          const delta = t - p;
-          const adj = val - (delta >= 0 ? 0.003 * delta : 0.004 * -delta);
-          if (!best || adj > best.adj) best = { adj, val, k, t, start: st, delta };
+          const on = H[d] > 0;
+          const long = s > 0 && this.words[t].norm.length >= 4 ? 1 : 0;
+          const ahead = s > 0 && t > p;
+          H[c] = diag;
+          K[c] = (on ? K[d] : 0) + long;
+          S[c] = on ? S[d] : t;
+          F[c] = (on ? F[d] : 0) + (ahead ? s * this.wt[t] : 0);
+          FK[c] = (on ? FK[d] : 0) + (ahead ? long : 0);
+          FN[c] = (on ? FN[d] : 0) + (ahead ? 1 : 0);
+        } else {
+          const from = up >= left ? u : l, h = Math.max(up, left);
+          if (h <= 0) continue;
+          H[c] = h; K[c] = K[from]; S[c] = S[from]; F[c] = F[from]; FK[c] = FK[from]; FN[c] = FN[from];
+          continue;
         }
+        if (s <= 0) continue;
+        const val = H[c] - TAIL * (m - i);
+        const delta = t - p;
+        const adj = val - (delta >= 0 ? 0.003 * delta : 0.004 * -delta);
+        if (delta <= 0 && delta >= -2) {
+          if (!here || adj > here.adj) here = { adj, val, t };
+        } else if (delta > 0 && delta <= NEAR) {
+          if ((!step || adj > step.adj) && this.believable(C, val, K[c], delta - FN[c], F[c], FK[c], held)) step = { adj, val, t };
+        } else if (!far || adj > far.adj) far = { adj, val, k: K[c], t, start: S[c], kind: delta > 0 ? 'jump' : 'retake' };
       }
     }
-    if (!best) return this.byKeywords(heard);
-    const { val, k, t, start, delta } = best;
-    if (delta > 0 && delta <= 30) {
+
+    // A big move. It must fit clearly better than the place where the speaker is, and go on
+    // fitting for a few more words: a browser may send the same words many times a second
+    // (Chrome on a computer does), so repeated updates alone prove nothing.
+    const near = Math.max(0, here?.val ?? 0, step?.val ?? 0);
+    if (far && !held) {
+      const atSentence = this.words[far.start]?.sent || this.words[far.start - 1]?.sent;
+      if (far.k >= C.long && far.val >= (atSentence ? C.jump : C.jumpMid) && far.val >= near + C.margin) {
+        const pend = this.pending;
+        const same = pend && pend.kind === far.kind && Date.now() - pend.at < 6000
+          && Math.abs(far.start - pend.start) <= 8 && far.t >= pend.t - 2 && far.t - pend.t <= 14;
+        if (!same) { this.pending = { t: far.t, start: far.start, kind: far.kind, at: Date.now() }; return null; }
+        if (far.t - pend.t < C.grow) return null;
+        this.pending = null;
+        this.pos = far.t;
+        return { pos: far.t, from: p, kind: far.kind, start: pend.start };
+      }
+    }
+    if (step && step.adj >= (here?.adj ?? 0) && step.adj >= (far?.adj ?? 0)) {
       this.pending = null;
-      if (val >= 0.9 && (k >= 1 || val >= 1.5)) {
-        this.pos = t;
-        return { pos: t, from: p, kind: 'forward' };
-      }
-      return this.byKeywords(heard);
+      this.pos = step.t;
+      return { pos: step.t, from: p, kind: 'forward' };
     }
-    if (delta <= 0 && delta >= -2) return this.byKeywords(heard);
-    let ok = false, kind = 'jump';
-    if (delta > 30) ok = val >= 3 && k >= 3;
-    else if (delta < -2 && this.retakes && Date.now() >= this.holdUntil) {
-      // a retake usually starts a sentence again: that makes it easier to believe
-      const atSentence = this.words[start]?.sent || this.words[start - 1]?.sent;
-      ok = val >= (atSentence ? 2.6 : 3.2) && k >= 3;
-      kind = 'retake';
-    }
-    if (!ok) return null;
-    // A big move needs two updates in a row that agree, so an ad-lib that happens to echo
-    // an earlier phrase doesn't throw the text around.
-    const pend = this.pending;
-    if (!pend || Math.abs(pend.t - t) > 8 || pend.kind !== kind) {
-      this.pending = { t, kind, at: Date.now() };
-      return null;
-    }
-    this.pending = null;
-    this.pos = t;
-    return { pos: t, from: p, kind, start };
+    // the speaker is still on the text: nothing to guess by meaning
+    if (held || near > 1.5) return null;
+    return this.byKeywords(heard);
+  }
+
+  // Is a match a little ahead enough to move there? The next few words need almost nothing;
+  // the more text is passed over, the more of what follows must have been heard.
+  believable(C, val, k, skipped, fresh, freshLong, held) {
+    if (val < 0.9 || (k < 1 && val < 1.5)) return false;
+    if (skipped <= 2) return true;
+    if (held) return false;
+    return freshLong >= (skipped > 10 ? 3 : 2) && fresh >= Math.min(3.5, C.skip + C.perWord * skipped);
   }
 
   // Paraphrase: the words are the speaker's own, but the key words of the next sentences are
   // still there, in any order. Distinct long stems heard recently that belong to one sentence
-  // ahead move the position there, only forward and only a few sentences ahead.
+  // ahead move the position there, only forward and only a few sentences ahead. Words that were
+  // just read from the text itself don't count: neighbouring sentences often share them.
   byKeywords(heard) {
     const p = this.pos;
-    const stems = new Set(heard.slice(-20).filter(w => w.length >= 5).map(w => w.slice(0, 5)));
-    if (stems.size < 2) return null;
+    const stem = w => w.slice(0, 5);
+    const stems = new Set(heard.slice(-20).filter(w => w.length >= 5).map(stem));
+    for (let x = Math.max(0, p - 24); x <= p; x++) stems.delete(stem(this.words[x].norm));
+    if (stems.size < 3) return null;
     const N = this.words.length;
     let i = p + 1, sentences = 0, best = null;
     while (i < N && sentences < 4) {
@@ -191,7 +234,7 @@ export class Tracker {
       for (let x = i; x < j; x++) {
         const w = this.words[x].norm;
         if (w.length < 5 || this.wt[x] < 1) continue;
-        const st = w.slice(0, 5);
+        const st = stem(w);
         if (stems.has(st) && !seen.has(st)) { seen.add(st); last = x; }
       }
       if (seen.size >= 3 && (!best || seen.size > best.n)) best = { n: seen.size, last };
@@ -203,8 +246,8 @@ export class Tracker {
     return { pos: best.last, from: p, kind: 'meaning' };
   }
 
-  // The speaker says "I'm here": manual position. Backward jumps wait a moment so the words
-  // just heard (from before the manual move) can't pull the text back.
+  // The speaker says "I'm here": manual position. Big moves wait a moment so the words just
+  // heard (from before the manual move) can't pull the text away.
   set(pos) {
     this.pos = pos;
     this.pending = null;
