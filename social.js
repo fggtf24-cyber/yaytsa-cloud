@@ -90,6 +90,7 @@ const ICON = {
   bell: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" stroke-linecap="round"/></svg>',
   muted: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4M4 4l16 16" stroke-linecap="round"/></svg>',
   trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" stroke-linejoin="round"/></svg>',
+  bookmark: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z" stroke-linejoin="round"/></svg>',
   folder: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>',
   tasks: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 2.5 2.5L16 9"/></svg>',
   clip: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9"/></svg>',
@@ -102,7 +103,7 @@ const TASK_FILE_MAX = 3 * 1024 * 1024;
 
 const PRIME_CHAT_TEXT_LIMIT = 8000;
 
-export function chatComposer(T, emoji = '', stickers = '') {
+export function chatComposer(T, emoji = '', stickers = '', canSchedule = true) {
   const tool = (label, icon) => `<button type="button" class="r-iconbtn" aria-label="${T(label)}">${icon}</button>`;
   return `<form class="r-chat-form" data-s-form="chat">
     ${emoji || tool('Эмодзи', ICON.smile)}
@@ -113,7 +114,7 @@ export function chatComposer(T, emoji = '', stickers = '') {
     <textarea name="text" rows="1" maxlength="${PRIME_CHAT_TEXT_LIMIT}" aria-label="${T('Сообщение')}" placeholder="${T('Сообщение')}"></textarea>
     <span class="r-rec"><i></i><b data-rec-time>0:00</b><button type="button" class="link linkbtn" data-rec-cancel>${T('Отмена')}</button></span>
     <button type="button" class="r-iconbtn r-mic" data-rec-start title="${T('Записать голосовое')}" aria-label="${T('Записать голосовое')}">${ICON.mic}</button>
-    <button type="button" class="r-iconbtn r-later" data-s-later title="${T('Отправить позже')}" aria-label="${T('Отправить позже')}">${ICON.clock}</button>
+    ${canSchedule ? `<button type="button" class="r-iconbtn r-later" data-s-later title="${T('Отправить позже')}" aria-label="${T('Отправить позже')}">${ICON.clock}</button>` : ''}
     <button class="r-send" aria-label="${T('Отправить')}">${ICON.send}</button>
   </form>`;
 }
@@ -225,7 +226,14 @@ export function chatTasksPanel(T, canAdd = true) {
   </aside>`;
 }
 
-export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProject, setProjectFinished, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
+const taskRank = task => task.rank || `${String(task.createdAt?.toMillis?.() || 0).padStart(15, "0")}:${task.id}`;
+const compareTaskRank = (a, b) => {
+  const left = taskRank(a), right = taskRank(b);
+  return left < right ? -1 : left > right ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+};
+const taskActor = task => task.done && task.doneBy && task.doneAt?.toMillis?.() === task.doneByAt?.toMillis?.() ? task.doneBy : null;
+
+export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, renameProject, setProjectFinished, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid }) {
   const panel = chat.querySelector('.r-tasks');
   const opener = chat.querySelector('.r-tasks-toggle');
   const back = panel.querySelector('.r-tasks-back');
@@ -400,6 +408,14 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProjec
   const taskActions = (button, task, at) => {
     const title = T(task.project ? 'Перенести в проект' : 'Добавить в проект');
     showActions(button, at, title, popup => {
+      if (swapTasks && !task.done) {
+        const open = items.filter(t => (t.project || '') === (task.project || '') && !t.done).sort(compareTaskRank);
+        const i = open.findIndex(t => t.id === task.id);
+        for (const [step, icon, key] of [[-1, ICON.up, 'Переместить выше'], [1, ICON.down, 'Переместить ниже']]) {
+          const neighbour = i >= 0 && open[i + step];
+          if (neighbour) actionItem(popup, icon, T(key), () => swapTasks(task, neighbour));
+        }
+      }
       actionItem(popup, ICON.folder, title, () => showActions(button, at, T('Выберите проект'), picker => {
         for (const project of projects) {
           if (project.id === task.project) continue;
@@ -645,8 +661,14 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProjec
     details.dataset.task = task.id;
     details.setAttribute('aria-label', T('Открыть задачу: {name}', { name: task.text }));
     details.title = T('Комментарии и вложения');
-    details.innerHTML = `<span></span>${ICON.right}`;
-    details.querySelector('span').textContent = task.text;
+    details.innerHTML = `<span><span class="r-task-text"></span><small class="r-task-done-by" hidden></small></span>${ICON.right}`;
+    details.querySelector('.r-task-text').textContent = task.text;
+    const who = taskActor(task);
+    if (who) {
+      const by = details.querySelector('.r-task-done-by');
+      by.textContent = T('Выполнил(а): {name}', { name: identify(who) });
+      by.hidden = false;
+    }
     details.onclick = () => openDetail(task);
     if (form && moveTask) bindActions(row, details, at => taskActions(details, task, at));
     row.append(label, details);
@@ -732,7 +754,7 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProjec
         : form ? T('Проектов пока нет. Создайте первый — например, «Сайт» или «Переезд».') : T('Проектов пока нет.'));
     } else {
       const tasks = byProject.get(current) || [];
-      const todo = tasks.filter(task => !task.done);
+      const todo = tasks.filter(task => !task.done).sort(compareTaskRank);
       // Архив: последние выполненные сверху.
       const done = tasks.filter(task => task.done).sort((a, b) => (b.doneAt?.toMillis?.() || 0) - (a.doneAt?.toMillis?.() || 0));
       projectList.replaceChildren();
@@ -768,7 +790,8 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, renameProjec
     if (tasksMessage === (message || '') && items.length === tasks.length && tasks.every((task, i) => {
       const prev = items[i];
       return task.id === prev.id && task.text === prev.text && task.project === prev.project
-        && task.done === prev.done && task.doneAt?.toMillis?.() === prev.doneAt?.toMillis?.();
+        && task.done === prev.done && task.doneAt?.toMillis?.() === prev.doneAt?.toMillis?.()
+        && task.rank === prev.rank && taskActor(task) === taskActor(prev);
     })) return;
     items = tasks;
     tasksMessage = message || '';
@@ -2842,10 +2865,12 @@ export function setupSocial(ctx) {
 
   /* ---------- Чаты ---------- */
 
-  const chatId = (a, b) => [a, b].sort().join('_');
+  const savedChatId = uid => `saved~${uid}`;
+  const inSavedChat = () => roomId === savedChatId(me());
+  const chatId = (a, b) => a === b ? savedChatId(a) : [a, b].sort().join('_');
   const groupAva = (g, size) => `<span class="r-ava" style="--s:${size}px;--c:${color(g.id)}" aria-hidden="true">${DATA_IMAGE.test(g.photo || '') ? `<img src="${g.photo}" alt="">` : esc((g.name[0] || '?').toUpperCase())}</span>`;
 
-  const chatForm = () => pub ? chatComposer(T, emojiBtn(), stickerBtn())
+  const chatForm = () => pub ? chatComposer(T, emojiBtn(), stickerBtn(), !inSavedChat())
     : `<a class="r-composer-stub" href="#account">${T('Выберите @имя в профиле, чтобы писать сообщения')}</a>`;
 
   const newGroupForm = () => `
@@ -3048,6 +3073,7 @@ export function setupSocial(ctx) {
       if (my !== seq) return;
     }
     const nextRoom = nextGroup ? nextGroup.id : peer ? chatId(me(), peer) : null;
+    const saved = nextRoom === savedChatId(me());
     if (nextRoom !== roomId) {
       closeRoomLive();
       stopMsgs?.();
@@ -3060,7 +3086,7 @@ export function setupSocial(ctx) {
     chatQuery = '';
     chatPeople = [];
     view.innerHTML = `
-      <div class="r-chat${peer || group ? ' has-room' : ''}${nextRoom ? ' has-tasks' : ''}">
+      <div class="r-chat${peer || group ? ' has-room' : ''}${nextRoom && !saved ? ' has-tasks' : ''}">
         <aside class="r-chat-list">
           <div class="r-chat-top">
             <h1>${T('Чаты')}</h1>
@@ -3077,17 +3103,17 @@ export function setupSocial(ctx) {
           ${group === 'new' ? newGroupForm() : nextGroup ? groupRoom(nextGroup) : peer ? `
             <header class="r-room-head">
               <a class="r-iconbtn r-room-back" href="#chat" aria-label="${T('Все чаты')}">${ICON.back}</a>
-              <a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
+              ${saved ? `<span class="r-who"><span class="r-ava" aria-hidden="true">${ICON.bookmark}</span><span><b>${T('Избранное')}</b><small>${T('Сообщения видны только вам')}</small></span></span>` : `<a class="r-who" href="${profileHref(peer)}">${ava(peer, 36)}<span><b>${nm(peer)}</b><small data-room-default>${handle(peer) ? `@${esc(handle(peer))}` : ''}</small>${roomStatusTag}</span></a>
               ${muteBtn()}
-              ${chatTasksButton(T)}
+              ${chatTasksButton(T)}`}
             </header>
             <div class="r-msgs" id="chat-msgs" aria-live="polite"></div>
-            ${allows(peer, 'dm') ? chatForm() : `<p class="r-composer-stub">${T('Этот человек не принимает сообщения от вас.')}</p>`}`
+            ${saved || allows(peer, 'dm') ? chatForm() : `<p class="r-composer-stub">${T('Этот человек не принимает сообщения от вас.')}</p>`}`
             : `<div class="r-room-empty"><p class="empty">${T('Выберите чат слева или откройте профиль человека и нажмите «Написать».')}</p></div>`}
         </section>
-        ${nextRoom ? chatTasksPanel(T, !!pub && (!!nextGroup || allows(peer, 'dm'))) : ''}
+        ${nextRoom && !saved ? chatTasksPanel(T, !!pub && (!!nextGroup || allows(peer, 'dm'))) : ''}
       </div>`;
-    mountRoomTasks(nextRoom, peer);
+    mountRoomTasks(saved ? null : nextRoom, peer);
     drawChatList();
     drawMsgs();
     ctx.drawInboxCount();
@@ -3216,12 +3242,27 @@ export function setupSocial(ctx) {
         batch.update(ref('chats', id, 'tasks', task), { project: projectId || F().deleteField() });
         await batch.commit();
       },
+      swapTasks: async (first, second) => {
+        await F().runTransaction(ctx.db, async tx => {
+          const aRef = ref('chats', id, 'tasks', first.id);
+          const bRef = ref('chats', id, 'tasks', second.id);
+          const [aSnap, bSnap] = await Promise.all([tx.get(aRef), tx.get(bRef)]);
+          const a = aSnap.data(), b = bSnap.data();
+          if (!a || !b || a.done || b.done || (a.project || '') !== (b.project || '')) return;
+          const ar = taskRank({ ...a, id: first.id }), br = taskRank({ ...b, id: second.id });
+          if (ar === br || ar !== taskRank(first) || br !== taskRank(second)) return;
+          tx.update(aRef, { rank: br });
+          tx.update(bRef, { rank: ar });
+        });
+      },
       addProject: async name => {
         const project = F().doc(projects);
         await create(project, { name, from: uid, createdAt: F().serverTimestamp() });
         return project.id;
       },
-      toggle: (task, done) => F().updateDoc(ref('chats', id, 'tasks', task), { done, doneAt: done ? F().serverTimestamp() : F().deleteField() }),
+      toggle: (task, done) => F().updateDoc(ref('chats', id, 'tasks', task), done
+        ? { done, doneAt: F().serverTimestamp(), doneBy: uid, doneByAt: F().serverTimestamp() }
+        : { done, doneAt: F().deleteField(), doneBy: F().deleteField(), doneByAt: F().deleteField() }),
     });
     roomTasks = { id, tasks, projects, paint, paintProjects, openTask, dispose, stop: null };
     if (openTaskLink) {
@@ -3252,8 +3293,12 @@ export function setupSocial(ctx) {
     }
     if (state.stop) return;
     state.paint([], T('Загружаем задачи…'));
-    const stopTasks = F().onSnapshot(F().query(state.tasks, F().orderBy('createdAt')), snap => {
-      if (state === roomTasks) state.paint(snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })));
+    let taskRevision = 0;
+    const stopTasks = F().onSnapshot(F().query(state.tasks, F().orderBy('createdAt')), async snap => {
+      const revision = ++taskRevision;
+      const tasks = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));
+      await loadPeople(tasks.map(taskActor).filter(Boolean));
+      if (state === roomTasks && taskRevision === revision) state.paint(tasks);
     }, error => {
       if (state === roomTasks) {
         state.stop?.();
@@ -3268,7 +3313,7 @@ export function setupSocial(ctx) {
       if (state === roomTasks) state.paintProjects([]);
       console.error(error);
     });
-    state.stop = () => { stopTasks(); stopProjects(); };
+    state.stop = () => { taskRevision++; stopTasks(); stopProjects(); };
   }
 
   function drawChatList() {
@@ -3287,7 +3332,15 @@ export function setupSocial(ctx) {
           <span class="r-chat-last">@${esc(p.name)}</span>
         </span>
       </a>`).join('');
-    box.innerHTML = chats.filter(found).map(c => {
+    const saved = chats.find(c => c.id === savedChatId(me()));
+    const savedName = T('Избранное');
+    const savedLink = !chatQuery || `${savedName} ${saved?.lastText || ''}`.toLowerCase().includes(chatQuery)
+      ? `<a class="r-chat-item${inSavedChat() ? ' active' : ''}" href="#saved">
+          <span class="r-ava" style="--s:40px" aria-hidden="true">${ICON.bookmark}</span>
+          <span class="r-chat-text"><span class="r-chat-line"><b>${savedName}</b></span>
+            <span class="r-chat-last">${esc(saved?.lastText || T('Сообщения видны только вам'))}</span></span>
+        </a>` : '';
+    box.innerHTML = (savedLink + chats.filter(c => c.id !== savedChatId(me()) && found(c)).map(c => {
       const peer = peerOf(c);
       return `
         <a class="r-chat-item${c.id === roomId ? ' active' : ''}${unread(c) ? ' unread' : ''}${isMuted(c) ? ' muted' : ''}" href="${c.group ? `#group/${esc(c.id)}` : handle(peer) ? `#chat/${esc(handle(peer))}` : `#dm/${esc(peer)}`}">
@@ -3297,7 +3350,7 @@ export function setupSocial(ctx) {
             <span class="r-chat-last">${c.lastFrom === me() ? `${T('Вы:')} ` : ''}${esc(c.lastText)}</span>
           </span>
         </a>`;
-    }).join('') + people || `<p class="empty r-note">${T(chatQuery ? 'Ничего не нашлось.' : 'Переписок пока нет.')}</p>`;
+    }).join('') + people) || `<p class="empty r-note">${T(chatQuery ? 'Ничего не нашлось.' : 'Переписок пока нет.')}</p>`;
   }
 
   let chatSearchSeq = 0;
@@ -3319,7 +3372,7 @@ export function setupSocial(ctx) {
   function openRoomLive() {
     if (liveRoom === roomId) return drawRoomStatus();
     closeRoomLive();
-    if (!roomId) return;
+    if (!roomId || inSavedChat()) return;
     const id = liveRoom = roomId;
     const stops = [F().onSnapshot(col('chats', id, 'typing'), snap => {
       snap.docChanges().forEach(ch => {
@@ -3366,7 +3419,7 @@ export function setupSocial(ctx) {
   }
   // Своя отметка «печатаю» — не чаще раза в 4 секунды; пустое поле или отправка её снимают.
   function sendTyping(text) {
-    if (!roomId || !ctx.user) return;
+    if (!roomId || !ctx.user || inSavedChat()) return;
     if (!text.trim()) {
       if (typingSent) F().deleteDoc(ref('chats', roomId, 'typing', me())).catch(() => {});
       typingSent = 0;
@@ -3623,7 +3676,7 @@ export function setupSocial(ctx) {
   }
 
   async function scheduleChat(form) {
-    if (needAccount() || !roomId) return;
+    if (needAccount() || !roomId || inSavedChat()) return;
     if (!isPrem()) return upsell(T('Отложенные сообщения — с Prime: напишите сейчас, а уйдёт в нужное время.'));
     const input = form.elements.text;
     const text = input.value.trim();
@@ -3705,6 +3758,7 @@ export function setupSocial(ctx) {
       <div class="r-ctx">
         ${item('data-s-msg-reply', ICON.reply, 'Ответить')}
         ${m.text ? item('data-s-msg-copy', ICON.copy, 'Копировать текст') : ''}
+        ${m.text && !inSavedChat() ? item('data-s-msg-save', ICON.bookmark, 'Сохранить текст в Избранное') : ''}
         ${mine && m.text ? item('data-s-msg-edit', ICON.edit, 'Изменить') : ''}
         ${mine || roomGroup?.owner === me() ? item('data-s-msg-del', ICON.trash, 'Удалить', true) : ''}
       </div>`;
@@ -3787,6 +3841,19 @@ export function setupSocial(ctx) {
     for (const media of photos) await sendChat(form, { media });
   }
 
+  async function saveMessageText(id) {
+    const m = roomMsgs.find(x => x.id === id);
+    if (!m?.text || needAccount() || inSavedChat()) return;
+    if (m.text.length > textLimit()) return chatLimitNotice(m.text.length);
+    const uid = me(), saved = savedChatId(uid), batch = F().writeBatch(ctx.db);
+    batch.set(ref('chats', saved), {
+      members: [uid], lastText: m.text.slice(0, 200), lastFrom: uid, lastAt: F().serverTimestamp(),
+      seen: { [uid]: F().serverTimestamp() },
+    }, { merge: true });
+    batch.set(F().doc(col('chats', saved, 'msgs')), { from: uid, text: m.text, createdAt: F().serverTimestamp() });
+    try { await batch.commit(); ctx.toast(T('Сохранено в Избранное')); } catch (e) { fail(e); }
+  }
+
   function resizeChatInput(input) {
     input.style.height = '';
     if (!input.value) {
@@ -3814,7 +3881,7 @@ export function setupSocial(ctx) {
       const label = sticker ? '[стикер]' : media?.kind === 'voice' ? '[голосовое]' : '[фото]';
       const last = { lastText: text.slice(0, 200) || T(label), lastFrom: me(), lastAt: F().serverTimestamp() };
       if (roomGroup) batch.update(ref('chats', roomId), { ...last, [`seen.${me()}`]: F().serverTimestamp() });
-      else batch.set(ref('chats', roomId), { members: [me(), roomPeer].sort(), ...last, seen: { [me()]: F().serverTimestamp() } }, { merge: true });
+      else batch.set(ref('chats', roomId), { members: inSavedChat() ? [me()] : [me(), roomPeer].sort(), ...last, seen: { [me()]: F().serverTimestamp() } }, { merge: true });
       const mRef = F().doc(col('chats', roomId, 'msgs'));
       const chunks = [];
       if (media) for (let i = 0; i < media.data.length; i += media.kind === 'voice' ? VOICE_PART : media.data.length) chunks.push(media.data.slice(i, i + (media.kind === 'voice' ? VOICE_PART : media.data.length)));
@@ -3833,7 +3900,7 @@ export function setupSocial(ctx) {
       }
       await batch.commit();
       if (sender !== me()) return;
-      ctx.push?.('chat', targetRoom); // уведомление собеседнику на телефон, даже если у него всё закрыто
+      if (targetRoom !== savedChatId(sender)) ctx.push?.('chat', targetRoom); // уведомление только собеседнику
       if (roomId === targetRoom && !stopMsgs) openRoomStream();
     } catch (e) {
       if (sender !== me()) return;
@@ -4511,6 +4578,7 @@ export function setupSocial(ctx) {
     if (name === 'u' && a) return { name: 'u', handle: a.toLowerCase(), tab: PROFILE_TABS.some(t => t[0] === b) ? b || '' : '', social: true };
     if (name === 'uid' && a) return { name: 'uid', uid: a, social: true };
     if (name === 'submit') return { name: 'submit', appId: a === 'drafts' || a === 'draft' ? '' : a || '', drafts: a === 'drafts', draft: a === 'draft' ? b || '' : '', social: true };
+    if (name === 'saved') return { name: 'chat', handle: '', saved: true, social: true };
     if (name === 'chat') return { name: 'chat', handle: (a || '').toLowerCase(), social: true };
     if (name === 'group' && a) return { name: 'chat', handle: '', group: a, task: b || '', social: true };
     // Чат с человеком без @имени (не выбрал имя или удалил профиль): по uid, иначе его не открыть и не отметить прочитанным.
@@ -4529,7 +4597,7 @@ export function setupSocial(ctx) {
     else if (r.name === 'u') renderProfile(r.handle, r.tab);
     else if (r.name === 'uid') renderUid(r.uid);
     else if (r.name === 'submit') renderSubmit(r.appId, r.drafts, r.draft);
-    else if (r.name === 'chat') renderChat(r.handle, r.group, r.peer, r.task);
+    else if (r.name === 'chat') renderChat(r.handle, r.group, r.saved ? me() : r.peer, r.task);
   }
 
   view.addEventListener('click', e => {
@@ -4602,6 +4670,7 @@ export function setupSocial(ctx) {
       const m = roomMsgs.find(x => x.id === d.sMsgCopy);
       navigator.clipboard?.writeText(m?.text || '').then(() => ctx.toast(T('Текст скопирован.')), () => ctx.toast(T('Не получилось скопировать.')));
     }
+    else if (d.sMsgSave) { closePick(); saveMessageText(d.sMsgSave); }
     else if (d.sMsgEdit) { closePick(); startMsgEdit(d.sMsgEdit); }
     else if (d.sMsgDel) { closePick(); deleteMsg(d.sMsgDel); }
     else if (d.sMsgCancel !== undefined) stopMsgEdit();
