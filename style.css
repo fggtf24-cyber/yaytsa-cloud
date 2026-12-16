@@ -1398,7 +1398,8 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
   .r-tasks-list input { position: static; width: 18px; height: 18px; opacity: 1; }
   .r-task-mark { display: none; }
 }
-.r-tasks-list li:has(input:checked) .r-task-open span { text-decoration: line-through; color: var(--sub); }
+.r-tasks-list li:has(input:checked) .r-task-open .r-task-text { text-decoration: line-through; color: var(--sub); }
+.r-task-done-by:not([hidden]) { display: block; color: var(--sub); font-size: 11px; line-height: 1.35; }
 .r-tasks-list li.r-task-leaving { animation: r-task-leave .45s ease forwards; }
 @keyframes r-task-leave { 60% { opacity: 1; } to { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .r-tasks-list li.r-task-leaving { animation: none; } .r-tasks-progress i, .r-proj { transition: none; } }

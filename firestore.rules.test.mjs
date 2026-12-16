@@ -118,10 +118,49 @@ await no('пустое сообщение', setDoc(doc(collection(alice, 'chats'
   });
 }
 
+// Избранное принадлежит только создателю и не использует настройки входящих ЛС.
+{
+  const path = 'saved~alice';
+  const chat = db => doc(db, 'chats', path);
+  const msg = (db, id) => doc(db, 'chats', path, 'msgs', id);
+  const header = (uid, members = [uid]) => ({ members, lastText: 'note', lastFrom: uid, lastAt: serverTimestamp(), seen: {} });
+  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'profiles', 'alice'), { dm: 'none' }));
+  await no('чужой не резервирует id Избранного группой', setDoc(chat(bob), { ...header('bob', ['bob', 'alice']), group: true, owner: 'bob', name: 'not saved' }));
+  await no('Избранное нельзя создать с чужим участником', setDoc(chat(alice), header('alice', ['alice', 'bob'])));
+  const batch = writeBatch(alice);
+  batch.set(chat(alice), header('alice'));
+  batch.set(msg(alice, 'note'), { from: 'alice', text: 'private', createdAt: serverTimestamp() });
+  await ok('владелец пишет себе даже с закрытыми ЛС', batch.commit());
+  await ok('владелец читает заметку', getDoc(msg(alice, 'note')));
+  await no('чужой не читает Избранное', getDoc(chat(bob)));
+  await no('чужой не читает сообщения Избранного', getDoc(msg(bob, 'note')));
+  await no('чужой не пишет в Избранное', setDoc(msg(bob, 'bad'), { from: 'bob', text: 'intrusion', createdAt: serverTimestamp() }));
+  await no('в Избранное нельзя добавить участника', updateDoc(chat(alice), { members: ['alice', 'bob'] }));
+  await ok('владелец редактирует сообщение', updateDoc(msg(alice, 'note'), { text: 'new', edited: serverTimestamp() }));
+  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'profiles', 'alice'), { dm: deleteField() }));
+}
+
 // Общий список задач не меняет переписку и закрыт от посторонних.
 const taskRef = (db, chat, id = 'task') => doc(db, 'chats', chat, 'tasks', id);
 const taskData = (from, text = 'Проверить чат') => ({ from, text, done: false, createdAt: serverTimestamp() });
 await ok('задача в существующем чате', setDoc(taskRef(alice, 'alice_bob'), taskData('alice')));
+{
+  const attrib = db => taskRef(db, 'alice_bob', 'attribution');
+  const rank = '000000000000010:attribution';
+  const done = who => ({ done: true, doneAt: serverTimestamp(), doneBy: who, doneByAt: serverTimestamp() });
+  await ok('создать задачу для проверки автора', setDoc(attrib(alice), taskData('alice')));
+  await no('нельзя завершить от лица другого участника', updateDoc(attrib(bob), done('alice')));
+  await no('посторонний не меняет порядок', updateDoc(attrib(admin), { rank }));
+  await no('неверный ключ порядка', updateDoc(attrib(bob), { rank: 'invalid' }));
+  await no('перестановка не меняет содержимое', updateDoc(attrib(bob), { rank, text: 'Другое' }));
+  await ok('участник меняет порядок', updateDoc(attrib(bob), { rank }));
+  await ok('записать своего автора выполнения', updateDoc(attrib(bob), done('bob')));
+  assert.equal((await getDoc(attrib(alice))).data().doneBy, 'bob');
+  await no('закрытую нельзя переставить', updateDoc(attrib(bob), { rank: '000000000000011:attribution' }));
+  await ok('повторное открытие очищает атрибуцию', updateDoc(attrib(alice), { done: false, doneAt: deleteField(), doneBy: deleteField(), doneByAt: deleteField() }));
+  assert.equal((await getDoc(attrib(alice))).data().doneBy, undefined);
+}
+
 {
   const project = db => doc(db, 'chats', 'alice_bob', 'projects', 'first');
   const data = { name: 'Сайт', from: 'alice', createdAt: serverTimestamp() };

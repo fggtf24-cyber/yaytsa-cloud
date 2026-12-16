@@ -2,6 +2,10 @@
 // {name} и другие метки в фигурных скобках подставляет функция T в app.js.
 export const EN = {
   'Задачи чата': 'Chat tasks',
+  'Избранное': 'Saved Messages',
+  'Сообщения видны только вам': 'Only you can see these messages',
+  'Сохранить текст в Избранное': 'Save text to Saved Messages',
+  'Сохранено в Избранное': 'Saved to Saved Messages',
   'Назад к переписке': 'Back to chat',
   'Новая задача': 'New task',
   'Добавить задачу': 'Add task',
@@ -12,6 +16,9 @@ export const EN = {
   'Название проекта': 'Project name',
   'Добавить в проект': 'Add to project',
   'Перенести в проект': 'Move to project',
+  'Переместить выше': 'Move up',
+  'Переместить ниже': 'Move down',
+  'Выполнил(а): {name}': 'Completed by: {name}',
   'Убрать из проекта': 'Remove from project',
   'Выберите проект': 'Choose a project',
   'Проект': 'Project',
