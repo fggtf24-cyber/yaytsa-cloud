@@ -73,7 +73,7 @@ assert.deepEqual(committed, [
   ['delete', 'chats/room/media/voice_1'],
   ['delete', 'chats/room/media/voice_2'],
   ['delete', 'chats/room/msgs/last'],
-  ['update', 'chats/room', { lastText: 'before' }],
+  ['update', 'chats/room', { lastText: 'Сообщение удалено' }],
 ]);
 assert.equal(messageSelection, null);
 assert.equal(confirmingMessageDelete, false);

@@ -533,7 +533,7 @@ export const EN = {
   '{count} участник': '{count} member',
   '{count} участника': '{count} members',
   '{count} участников': '{count} members',
-  '{online} в сети · {members}': '{online} online · {members}',
+  '{online} в сети {members}': '{online} online {members}',
   'печатает…': 'typing…',
   '{who} печатает…': '{who} is typing…',
   'Прочитано': 'Read',

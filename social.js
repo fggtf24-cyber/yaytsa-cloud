@@ -3709,6 +3709,21 @@ export function setupSocial(ctx) {
     state.stop = () => { taskRevision++; stopTasks(); stopProjects(); };
   }
 
+  // В уже открытом чате опираемся на фактическое сообщение, если превью хранит его текст,
+  // но lastFrom остался от удалённого сообщения. Для закрытых чатов дополнительных чтений нет.
+  const deletedChatPreview = text => text === 'Сообщение удалено' || text === 'Message deleted';
+
+  function chatPreview(chat, latest) {
+    const stored = chat.lastText || '';
+    const deleted = deletedChatPreview(stored);
+    const useLatest = latest?.from && (ms(latest.createdAt) >= ms(chat.lastAt)
+      || (latest.text && summary(latest) === stored) || deleted);
+    const text = useLatest ? summary(latest) : stored;
+    const from = useLatest ? latest.from : deleted ? '' : chat.lastFrom;
+    const label = text && from ? (from === me() ? T('Вы:') : shownName(from) + ':') : '';
+    return { text, label };
+  }
+
   function drawChatList() {
     const box = document.getElementById('chat-items');
     if (!box) return;
@@ -3735,12 +3750,13 @@ export function setupSocial(ctx) {
         </a>` : '';
     box.innerHTML = (savedLink + chats.filter(c => c.id !== savedChatId(me()) && (!chatUnreadOnly || unread(c)) && found(c)).map(c => {
       const peer = peerOf(c);
+      const preview = chatPreview(c, c.id === roomId ? roomMsgs.at(-1) : null);
       return `
         <a class="r-chat-item${c.id === roomId ? ' active' : ''}${unread(c) ? ' unread' : ''}${isMuted(c) ? ' muted' : ''}" href="${c.group ? `#group/${esc(c.id)}` : handle(peer) ? `#chat/${esc(handle(peer))}` : `#dm/${esc(peer)}`}">
           ${c.group ? groupAva(c, 40) : ava(peer, 40)}
           <span class="r-chat-text">
             <span class="r-chat-line"><b>${c.group ? esc(c.name) : nm(peer)}${isMuted(c) ? `<span class="r-chat-muted" title="${T('Без звука')}">${ICON.muted}</span>` : ''}</b><small>${ms(c.lastAt) ? ago(c.lastAt) : ''}</small></span>
-            <span class="r-chat-last">${c.lastFrom === me() ? `${T('Вы:')} ` : ''}${esc(c.lastText)}</span>
+            <span class="r-chat-last">${preview.label ? esc(preview.label) + ' ' : ''}${esc(preview.text)}</span>
           </span>
         </a>`;
     }).join('') + people) || `<p class="empty r-note">${T(chatQuery ? 'Ничего не нашлось.' : chatUnreadOnly ? 'Нет непрочитанных чатов.' : 'Переписок пока нет.')}</p>`;
@@ -3871,7 +3887,7 @@ export function setupSocial(ctx) {
       const total = roomGroup.members.length;
       const plural = ctx.lang === 'en' ? total === 1 ? 'one' : 'other' : groupMemberPlural.select(total);
       const members = T(plural === 'one' ? '{count} участник' : plural === 'few' ? '{count} участника' : '{count} участников', { count: total });
-      text = T('{online} в сети · {members}', { members, online });
+      text = T('{online} в сети {members}', { members, online });
     }
     if (box.textContent !== text) box.textContent = text;
     box.className = `r-room-status ${cls}`;
@@ -3899,7 +3915,15 @@ export function setupSocial(ctx) {
       F().query(col('chats', id, 'msgs'), F().orderBy('createdAt'), F().limitToLast(CHAT_WINDOW)),
       snap => {
         if (id !== roomId) return;
+        const before = roomMsgs.at(-1);
         roomMsgs = rows(snap);
+        const after = roomMsgs.at(-1);
+        if (before?.id !== after?.id || before?.from !== after?.from || before?.text !== after?.text) {
+          drawChatList();
+          if (after?.from && !people.has(after.from)) {
+            loadPeople([after.from]).then(() => { if (roomId === id) drawChatList(); });
+          }
+        }
         latestStart = snap.docs[0] || null;
         latestCount = snap.size;
         if (!historyWindow) drawMsgs();
@@ -4565,7 +4589,19 @@ export function setupSocial(ctx) {
         ${entries.length > shown ? `<button type="button" class="r-pill ghost" data-info-more>${T('Показать ещё')}</button>` : ''}`;
       loadVisibleThumbs();
     }
+    const isBackdrop = e => {
+      if (e.target !== dialog) return false;
+      const bounds = dialog.getBoundingClientRect();
+      return e.clientX < bounds.left || e.clientX >= bounds.right ||
+        e.clientY < bounds.top || e.clientY >= bounds.bottom;
+    };
+    let downOnBackdrop = false;
+    dialog.addEventListener('pointerdown', e => { downOnBackdrop = e.isPrimary && e.button === 0 && isBackdrop(e); });
+    dialog.addEventListener('pointercancel', () => { downOnBackdrop = false; });
     dialog.addEventListener('click', e => {
+      const dismiss = downOnBackdrop && isBackdrop(e);
+      downOnBackdrop = false;
+      if (dismiss) { dialog.close(); return; }
       const btn = e.target.closest('button');
       if (!belongs() || !btn) return;
       const { infoTab, infoMore, infoJump, infoImage } = btn.dataset;
@@ -5039,7 +5075,8 @@ export function setupSocial(ctx) {
         }
         // Не перетирать предпросмотр нового сообщения, пришедшего во время удаления.
         if (latest && removed.has(latest.id) && latest.from === chat.lastFrom && chat.lastAt?.isEqual(latest.createdAt)) {
-          tx.update(roomRef, { lastText: summary(previous) || T('Сообщение удалено') });
+          // lastFrom нельзя переписать на чужой UID: не приписываем чужой текст удалённому автору.
+          tx.update(roomRef, { lastText: previous?.from === latest.from ? summary(previous) : T('Сообщение удалено') });
         }
       });
       if (!stillHere()) return;

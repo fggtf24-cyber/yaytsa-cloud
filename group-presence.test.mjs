@@ -49,7 +49,7 @@ batch1.callback(docs([{ at: now - 1 }, { at: now, away: true }, { at: 1 }]));
 batch2.callback(docs([], true));
 assert(status.hidden); // ждать ответа сервера от всех частей
 batch2.callback(docs());
-assert.equal(status.textContent, '2 в сети · 50 участников');
+assert.equal(status.textContent, '2 в сети 50 участников');
 live.openRoomLive();
 assert.equal(subscriptions.length, 3); // перерисовка/новые сообщения не переподключают запросы
 
@@ -57,16 +57,16 @@ const typingChange = type => ({ docChanges: () => [{ type, doc: { id: 'u1', data
 typing.callback(typingChange('added'));
 assert.equal(status.textContent, 'u1 печатает…');
 typing.callback(typingChange('removed'));
-assert.equal(status.textContent, '2 в сети · 50 участников');
+assert.equal(status.textContent, '2 в сети 50 участников');
 now += 2 * beat;
 timer(); // истечение отметки без Firestore
-assert.equal(status.textContent, '1 в сети · 50 участников');
+assert.equal(status.textContent, '1 в сети 50 участников');
 typing.error(new Error('typing denied'));
-assert.equal(status.textContent, '1 в сети · 50 участников');
+assert.equal(status.textContent, '1 в сети 50 участников');
 assert(!batch1.stopped && !batch2.stopped);
 focused = false;
 events.blur();
-assert.equal(status.textContent, '0 в сети · 50 участников');
+assert.equal(status.textContent, '0 в сети 50 участников');
 
 document.hidden = true;
 events.visibilitychange();
@@ -84,7 +84,7 @@ vm.roomGroup = { id: 'g', members: ['me', 'else'] };
 live.watchGroupPresence();
 assert.equal(subscriptions.length, 6);
 subscriptions[5].callback(docs([{ at: now - 2 * beat }, { at: now, away: true }]));
-assert.equal(status.textContent, '0 в сети · 2 участника');
+assert.equal(status.textContent, '0 в сети 2 участника');
 route = {};
 live.watchGroupPresence();
 assert(subscriptions[5].stopped);
