@@ -2509,8 +2509,7 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
     line-height: 1.35;
     text-shadow: 0 1px 2px #e3fbff;
   }
-  .content:has(> [data-skin=town]) .r-phead-text .r-sub .r-dot { display: none; }
-  .content:has(> [data-skin=town]) .r-phead-text .r-dot + span { display: block; }
+  .content:has(> [data-skin=town]) .r-phead-text .r-sub > span { display: block; }
   .content:has(> .r-skin) .r-profile .r-phead-actions:has([data-gift]) {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 40px;
