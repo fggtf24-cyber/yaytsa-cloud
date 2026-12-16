@@ -5021,10 +5021,21 @@ export function setupSocial(ctx) {
       } else if (e.key === 'Escape') closeSuggest();
       return;
     }
-    // Enter отправляет сообщение в чате, Shift+Enter — новая строка.
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.matches('.r-chat-form textarea')) {
-      e.preventDefault();
-      e.target.form.requestSubmit();
+    // Enter отправляет сообщение; Shift+Enter, Ctrl+Enter и ⌘+Enter добавляют новую строку.
+    if (e.key === 'Enter' && e.target.matches('.r-chat-form textarea')) {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const field = e.target;
+        const { selectionStart: start, selectionEnd: end, maxLength } = field;
+        if (maxLength < 0 || field.value.length - (end - start) < maxLength) {
+          field.setRangeText('\n', start, end, 'end');
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      } else if (!e.shiftKey) {
+        e.preventDefault();
+        e.target.form.requestSubmit();
+      }
     }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('.r-composer textarea')) {
       e.preventDefault();
