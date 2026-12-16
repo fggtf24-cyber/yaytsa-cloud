@@ -619,6 +619,17 @@ a.r-stat:hover b { text-decoration: underline; }
 .r-room { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .r-room-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
 .r-room-back { display: none; }
+/* Поиск внутри переписки и возврат из контекста старого сообщения. */
+.r-room-tools { flex: none; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding: 6px 12px; }
+.r-room-tools .r-pill, .r-room-search .r-pill { min-height: 32px; }
+.r-room-search { flex: 0 1 auto; min-height: 0; max-height: min(40%, 320px); overflow: auto; padding: 0 12px 8px; border-bottom: 1px solid var(--rule); }
+.r-room-search input { width: 100%; padding: 7px 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; }
+.r-room-search-note { color: var(--sub); margin: 5px 0; font-size: 12px; }
+.r-room-search-results { display: grid; gap: 3px; margin-bottom: 5px; }
+.r-room-search-results button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; text-align: start; padding: 6px 9px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.r-room-search-results button:hover { background: var(--hover); }
+.r-room-search-results button span { grid-column: 1 / -1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.r-room-search-results button small { color: var(--sub); }
 .r-room-status { font-size: 12px; color: var(--sub); }
 .r-room-status.online { color: #3DBE6C; }
 .r-room-status.typing { color: var(--link); }
@@ -1130,7 +1141,10 @@ html.in-app::-webkit-scrollbar-corner, html.in-app *::-webkit-scrollbar-corner {
 
 /* Группы */
 .r-chat-top { align-items: center; }
-.r-chat-bugs { display: block; padding: 0 16px 10px; font-size: 13px; }
+.r-chat-list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 16px 10px; }
+.r-chat-unread-filter { max-width: 100%; }
+.r-chat-unread-filter[aria-pressed="true"], .r-chat-unread-filter[aria-pressed="true"]:hover { background: var(--pill-hover); color: var(--strong); }
+.r-chat-bugs { font-size: 13px; }
 .r-chat-bugs .rail-count:not([hidden]) { position: static; display: inline-block; margin-left: 4px; vertical-align: 1px; }
 .r-group-new { width: min(420px, 100%); margin: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .r-group-new h2 { font-size: 18px; font-weight: 800; }
@@ -2872,3 +2886,11 @@ html[data-ny=on][data-theme=light] .ny-badge {
   .ny-bulb { animation: none !important; opacity: .92 !important; }
   .ny-btn svg { transition: none !important; transform: none !important; }
 }
+
+/* Закреп внутри переписки: не скроллится вместе с сообщениями. */
+.r-room-pin { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.r-room-pin-jump { flex: 1; min-width: 0; border: 0; border-inline-start: 2px solid var(--accent); background: transparent; padding: 2px 8px; text-align: start; color: var(--text); }
+.r-room-pin-jump:hover { background: var(--hover); }
+.r-room-pin-jump b, .r-room-pin-jump span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.r-room-pin-jump b { color: var(--link); font-size: 12px; }
+.r-room-pin .r-iconbtn { flex: 0 0 auto; }

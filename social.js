@@ -202,6 +202,7 @@ export function chatTasksPanel(T, canAdd = true, commentLimit = CHAT_TEXT_LIMIT)
       </header>
       <div class="r-task-content">
         <h3 id="chat-task-name"></h3>
+        <button type="button" class="link linkbtn r-task-source" hidden>${T('К исходному сообщению')}</button>
         <div class="r-task-section">
           <div class="r-task-section-head">
             <h4>${T('Вложения')}</h4>
@@ -235,7 +236,7 @@ const compareTaskRank = (a, b) => {
 };
 const taskActor = task => task.done && task.doneBy && task.doneAt?.toMillis?.() === task.doneByAt?.toMillis?.() ? task.doneBy : null;
 
-export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, reorderTasks, renameProject, setProjectFinished, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid, commentLimit = () => CHAT_TEXT_LIMIT }) {
+export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, reorderTasks, renameProject, setProjectFinished, toggle, fail, subscribe, comment, editComment, deleteComment, attach, download, identify, uid, jumpToSource, commentLimit = () => CHAT_TEXT_LIMIT }) {
   const panel = chat.querySelector('.r-tasks');
   const opener = chat.querySelector('.r-tasks-toggle');
   const back = panel.querySelector('.r-tasks-back');
@@ -255,6 +256,7 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
   const detail = panel.querySelector('.r-task-detail');
   const detailBack = detail.querySelector('.r-task-back');
   const taskName = detail.querySelector('h3');
+  const sourceButton = detail.querySelector('.r-task-source');
   const content = detail.querySelector('.r-task-content');
   const files = detail.querySelector('.r-task-files');
   const comments = detail.querySelector('.r-task-comments');
@@ -528,6 +530,13 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
   const openDetail = (task, commentId) => {
     const session = active = { id: task.id };
     taskName.textContent = task.text;
+    if (sourceButton) {
+      sourceButton.hidden = !task.sourceMessageId || !jumpToSource;
+      sourceButton.onclick = sourceButton.hidden ? null : () => {
+        show(false);
+        jumpToSource(task.sourceMessageId);
+      };
+    }
     crumb.textContent = projectName(task.project || '');
     overview.hidden = true;
     detail.hidden = false;
@@ -1008,6 +1017,7 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
   return {
     paint,
     paintProjects,
+    projectOptions: () => projects.filter(p => !p.finished),
     openTask: (id, commentId) => { pending = { id, commentId }; show(true); draw(); },
     dispose: () => { disposedTasks = true; clearPendingOrder(); finishDrag(); dragEvents.abort(); dismissActions?.(); observer?.disconnect(); stopEntries?.(); active = null; },
   };
@@ -1039,8 +1049,17 @@ export function setupSocial(ctx) {
   let roomPeer = null;
   let roomGroup = null;        // открытая группа
   let chatQuery = '';          // поиск в списке чатов
+  let chatUnreadOnly = false;  // фильтр по уже загруженным чатам
   let chatPeople = [];         // люди по этому поиску, с кем ещё нет чата
   let roomMsgs = [];
+  let chatListReady = false, latestStart = null, latestCount = 0, pendingMsg = '', messageJump = null;
+  let historyWindow = null, roomSearch = null;
+  const visibleRoomMsgs = () => historyWindow || roomMsgs;
+  const MSG_ID = /^[A-Za-z0-9_-]{1,128}$/;
+  const ROOM_SEARCH_PAGE = 50;
+  const CHAT_WINDOW = 300;
+  // Включается после выкладки правил для двух новых операций записи.
+  const CHAT_MESSAGE_WRITES = false;
   let editingMsg = null;       // id своего сообщения, которое правим в строке ввода
   let thread = null;           // открытый пост: { post, comments, focus }
   let commentSort = 'best';
@@ -3066,6 +3085,17 @@ export function setupSocial(ctx) {
       <button class="btn primary">${T('Создать группу')}</button>
     </form>`;
 
+  const roomToolsHtml = () => `
+    <div class="r-room-tools">
+      <button type="button" class="r-pill ghost small" data-s-room-search aria-expanded="false" aria-controls="room-search">${T('Поиск в переписке')}</button>
+      <button type="button" class="r-pill ghost small" data-s-room-latest hidden>${T('К новым сообщениям')}</button>
+    </div>
+    <div class="r-room-search" id="room-search" hidden>
+      <input type="search" autocomplete="off" maxlength="160" placeholder="${T('Поиск в переписке')}" aria-label="${T('Поиск в переписке')}" data-room-search-query>
+      <p class="r-room-search-note" role="status"></p>
+      <div class="r-room-search-results"></div>
+      <button type="button" class="r-pill ghost small" data-s-room-search-more hidden>${T('Искать в предыдущих 50')}</button>
+    </div>`;
   const roomStatusTag = '<small class="r-room-status" data-room-status hidden></small>';
   const groupRoom = g => `
     <header class="r-room-head">
@@ -3086,6 +3116,8 @@ export function setupSocial(ctx) {
         </div>
       </details>
     </header>
+    <div class="r-room-pin" data-room-pin hidden></div>
+    ${roomToolsHtml()}
     <div class="r-msgs" id="chat-msgs" aria-live="polite"></div>
     ${chatForm()}`;
 
@@ -3204,6 +3236,7 @@ export function setupSocial(ctx) {
     stopChats?.();
     stopChats = null;
     chats = [];
+    chatListReady = false;
     if (!ctx.user) return;
     stopChats = F().onSnapshot(
       F().query(col('chats'), F().where('members', 'array-contains', me())),
@@ -3212,8 +3245,10 @@ export function setupSocial(ctx) {
         chats = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
           .sort((a, b) => (ms(b.lastAt) || Date.now()) - (ms(a.lastAt) || Date.now()));
         await loadPeople(chats.flatMap(c => [peerOf(c), c.lastFrom]).filter(Boolean)); // lastFrom — для имени в уведомлении из группы
+        chatListReady = true;
         ctx.drawInboxCount();
         if (ctx.route().name === 'chat') {
+          if (roomGroup) roomGroup = chats.find(c => c.id === roomGroup.id) || roomGroup;
           drawChatList();
           drawMuteBtn();
           drawMsgs(); // собеседник мог прочитать: обновятся галочки
@@ -3221,6 +3256,7 @@ export function setupSocial(ctx) {
           if (roomId && !stopMsgs && !snap.metadata.hasPendingWrites && chats.some(c => c.id === roomId)) openRoomStream();
           if (roomId && liveRoom !== roomId && !snap.metadata.hasPendingWrites && chats.some(c => c.id === roomId)) openRoomLive();
           if (!snap.metadata.hasPendingWrites || chats.some(c => c.id === roomId)) watchRoomTasks(chats.some(c => c.id === roomId));
+          rejectUnseenLink();
           markSeen();
         }
       },
@@ -3228,7 +3264,7 @@ export function setupSocial(ctx) {
     );
   }
 
-  async function renderChat(name, group = '', peerUid = '', task = '') {
+  async function renderChat(name, group = '', peerUid = '', task = '', message = '') {
     editingMsg = null;
     openTaskLink = /^[tc]\.[A-Za-z0-9_-]{1,128}$/.test(task) ? task : null;
     if (notReady()) return;
@@ -3248,7 +3284,7 @@ export function setupSocial(ctx) {
       try {
         const d = await F().getDoc(ref('chats', group));
         if (my !== seq) return;
-        if (d.data()?.group) nextGroup = { id: d.id, ...d.data() };
+        if (d.data()?.group && d.data().members?.includes(me())) nextGroup = { id: d.id, ...d.data() };
       } catch (e) { console.error(e); }
       if (!nextGroup) return note(T('Группа не найдена.'));
       await loadPeople(nextGroup.members);
@@ -3257,11 +3293,15 @@ export function setupSocial(ctx) {
     const nextRoom = nextGroup ? nextGroup.id : peer ? chatId(me(), peer) : null;
     const saved = nextRoom === savedChatId(me());
     if (nextRoom !== roomId) {
+      pinRead = null;
       closeRoomLive();
       stopMsgs?.();
       stopMsgs = null;
       roomMsgs = [];
     }
+    historyWindow = roomSearch = messageJump = null;
+    pendingMsg = MSG_ID.test(message) ? message : '';
+    if (roomId !== nextRoom) { latestStart = null; latestCount = 0; }
     roomId = nextRoom;
     roomPeer = peer;
     roomGroup = nextGroup;
@@ -3278,7 +3318,10 @@ export function setupSocial(ctx) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
             <input id="chat-search" type="search" autocomplete="off" aria-label="${T('Поиск по чатам и людям')}" placeholder="${T('Поиск по чатам и людям')}">
           </label>
-          <a class="link r-chat-bugs" href="#inbox">${T('Баги и идеи')} <b class="rail-count" hidden></b></a>
+          <div class="r-chat-list-tools">
+            <button type="button" class="r-pill ghost small r-chat-unread-filter" data-s-chat-unread aria-pressed="${chatUnreadOnly}" aria-controls="chat-items">${T('Непрочитанные')}</button>
+            <a class="link r-chat-bugs" href="#inbox">${T('Баги и идеи')} <b class="rail-count" hidden></b></a>
+          </div>
           <div id="chat-items"></div>
         </aside>
         <section class="r-room" aria-label="${T('Переписка')}">
@@ -3289,6 +3332,7 @@ export function setupSocial(ctx) {
               ${muteBtn()}
               ${chatTasksButton(T)}`}
             </header>
+            ${roomToolsHtml()}
             <div class="r-msgs" id="chat-msgs" aria-live="polite"></div>
             ${saved || allows(peer, 'dm') ? chatForm() : `<p class="r-composer-stub">${T('Этот человек не принимает сообщения от вас.')}</p>`}`
             : `<div class="r-room-empty"><p class="empty">${T('Выберите чат слева или откройте профиль человека и нажмите «Написать».')}</p></div>`}
@@ -3307,7 +3351,9 @@ export function setupSocial(ctx) {
       input.value = getDraft(`chat:${roomId}`) || '';
       input.dispatchEvent(new Event('input', { bubbles: true })); // подогнать высоту поля
     }
-    if (!task) input?.focus();
+    if (pendingMsg && roomId && stopMsgs && latestCount) openPendingMessage();
+    rejectUnseenLink();
+    if (!task && !message) input?.focus();
   }
 
   function closeRoomTasks() {
@@ -3350,7 +3396,16 @@ export function setupSocial(ctx) {
       }
       if (roomTasks?.id === id && me() === uid) watchRoomTasks(true);
     };
-    const { paint, paintProjects, openTask, dispose } = bindChatTasks(view.querySelector('.r-chat'), {
+    const addTask = async (text, project, sourceMessageId) => {
+      const task = F().doc(tasks);
+      await create(task, {
+        text, done: false, from: uid, createdAt: F().serverTimestamp(),
+        ...(project ? { project } : {}), ...(sourceMessageId ? { sourceMessageId } : {}),
+      });
+      notifyMembers('task', task.id, text);
+      return task.id;
+    };
+    const { paint, paintProjects, projectOptions, openTask, dispose } = bindChatTasks(view.querySelector('.r-chat'), {
       T, fail, uid, commentLimit: textLimit,
       identify: from => from === uid ? T('Вы') : shownName(from),
       subscribe: (taskId, draw) => {
@@ -3407,11 +3462,8 @@ export function setupSocial(ctx) {
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       },
-      add: async (text, project) => {
-        const task = F().doc(tasks);
-        await create(task, { text, done: false, from: uid, createdAt: F().serverTimestamp(), ...(project ? { project } : {}) });
-        notifyMembers('task', task.id, text);
-      },
+      add: addTask,
+      jumpToSource: id => gotoMsg(id),
       setProjectFinished: (project, finished) => F().updateDoc(ref('chats', id, 'projects', project), { finished }),
       renameProject: (project, name) => F().updateDoc(ref('chats', id, 'projects', project), { name }),
       moveTask: async (task, projectId, name) => {
@@ -3466,7 +3518,7 @@ export function setupSocial(ctx) {
         ? { done, doneAt: F().serverTimestamp(), doneBy: uid, doneByAt: F().serverTimestamp() }
         : { done, doneAt: F().deleteField(), doneBy: F().deleteField(), doneByAt: F().deleteField() }),
     });
-    roomTasks = { id, tasks, projects, paint, paintProjects, openTask, dispose, stop: null };
+    roomTasks = { id, tasks, projects, paint, paintProjects, projectOptions, addTask, openTask, dispose, stop: null };
     if (openTaskLink) {
       const link = openTaskLink;
       openTaskLink = null;
@@ -3526,7 +3578,7 @@ export function setupSocial(ctx) {
       return !chatQuery || `${c.group ? c.name : `${shownName(peer)} ${handle(peer)}`} ${c.lastText}`.toLowerCase().includes(chatQuery);
     };
     const known = new Set(chats.filter(c => !c.group).map(peerOf));
-    const people = chatPeople.filter(p => p.uid !== me() && !known.has(p.uid)).map(p => `
+    const people = (chatUnreadOnly ? [] : chatPeople).filter(p => p.uid !== me() && !known.has(p.uid)).map(p => `
       <a class="r-chat-item" href="#chat/${esc(p.name)}">
         ${ava(p.uid, 40)}
         <span class="r-chat-text">
@@ -3536,13 +3588,13 @@ export function setupSocial(ctx) {
       </a>`).join('');
     const saved = chats.find(c => c.id === savedChatId(me()));
     const savedName = T('Избранное');
-    const savedLink = !chatQuery || `${savedName} ${saved?.lastText || ''}`.toLowerCase().includes(chatQuery)
+    const savedLink = !chatUnreadOnly && (!chatQuery || `${savedName} ${saved?.lastText || ''}`.toLowerCase().includes(chatQuery))
       ? `<a class="r-chat-item${inSavedChat() ? ' active' : ''}" href="#saved">
           <span class="r-ava" style="--s:40px" aria-hidden="true">${ICON.egg}</span>
           <span class="r-chat-text"><span class="r-chat-line"><b>${savedName}</b></span>
             <span class="r-chat-last">${esc(saved?.lastText || T('Сообщения видны только вам'))}</span></span>
         </a>` : '';
-    box.innerHTML = (savedLink + chats.filter(c => c.id !== savedChatId(me()) && found(c)).map(c => {
+    box.innerHTML = (savedLink + chats.filter(c => c.id !== savedChatId(me()) && (!chatUnreadOnly || unread(c)) && found(c)).map(c => {
       const peer = peerOf(c);
       return `
         <a class="r-chat-item${c.id === roomId ? ' active' : ''}${unread(c) ? ' unread' : ''}${isMuted(c) ? ' muted' : ''}" href="${c.group ? `#group/${esc(c.id)}` : handle(peer) ? `#chat/${esc(handle(peer))}` : `#dm/${esc(peer)}`}">
@@ -3552,7 +3604,7 @@ export function setupSocial(ctx) {
             <span class="r-chat-last">${c.lastFrom === me() ? `${T('Вы:')} ` : ''}${esc(c.lastText)}</span>
           </span>
         </a>`;
-    }).join('') + people) || `<p class="empty r-note">${T(chatQuery ? 'Ничего не нашлось.' : 'Переписок пока нет.')}</p>`;
+    }).join('') + people) || `<p class="empty r-note">${T(chatQuery ? 'Ничего не нашлось.' : chatUnreadOnly ? 'Нет непрочитанных чатов.' : 'Переписок пока нет.')}</p>`;
   }
 
   let chatSearchSeq = 0;
@@ -3635,11 +3687,15 @@ export function setupSocial(ctx) {
   function openRoomStream() {
     const id = roomId;
     stopMsgs = F().onSnapshot(
-      F().query(col('chats', id, 'msgs'), F().orderBy('createdAt'), F().limitToLast(300)),
+      F().query(col('chats', id, 'msgs'), F().orderBy('createdAt'), F().limitToLast(CHAT_WINDOW)),
       snap => {
         if (id !== roomId) return;
         roomMsgs = rows(snap);
-        drawMsgs();
+        latestStart = snap.docs[0] || null;
+        latestCount = snap.size;
+        if (!historyWindow) drawMsgs();
+        if (roomSearch && !roomSearch.paged) drawRoomSearch();
+        openPendingMessage();
       },
       e => {
         console.error(e);
@@ -3765,7 +3821,58 @@ export function setupSocial(ctx) {
     }
   }
 
+  let pinRead = null;
+  let pinBusy = false;
+  function drawRoomPin() {
+    const bar = view.querySelector('[data-room-pin]');
+    if (!bar) return;
+    const id = roomGroup?.pin;
+    bar.hidden = !id;
+    if (!id) { pinRead = null; bar.replaceChildren(); return; }
+    const group = roomGroup.id;
+    const live = roomMsgs.find(m => m.id === id);
+    if (pinRead?.group !== group || pinRead.id !== id) {
+      pinRead = { group, id, message: null, pending: false, loaded: false };
+    }
+    if (live) {
+      pinRead.message = live;
+      // Если сообщение выпадет из окна, один раз обновим превью напрямую.
+      pinRead.loaded = false;
+    } else if (!pinRead.pending && !pinRead.loaded) {
+      const current = pinRead;
+      current.pending = true;
+      const finish = message => {
+        if (pinRead !== current || roomGroup?.id !== group || roomGroup.pin !== id) return;
+        current.message = message;
+        current.pending = false;
+        current.loaded = true;
+        drawRoomPin();
+      };
+      F().getDoc(ref('chats', group, 'msgs', id)).then(doc => finish(doc.exists() ? doc.data() : null), () => finish(null));
+    }
+    const message = live || pinRead.message;
+    const preview = message ? summary(message) : T(pinRead.pending ? 'Загрузка…' : 'Сообщение недоступно.');
+    const model = JSON.stringify([group, id, preview, roomGroup.owner === me(), pinBusy, ctx.lang]);
+    if (bar.dataset.model === model && bar.firstChild) return;
+    bar.dataset.model = model;
+    bar.innerHTML = `<button class="r-room-pin-jump" type="button" data-s-goto="${esc(id)}">
+      <b>${T('Закреплённое сообщение')}</b><span>${esc(preview)}</span>
+    </button>${roomGroup.owner === me() ? `<button class="r-iconbtn" type="button" data-s-msg-pin="${esc(id)}" aria-label="${T('Открепить сообщение')}" title="${T('Открепить сообщение')}" ${pinBusy ? 'disabled' : ''}>×</button>` : ''}`;
+  }
+  async function toggleRoomPin(id) {
+    const group = roomGroup;
+    const remove = group?.pin === id;
+    if (!CHAT_MESSAGE_WRITES || !group || group.owner !== me() || pinBusy || (!remove && !visibleRoomMsgs().some(m => m.id === id))) return;
+    pinBusy = true;
+    drawRoomPin();
+    try {
+      await F().updateDoc(ref('chats', group.id), { pin: remove ? F().deleteField() : id });
+    } catch (e) { fail(e); }
+    finally { pinBusy = false; drawRoomPin(); }
+  }
+
   function drawMsgs() {
+    drawRoomPin();
     const box = document.getElementById('chat-msgs');
     if (!box) return;
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -3777,7 +3884,7 @@ export function setupSocial(ctx) {
     let lastDay = '';
     const time = new Intl.DateTimeFormat(ctx.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' });
     const big = m => (m.text && !m.media && !m.sticker ? emojiOnly(m.text) : 0);
-    for (const m of roomMsgs) {
+    for (const m of visibleRoomMsgs()) {
       const t = ms(m.createdAt) || Date.now();
       const d = new Date(t).toDateString();
       if (d !== lastDay) {
@@ -3808,7 +3915,7 @@ export function setupSocial(ctx) {
       prev = m;
     }
     box.innerHTML = html || `<div class="r-room-hello">${roomGroup ? groupAva(roomGroup, 64) : ava(roomPeer, 64)}<b>${roomGroup ? esc(roomGroup.name) : nm(roomPeer)}</b><p class="empty">${T('Это начало вашей переписки.')}</p></div>`;
-    if (stick || !roomMsgs.length) box.scrollTop = box.scrollHeight;
+    if (!historyWindow && (stick || !roomMsgs.length)) box.scrollTop = box.scrollHeight;
   }
 
   /* ---------- Отложенные сообщения и посты (Prime) ---------- */
@@ -3942,7 +4049,7 @@ export function setupSocial(ctx) {
   // Меню сообщения, как в Telegram: правый клик (на телефоне — долгое нажатие). Сверху реакции, ниже действия.
   function openReactPicker(at, mid) {
     document.getElementById('react-pick')?.remove();
-    const m = roomMsgs.find(x => x.id === mid);
+    const m = visibleRoomMsgs().find(x => x.id === mid);
     if (!m) return;
     const mine = m.from === me();
     const item = (attr, icon, label, danger) => chatMenuItem(icon, T(label), `${attr}="${esc(mid)}"`, danger);
@@ -3959,7 +4066,10 @@ export function setupSocial(ctx) {
       </div>
       <div class="r-ctx">
         ${item('data-s-msg-reply', ICON.reply, 'Ответить')}
+        ${CHAT_MESSAGE_WRITES && roomGroup && roomGroup.owner === me() ? item('data-s-msg-pin', '📌', roomGroup.pin === mid ? 'Открепить сообщение' : 'Закрепить сообщение') : ''}
+        ${canCreateTaskFromMessage() ? item('data-s-msg-task', ICON.plus, 'Создать задачу из сообщения') : ''}
         ${m.text ? item('data-s-msg-copy', ICON.copy, 'Копировать текст') : ''}
+        ${item('data-s-msg-link', ICON.copy, 'Копировать ссылку на сообщение')}
         ${m.text && !inSavedChat() ? item('data-s-msg-save', ICON.bookmark, 'Сохранить текст в Избранное') : ''}
         ${mine && m.text ? item('data-s-msg-edit', ICON.edit, 'Изменить') : ''}
         ${mine || roomGroup?.owner === me() ? item('data-s-msg-del', ICON.trash, 'Удалить', true) : ''}
@@ -3968,10 +4078,61 @@ export function setupSocial(ctx) {
     placeChatMenu(pick, at);
   }
 
+  const canCreateTaskFromMessage = () => CHAT_MESSAGE_WRITES && roomTasks?.id === roomId
+    && !!view.querySelector('.r-tasks-form');
+  function createTaskFromMessage(mid) {
+    const m = visibleRoomMsgs().find(item => item.id === mid), state = roomTasks;
+    if (!m || !state || !canCreateTaskFromMessage() || view.querySelector('.r-msg-task-dialog')) return;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'r-crop r-ask r-msg-task-dialog';
+    dlg.setAttribute('aria-labelledby', 'msg-task-heading');
+    dlg.innerHTML = `
+      <form class="r-crop-box">
+        <h2 id="msg-task-heading">${T('Создать задачу из сообщения')}</h2>
+        <label class="field">${T('Название задачи')}<input name="title" maxlength="240" required autofocus></label>
+        <label class="field">${T('Проект')}<select name="project"></select></label>
+        <p class="empty" role="status" hidden></p>
+        <div class="r-crop-bar">
+          <button type="button" class="btn">${T('Отмена')}</button>
+          <button type="submit" class="btn primary">${T('Создать задачу')}</button>
+        </div>
+      </form>`;
+    const form = dlg.querySelector('form');
+    const { title, project } = form.elements;
+    title.value = Array.from(summary(m).replace(/\s+/g, ' ').trim()).slice(0, 120).join('');
+    project.add(new Option(T('Без проекта'), ''));
+    for (const p of state.projectOptions()) project.add(new Option(p.name, p.id));
+    const status = dlg.querySelector('[role=status]');
+    const cancel = dlg.querySelector('[type=button]');
+    const submit = dlg.querySelector('[type=submit]');
+    cancel.onclick = () => dlg.close();
+    dlg.addEventListener('cancel', e => { if (submit.disabled) e.preventDefault(); });
+    dlg.addEventListener('close', () => dlg.remove());
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const text = title.value.trim();
+      if (submit.disabled || !text || state !== roomTasks || roomId !== state.id) return;
+      submit.disabled = cancel.disabled = true;
+      status.hidden = true;
+      try {
+        const task = await state.addTask(text, project.value, mid);
+        dlg.close();
+        if (state === roomTasks) state.openTask(task);
+      } catch (error) {
+        console.error(error);
+        status.textContent = T('Не удалось создать задачу.');
+        status.hidden = false;
+        submit.disabled = cancel.disabled = false;
+      }
+    };
+    view.append(dlg);
+    dlg.showModal();
+  }
+
   // Ответ на сообщение: полоска над полем ввода, в сообщении — цитата с именем, по клику прокрутка к исходному.
   let replyTo = null;
   function startReply(mid) {
-    const m = roomMsgs.find(x => x.id === mid);
+    const m = visibleRoomMsgs().find(x => x.id === mid);
     const form = view.querySelector('.r-chat-form');
     if (!m || !form) return;
     if (editingMsg) stopMsgEdit();
@@ -3982,17 +4143,141 @@ export function setupSocial(ctx) {
   }
   function stopReply() { replyTo = null; view.querySelector('.r-reply-bar')?.remove(); }
   const replyQuote = m => (m.reply?.id ? `<button type="button" class="r-quote" data-s-goto="${esc(m.reply.id)}"><b>${esc(shownName(m.reply.from))}</b><span>${esc(String(m.reply.text || ''))}</span></button>` : '');
-  function gotoMsg(id) {
+  function flashMessage(id) {
     const el = document.getElementById(`msg-${id}`);
-    if (!el) return ctx.toast(T('Это сообщение уже не загружено.'));
-    el.scrollIntoView({ block: 'center' });
+    if (!el) return false;
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
     el.classList.add('flash');
-    setTimeout(() => el.classList.remove('flash'), 1200);
+    clearTimeout(el.flashTimer);
+    el.flashTimer = setTimeout(() => el.classList.remove('flash'), 1200);
+    return true;
+  }
+
+  function messageLink(id) {
+    if (!roomId || !MSG_ID.test(id)) return '';
+    const hash = inSavedChat() ? '#saved' : roomGroup ? `#group/${roomId}` : `#dm/${roomPeer}`;
+    return new URL(`${hash}/m.${id}`, location.origin + location.pathname).href;
+  }
+
+  function showLatestMessages(scroll = true) {
+    historyWindow = messageJump = null;
+    view.querySelector('[data-s-room-latest]').hidden = true;
+    drawMsgs();
+    if (scroll) {
+      const box = view.querySelector('#chat-msgs');
+      if (box) box.scrollTop = box.scrollHeight;
+    }
+  }
+
+  function rejectUnseenLink() {
+    if (!pendingMsg || !roomId || !chatListReady || chats.some(c => c.id === roomId)) return;
+    pendingMsg = '';
+    ctx.toast(T('Сообщение удалено или недоступно.'));
+  }
+
+  function openPendingMessage() {
+    if (!pendingMsg) return;
+    const id = pendingMsg;
+    pendingMsg = '';
+    gotoMsg(id);
+  }
+
+  async function gotoMsg(id) {
+    if (!MSG_ID.test(id) || !roomId || !ctx.user || !view.querySelector('#chat-msgs')) return;
+    const token = messageJump = { room: roomId, uid: me(), seq };
+    const stillHere = () => messageJump === token && roomId === token.room && me() === token.uid && seq === token.seq;
+    if (flashMessage(id)) { messageJump = null; return; }
+    if (roomMsgs.some(m => m.id === id)) { showLatestMessages(false); flashMessage(id); return; }
+    try {
+      const f = F(), msgs = col('chats', token.room, 'msgs');
+      const target = await f.getDoc(ref('chats', token.room, 'msgs', id));
+      if (!stillHere()) return;
+      if (!target.exists()) return ctx.toast(T('Сообщение удалено или недоступно.'));
+      const order = f.orderBy('createdAt');
+      const [before, after] = await Promise.all([
+        f.getDocs(f.query(msgs, order, f.endBefore(target), f.limitToLast(20))),
+        f.getDocs(f.query(msgs, order, f.startAfter(target), f.limit(20))),
+      ]);
+      if (!stillHere()) return;
+      const window = [...rows(before), { id, ...target.data() }, ...rows(after)];
+      await loadPeople(window.map(m => m.from));
+      if (!stillHere()) return;
+      historyWindow = window;
+      view.querySelector('[data-s-room-latest]').hidden = false;
+      drawMsgs();
+      flashMessage(id);
+    } catch (e) {
+      if (stillHere()) ctx.toast(T('Сообщение удалено или недоступно.'));
+      console.error(e);
+    } finally {
+      if (stillHere()) messageJump = null;
+    }
+  }
+
+  function toggleRoomSearch(open = !roomSearch) {
+    const box = view.querySelector('#room-search'), button = view.querySelector('[data-s-room-search]');
+    if (!box || !roomId) return;
+    roomSearch = open ? { room: roomId, q: '', cursor: null, paged: false, page: null, busy: false, error: false } : null;
+    button.setAttribute('aria-expanded', String(open));
+    box.hidden = !open;
+    if (open) {
+      const field = box.querySelector('input');
+      field.value = '';
+      drawRoomSearch();
+      field.focus();
+    } else button.focus();
+  }
+
+  function drawRoomSearch() {
+    const state = roomSearch, box = view.querySelector('#room-search');
+    if (!state || !box || state.room !== roomId) return;
+    const pool = state.page || roomMsgs;
+    const matches = state.q ? pool.filter(m => String(m.text || '').toLocaleLowerCase().includes(state.q)).reverse() : [];
+    const availability = state.paged ? !!state.cursor : latestCount === CHAT_WINDOW;
+    const hint = !state.q ? T('Введите текст. Сначала ищем среди недавних сообщений.')
+      : state.error ? T('Не удалось загрузить старые сообщения.')
+      : state.busy ? T('Ищем…')
+      : T(state.paged ? 'Совпадения в этой странице: {count}' : 'Совпадения в недавних: {count}', { count: matches.length });
+    box.querySelector('.r-room-search-note').textContent = hint;
+    box.querySelector('.r-room-search-results').innerHTML = matches.map(m => {
+      const match = String(m.text).toLocaleLowerCase().indexOf(state.q);
+      const start = Math.max(0, match - 28), end = match + Math.max(80, state.q.length);
+      const excerpt = (start ? '…' : '') + m.text.slice(start, end) + (end < m.text.length ? '…' : '');
+      return `<button type="button" data-s-room-result="${esc(m.id)}">
+        <b>${esc(shownName(m.from))}</b><small>${esc(day(m.createdAt))}</small><span>${esc(excerpt)}</span>
+      </button>`;
+    }).join('');
+    const more = box.querySelector('[data-s-room-search-more]');
+    more.hidden = !state.q || !availability;
+    more.disabled = state.busy;
+  }
+
+  async function searchOlderRoom() {
+    const state = roomSearch;
+    const cursor = state?.paged ? state.cursor : latestStart;
+    if (!state?.q || !cursor || state.busy || state.room !== roomId) return;
+    state.busy = true; state.error = false;
+    drawRoomSearch();
+    try {
+      const f = F();
+      const page = await f.getDocs(f.query(col('chats', state.room, 'msgs'), f.orderBy('createdAt'), f.endBefore(cursor), f.limitToLast(ROOM_SEARCH_PAGE)));
+      if (roomSearch !== state || roomId !== state.room) return;
+      state.page = rows(page);
+      state.cursor = page.size === ROOM_SEARCH_PAGE ? page.docs[0] : null;
+      state.paged = true;
+      const matches = state.page.filter(m => String(m.text || '').toLocaleLowerCase().includes(state.q));
+      await loadPeople(matches.map(m => m.from));
+    } catch (e) {
+      console.error(e);
+      state.error = true;
+    } finally {
+      if (roomSearch === state) { state.busy = false; drawRoomSearch(); }
+    }
   }
 
   async function react(mid, v) {
     document.getElementById('react-pick')?.remove();
-    const m = roomMsgs.find(x => x.id === mid);
+    const m = visibleRoomMsgs().find(x => x.id === mid);
     if (!m || needAccount()) return;
     if (stickerSrc(v) && !isPrem()) return upsell(T('Реакции стикерами-яйцами — только с Prime.'));
     const same = m.reactions?.[me()] === v;
@@ -4044,7 +4329,7 @@ export function setupSocial(ctx) {
   }
 
   async function saveMessageText(id) {
-    const m = roomMsgs.find(x => x.id === id);
+    const m = visibleRoomMsgs().find(x => x.id === id);
     if (!m?.text || needAccount() || inSavedChat()) return;
     if (m.text.length > textLimit()) return chatLimitNotice(m.text.length);
     const uid = me(), saved = savedChatId(uid), batch = F().writeBatch(ctx.db);
@@ -4119,7 +4404,7 @@ export function setupSocial(ctx) {
 
   // Правка своего сообщения — в строке ввода, как в Telegram: так сохраняются переносы строк.
   function startMsgEdit(id) {
-    const m = roomMsgs.find(x => x.id === id);
+    const m = visibleRoomMsgs().find(x => x.id === id);
     const form = view.querySelector('.r-chat-form');
     if (!m || !form) return;
     stopReply();
@@ -4141,12 +4426,12 @@ export function setupSocial(ctx) {
   }
 
   // Строка в списке чатов, если правят или удаляют последнее сообщение.
-  const summary = m => (m ? m.text.slice(0, 200) || T(m.sticker ? '[стикер]' : m.media === 'voice' ? '[голосовое]' : '[фото]') : '');
+  const summary = m => (m ? (m.text || '').slice(0, 200) || T(m.sticker ? '[стикер]' : m.media === 'voice' ? '[голосовое]' : '[фото]') : '');
 
   async function saveMsgEdit(form) {
     const id = editingMsg;
     const text = form.elements.text.value.trim();
-    const m = roomMsgs.find(x => x.id === id);
+    const m = visibleRoomMsgs().find(x => x.id === id);
     if (!m || !text) return;
     if (text === m.text) return stopMsgEdit();
     if (text.length > textLimit()) return chatLimitNotice(text.length);
@@ -4155,12 +4440,13 @@ export function setupSocial(ctx) {
       batch.update(ref('chats', roomId, 'msgs', id), { text, edited: F().serverTimestamp() });
       if (roomMsgs.at(-1)?.id === id) batch.update(ref('chats', roomId), { lastText: text.slice(0, 200) });
       await batch.commit();
-      stopMsgEdit();
+      if (historyWindow?.includes(m)) { m.text = text; m.edited = true; drawMsgs(); }
+      if (editingMsg === id) stopMsgEdit();
     } catch (e) { fail(e); }
   }
 
   async function deleteMsg(id) {
-    const m = roomMsgs.find(x => x.id === id);
+    const m = visibleRoomMsgs().find(x => x.id === id);
     if (!m || !await askDialog(T, { title: T('Удалить сообщение?'), text: T('Оно пропадёт у всех участников чата.'), ok: 'Удалить', danger: true })) return;
     try {
       const batch = F().writeBatch(ctx.db);
@@ -4169,6 +4455,7 @@ export function setupSocial(ctx) {
       if (m.media) for (let i = 0; i < (m.parts || 1); i++) batch.delete(ref('chats', roomId, 'media', i ? `${id}_${i}` : id));
       if (roomMsgs.at(-1)?.id === id) batch.update(ref('chats', roomId), { lastText: summary(roomMsgs.at(-2)) || T('Сообщение удалено') });
       await batch.commit();
+      if (historyWindow?.includes(m)) { historyWindow = historyWindow.filter(x => x.id !== id); drawMsgs(); }
       if (editingMsg === id) stopMsgEdit();
     } catch (e) { fail(e); }
   }
@@ -4775,21 +5062,23 @@ export function setupSocial(ctx) {
   /* ---------- Маршруты и события ---------- */
 
   function route([name, a, b]) {
+    const part = name === 'saved' ? a : b;
+    const message = part?.startsWith('m.') && MSG_ID.test(part.slice(2)) ? part.slice(2) : '';
     if (name === 'feed') return { name: 'feed', sort: SORTS.some(s => s[0] === a) ? a : 'hot', social: true };
     if (name === 'post' && a) return { name: 'post', id: a, focus: b || '', social: true };
     if (name === 'u' && a) return { name: 'u', handle: a.toLowerCase(), tab: PROFILE_TABS.some(t => t[0] === b) ? b || '' : '', social: true };
     if (name === 'uid' && a) return { name: 'uid', uid: a, social: true };
     if (name === 'submit') return { name: 'submit', appId: a === 'drafts' || a === 'draft' ? '' : a || '', drafts: a === 'drafts', draft: a === 'draft' ? b || '' : '', social: true };
-    if (name === 'saved') return { name: 'chat', handle: '', saved: true, social: true };
-    if (name === 'chat') return { name: 'chat', handle: (a || '').toLowerCase(), social: true };
-    if (name === 'group' && a) return { name: 'chat', handle: '', group: a, task: b || '', social: true };
+    if (name === 'saved') return { name: 'chat', handle: '', saved: true, message, social: true };
+    if (name === 'chat') return { name: 'chat', handle: (a || '').toLowerCase(), message, social: true };
+    if (name === 'group' && a) return { name: 'chat', handle: '', group: a, task: message ? '' : b || '', message, social: true };
     // Чат с человеком без @имени (не выбрал имя или удалил профиль): по uid, иначе его не открыть и не отметить прочитанным.
-    if (name === 'dm' && a) return { name: 'chat', handle: '', peer: a, task: b || '', social: true };
+    if (name === 'dm' && a) return { name: 'chat', handle: '', peer: a, task: message ? '' : b || '', message, social: true };
     return null;
   }
 
   function render(r) {
-    if (r.name !== 'chat') { stopMsgs?.(); stopMsgs = null; roomId = null; closeRoomTasks(); }
+    if (r.name !== 'chat') { stopMsgs?.(); stopMsgs = null; roomId = null; roomMsgs = []; historyWindow = roomSearch = messageJump = null; pendingMsg = ''; closeRoomTasks(); }
     finishRecording(false);
     playing?.audio.pause();
     playing = null;
@@ -4799,7 +5088,7 @@ export function setupSocial(ctx) {
     else if (r.name === 'u') renderProfile(r.handle, r.tab);
     else if (r.name === 'uid') renderUid(r.uid);
     else if (r.name === 'submit') renderSubmit(r.appId, r.drafts, r.draft);
-    else if (r.name === 'chat') renderChat(r.handle, r.group, r.saved ? me() : r.peer, r.task);
+    else if (r.name === 'chat') renderChat(r.handle, r.group, r.saved ? me() : r.peer, r.task, r.message);
   }
 
   view.addEventListener('click', e => {
@@ -4858,6 +5147,11 @@ export function setupSocial(ctx) {
     else if (d.sMod) { t.closest('details')?.removeAttribute('open'); toggleMod(d.sMod); }
     else if (d.sPset) setPremiumLook(d.sPset, d.v);
     else if (d.sPrem) { t.closest('details')?.removeAttribute('open'); premiumChooser(d.sPrem); }
+    else if (d.sChatUnread !== undefined) {
+      chatUnreadOnly = !chatUnreadOnly;
+      t.setAttribute('aria-pressed', String(chatUnreadOnly));
+      drawChatList();
+    }
     else if (d.sLater !== undefined) scheduleChat(t.closest('form'));
     else if (d.sLaterPost !== undefined) schedulePost(t.closest('form'));
     else if (d.sUnschedule) F().deleteDoc(ref('scheduled', d.sUnschedule)).then(() => ctx.toast(T('Отменено.'))).catch(fail);
@@ -4865,13 +5159,24 @@ export function setupSocial(ctx) {
     else if (d.sReactPick) react(d.mid, d.sReactPick);
     else if (d.sReactMore !== undefined) { const eggs = t.closest('.r-react-bar').querySelector('.r-react-eggs'); eggs.hidden = !eggs.hidden; }
     else if (d.sMsgReply) { closePick(); startReply(d.sMsgReply); }
+    else if (d.sMsgPin) { closePick(); toggleRoomPin(d.sMsgPin); }
     else if (d.sReplyCancel !== undefined) stopReply();
     else if (d.sGoto) gotoMsg(d.sGoto);
+    else if (d.sRoomSearch !== undefined) toggleRoomSearch();
+    else if (d.sRoomSearchMore !== undefined) searchOlderRoom();
+    else if (d.sRoomResult) { toggleRoomSearch(false); gotoMsg(d.sRoomResult); }
+    else if (d.sRoomLatest !== undefined) showLatestMessages();
+    else if (d.sMsgLink) {
+      closePick();
+      const link = messageLink(d.sMsgLink);
+      if (link) navigator.clipboard?.writeText(link).then(() => ctx.toast(T('Ссылка скопирована.')), () => ctx.toast(T('Не получилось скопировать.')));
+    }
     else if (d.sMsgCopy) {
       closePick();
-      const m = roomMsgs.find(x => x.id === d.sMsgCopy);
+      const m = visibleRoomMsgs().find(x => x.id === d.sMsgCopy);
       navigator.clipboard?.writeText(m?.text || '').then(() => ctx.toast(T('Текст скопирован.')), () => ctx.toast(T('Не получилось скопировать.')));
     }
+    else if (d.sMsgTask) { closePick(); createTaskFromMessage(d.sMsgTask); }
     else if (d.sMsgSave) { closePick(); saveMessageText(d.sMsgSave); }
     else if (d.sMsgEdit) { closePick(); startMsgEdit(d.sMsgEdit); }
     else if (d.sMsgDel) { closePick(); deleteMsg(d.sMsgDel); }
@@ -4978,6 +5283,10 @@ export function setupSocial(ctx) {
     if (e.target.matches('.r-submit [name=title]')) view.querySelector('.r-counter').textContent = `${e.target.value.length}/300`;
     if (e.target.matches('[data-suggest]')) updateSuggest(e.target);
     if (e.target.id === 'chat-search') searchChats(e.target.value);
+    if (roomSearch && e.target.matches('[data-room-search-query]')) {
+      roomSearch = { room: roomId, q: e.target.value.trim().toLocaleLowerCase(), cursor: null, paged: false, page: null, busy: false, error: false };
+      drawRoomSearch();
+    }
     if (e.target.matches('[name=net]')) e.target.closest('.net-row').querySelector('img').src = netIcon(e.target.value.trim());
     if (e.target.closest('.r-submit')) { syncUpdateCheck(e.target.closest('form')); savePostDraft(e.target.closest('form')); }
     if (e.target.matches('.r-chat-form textarea') && roomId && !editingMsg) {
@@ -5009,6 +5318,11 @@ export function setupSocial(ctx) {
   });
 
   view.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && roomSearch && e.target.closest('#room-search')) {
+      e.preventDefault();
+      toggleRoomSearch(false);
+      return;
+    }
     if (suggest && e.target === suggest.input) {
       const n = suggest.items.length;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
