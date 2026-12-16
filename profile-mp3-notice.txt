@@ -1,0 +1,20 @@
+Profile MP3 compression uses the unmodified @breezystack/lamejs 1.2.7 ESM bundle.
+Upstream source: https://github.com/shijinyu/lamejs
+Exact published package: https://registry.npmjs.org/@breezystack/lamejs/-/lamejs-1.2.7.tgz
+LAME: https://lame.sourceforge.io/
+License: GNU Lesser General Public License, version 3. https://www.gnu.org/licenses/lgpl-3.0.html
+The encoder is isolated in a separate replaceable ES module loaded only by the compression worker.
+
+Upstream LICENSE notice:
+Can I use LAME in my commercial program?  
+
+Yes, you can, under the restrictions of the LGPL.  The easiest
+way to do this is to:
+
+1. Link to LAME as separate jar (lame.min.js or lame.all.js)
+
+2. Fully acknowledge that you are using LAME, and give a link
+   to our web site, lame.sourceforge.net
+
+3. If you make modifications to LAME, you *must* release these
+   these modifications back to the LAME project, under the LGPL.

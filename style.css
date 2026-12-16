@@ -562,6 +562,34 @@ button.r-sort { border: 0; background: none; font: inherit; cursor: pointer; }
 
 /* Профиль */
 .r-profile { display: flex; flex-direction: column; gap: 14px; }
+.r-profile-song {
+  margin: 0 2px; padding: 12px; min-width: 0; border: 1px solid var(--edge);
+  border-radius: 16px; background: linear-gradient(120deg, color-mix(in srgb, var(--link) 14%, var(--panel)), var(--panel) 70%);
+  color: var(--text);
+}
+.r-profile-song-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 11px; align-items: center; }
+.r-profile-record {
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #fff;
+  background: repeating-radial-gradient(circle,#433866 0 3px,#342c50 4px 5px);
+  box-shadow: inset 0 0 0 1px #fff3, 0 2px 6px #0002;
+}
+.r-profile-song-label { min-width: 0; display: grid; gap: 2px; }
+.r-profile-song-label small { color: var(--sub); font-size: 11px; }
+.r-profile-song-label b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-profile-song-play { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 0; background: var(--link); color: var(--bg); cursor: pointer; }
+.r-profile-song-play:disabled { opacity: .55; cursor: wait; }
+.r-profile-song-tools { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; margin-top: 9px; }
+.r-profile-song-tools label { cursor: pointer; }
+.r-profile-song-tools label:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.r-profile-song-tools .linkbtn { align-self: center; }
+.r-profile-song-tools small { color: var(--sub); }
+[data-profile-song-audio] { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; margin-top: 9px; color: var(--sub); }
+.r-song-timeline { display: flex; align-items: center; gap: 8px; flex: 1 1 170px; min-width: 0; }
+.r-song-timeline time { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; }
+.r-song-volume { display: flex; flex: 0 1 90px; align-items: center; gap: 7px; }
+.r-song-timeline input, .r-song-volume input { flex: 1; width: 100%; min-width: 0; margin: 0; accent-color: var(--link); cursor: pointer; }
+.perk-stage .r-profile-song { width: min(100%, 340px); }
+
 .r-phead { display: flex; align-items: center; gap: 16px; }
 .r-pava { position: relative; flex: none; }
 .r-pava .r-ava { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px #FF4F7A; }

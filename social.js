@@ -1,3 +1,4 @@
+import { SONG_MAX, SONG_UPLOAD_MAX, SONG_CHUNK, SONG_SLOTS, songPartCount, songTitle, mp3Header, validSong } from './profile-song.js?v=1';
 // Соцчасть: профили с @именем, посты с ветками комментариев, голоса, подписки, личные чаты.
 // Сервера нет: всё пишет браузер, а честность записей проверяют правила в firestore.rules.
 import { openImage as viewImages } from './viewer.js?v=2';
@@ -2758,12 +2759,210 @@ export function setupSocial(ctx) {
 
   const PROFILE_TABS = [['', 'Обзор'], ['posts', 'Посты'], ['comments', 'Комментарии'], ['followers', 'Подписчики'], ['following', 'Подписки']];
 
+  let profileSongPlayer = null, profileSongSaving = false;
+  const songOpIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/></svg>';
+  const songChunk = (uid, part) => ref('profileTracks', uid, 'chunks', String(part));
+  const stopProfileSong = () => {
+    const current = profileSongPlayer;
+    profileSongPlayer = null;
+    if (!current) return;
+    current.audio?.pause();
+    if (current.url) URL.revokeObjectURL(current.url);
+    current.context?.close().catch(() => {});
+
+  };
+  function profileSongCard(p, uid) {
+    const own = uid === me(), prime = !!premOf(uid), song = validSong(p.song) ? p.song : null;
+    if ((!prime || !song) && !(own && (prime || song))) return '';
+    return `
+      <section class="r-profile-song" aria-label="${T('Песня профиля')}" data-profile-song-card>
+        <div class="r-profile-song-top">
+          <span class="r-profile-record">${songOpIcon}</span>
+          <div class="r-profile-song-label"><small>${T('Песня профиля')}</small>
+            <b>${song ? esc(song.title) : T('Добавить песню')}</b></div>
+          ${prime && song ? `<button type="button" class="r-profile-song-play" data-s-song-play aria-label="${T('Слушать песню')}">${ICON.play}</button>` : ''}
+        </div>
+        <div data-profile-song-audio hidden></div>
+        ${own ? `<div class="r-profile-song-tools">
+          ${prime ? `<label class="r-pill ghost small">${T(song ? 'Заменить MP3' : 'Загрузить MP3')}<input class="sr" type="file" accept=".mp3,audio/mpeg" data-s-song-file></label>` : ''}
+          ${song ? `<button type="button" class="link linkbtn" data-s-song-remove>${T('Удалить песню')}</button>` : ''}
+          ${prime ? `<small>${T('MP3 до 15 МБ. Файлы больше 5 МБ сжимаются перед загрузкой.')}</small>` : ''}
+        </div>` : ''}
+      </section>`;
+  }
+
+  async function saveProfileSong(file) {
+    const uid = me();
+    if (!file || profileSongSaving || !pub || !premOf(uid)) return;
+    const title = songTitle(file.name);
+    if (!title || !/\.mp3$/i.test(file.name) || !file.size || file.size > SONG_UPLOAD_MAX
+        || !mp3Header(new Uint8Array(await file.slice(0, 3).arrayBuffer().catch(() => new ArrayBuffer(0))))) {
+      return ctx.toast(T('Выберите MP3 не больше 15 МБ.'));
+    }
+    if (profileSongSaving || me() !== uid) return;
+    profileSongSaving = true;
+    try {
+      let track = file;
+      if (file.size > SONG_MAX) {
+        ctx.toast(T('Сжимаем MP3 на устройстве…'));
+        try {
+          const { compressProfileSong } = await import('./profile-song-compress.js?v=1');
+          track = await compressProfileSong(file);
+        } catch {
+          return ctx.toast(T('Не получилось сжать MP3. Попробуйте файл до 5 МБ или песню короче 12 минут.'));
+        }
+      }
+      if (me() !== uid) return;
+      const f = F(), batch = f.writeBatch(ctx.db);
+      const song = { title, version: crypto.randomUUID().replaceAll('-', ''), bytes: track.size, parts: songPartCount(track.size) };
+      for (let i = 0; i < SONG_SLOTS; i++) {
+        const part = songChunk(uid, i);
+        if (i < song.parts) {
+          const bytes = await track.slice(i * SONG_CHUNK, (i + 1) * SONG_CHUNK).arrayBuffer();
+          batch.set(part, { version: song.version, data: f.Bytes.fromUint8Array(new Uint8Array(bytes)) });
+        } else batch.delete(part);
+      }
+      if (me() !== uid) return;
+      batch.update(ref('profiles', uid), { song });
+      await batch.commit();
+      if (me() !== uid) return;
+      stopProfileSong();
+      pub = { ...pub, song }; remember(uid, pub);
+      if (ctx.route().name === 'u' && shownProfile === uid) ctx.render();
+      ctx.toast(T('Песня добавлена в профиль.'));
+    } catch (e) { fail(e); } finally { profileSongSaving = false; }
+  }
+
+  async function removeProfileSong() {
+    const uid = me();
+    if (!uid || profileSongSaving || !validSong(people.get(uid)?.song)) return;
+    if (!await askDialog(T, { title: T('Удалить песню из профиля?'), ok: 'Удалить', danger: true })) return;
+    if (me() !== uid || profileSongSaving) return;
+    profileSongSaving = true;
+    try {
+      const f = F(), batch = f.writeBatch(ctx.db);
+      batch.update(ref('profiles', uid), { song: f.deleteField() });
+      for (let i = 0; i < SONG_SLOTS; i++) batch.delete(songChunk(uid, i));
+      await batch.commit();
+      if (me() !== uid) return;
+      stopProfileSong();
+      pub = { ...pub }; delete pub.song; remember(uid, pub);
+      if (ctx.route().name === 'u' && shownProfile === uid) ctx.render();
+    } catch (e) { fail(e); } finally { profileSongSaving = false; }
+  }
+
+  const songVolumeKey = 'yc:profile-song-volume';
+  function rememberedSongVolume() {
+    try {
+      const v = localStorage.getItem(songVolumeKey);
+      if (v !== null && Number.isFinite(+v)) return Math.max(0, Math.min(1, +v));
+    } catch {}
+    return .65;
+  }
+
+  function wireSongControls(slot, button, current) {
+    const { audio } = current;
+    slot.innerHTML = `
+      <div class="r-song-timeline">
+        <time data-song-position>0:00</time>
+        <input type="range" min="0" max="0" value="0" step="0.1" data-song-seek aria-label="${T('Позиция воспроизведения')}" disabled>
+        <time data-song-duration>0:00</time>
+      </div>
+      <label class="r-song-volume">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg>
+        <span class="sr">${T('Громкость')}</span>
+        <input type="range" min="0" max="100" step="1" value="${Math.round(rememberedSongVolume() * 100)}" data-song-volume>
+      </label>`;
+    slot.append(audio);
+    const seek = slot.querySelector('[data-song-seek]'), volume = slot.querySelector('[data-song-volume]');
+    const position = slot.querySelector('[data-song-position]'), duration = slot.querySelector('[data-song-duration]');
+    const applyVolume = () => {
+      const v = +volume.value / 100;
+      if (current.gain) current.gain.gain.value = v;
+      else audio.volume = v;
+      volume.setAttribute('aria-valuetext', volume.value + '%');
+    };
+    volume.addEventListener('input', applyVolume);
+    volume.addEventListener('change', () => { try { localStorage.setItem(songVolumeKey, String(+volume.value / 100)); } catch {} });
+    applyVolume();
+    seek.addEventListener('input', () => {
+      if (Number.isFinite(audio.duration)) audio.currentTime = +seek.value;
+    });
+    const sync = () => {
+      const total = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+      const elapsed = Math.min(total, audio.currentTime || 0);
+      seek.disabled = !total;
+      seek.max = String(total);
+      if (document.activeElement !== seek || !seek.matches(':active')) seek.value = String(elapsed);
+      position.textContent = clock(elapsed);
+      duration.textContent = clock(total);
+      seek.setAttribute('aria-valuetext', `${clock(elapsed)} / ${clock(total)}`);
+      button.innerHTML = audio.paused ? ICON.play : ICON.pause;
+      button.setAttribute('aria-label', T(audio.paused ? 'Слушать песню' : 'Пауза'));
+    };
+    for (const event of ['loadedmetadata', 'durationchange', 'timeupdate', 'play', 'pause', 'ended']) audio.addEventListener(event, sync);
+    sync();
+    slot.hidden = false;
+  }
+
+  async function playProfileSong(button) {
+    const uid = shownProfile, p = people.get(uid), song = p?.song;
+    const card = button.closest('[data-profile-song-card]'), slot = card?.querySelector('[data-profile-song-audio]');
+    if (!slot || !validSong(song) || !premOf(uid)) return;
+    if (profileSongPlayer?.slot === slot && profileSongPlayer.audio) {
+      const a = profileSongPlayer.audio;
+      if (a.paused) {
+        profileSongPlayer.context?.resume().catch(() => {});
+        a.play().catch(() => ctx.toast(T('Не получилось воспроизвести песню.')));
+      } else a.pause();
+      return;
+    }
+    if (button.disabled) return;
+    stopProfileSong();
+    const current = profileSongPlayer = { slot, audio: null, url: '' };
+    const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    try {
+      current.context = AudioCtx ? new AudioCtx() : null;
+      current.context?.resume().catch(() => {}); // Request unlock inside the user's tap.
+    } catch {}
+
+    button.disabled = true;
+    try {
+      const docs = await Promise.all(Array.from({ length: song.parts }, (_, i) => F().getDoc(songChunk(uid, i))));
+      if (profileSongPlayer !== current || !slot.isConnected || shownProfile !== uid) return;
+      const parts = docs.map(d => {
+        const row = d.data();
+        if (row?.version !== song.version || !row.data?.toUint8Array) throw Error('track changed');
+        return row.data.toUint8Array();
+      });
+      if (parts.reduce((n, bytes) => n + bytes.length, 0) !== song.bytes) throw Error('track incomplete');
+      current.url = URL.createObjectURL(new Blob(parts, { type: 'audio/mpeg' }));
+      const audio = current.audio = document.createElement('audio');
+      audio.hidden = true; audio.preload = 'metadata'; audio.src = current.url;
+      audio.setAttribute('aria-label', song.title);
+      if (current.context) {
+        try {
+          const gain = current.context.createGain();
+          gain.connect(current.context.destination);
+          current.context.createMediaElementSource(audio).connect(gain);
+          current.gain = gain;
+        } catch { current.context.close().catch(() => {}); current.context = null; }
+      }
+      audio.addEventListener('error', () => { if (profileSongPlayer === current) ctx.toast(T('Не получилось воспроизвести песню.')); });
+      wireSongControls(slot, button, current);
+      audio.play().catch(() => {}); // If the browser needs a fresh tap, the play button stays available.
+    } catch (e) {
+      if (profileSongPlayer === current) { stopProfileSong(); ctx.toast(T('Не получилось воспроизвести песню.')); }
+    } finally { button.disabled = false; }
+  }
+
   const narrowProfile = matchMedia('(max-width: 640px)');
   narrowProfile.addEventListener('change', () => {
     const r = ctx.route();
     if (r.name === 'u') renderProfile(r.handle, '');
   });
   async function renderProfile(name, tab) {
+    stopProfileSong();
     if (notReady()) return;
     const my = ++seq;
     let uid;
@@ -2888,8 +3087,9 @@ export function setupSocial(ctx) {
             : `${followBtn(uid, '', false)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Prime')}" aria-label="${T('Подарить Prime')}">🎁</button>${modMenu(uid)}`}
         </div>
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
-          ${PROFILE_TABS.filter(([id]) => id || narrowProfile.matches).map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
+          ${PROFILE_TABS.map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
         </nav>
+        ${!tab ? profileSongCard(p, uid) : ''}
         ${isMe && tab === 'posts' ? `<a class="r-pill ghost r-create" href="#submit">${ICON.plus}<span>${T('Создать пост')}</span></a>` : ''}
         ${tab ? `<div class="r-list">${body || `<p class="empty r-note">${T(emptyText)}</p>`}</div>` : body ? `<div class="r-list r-overview-posts">${body}</div>` : ''}
       </div>`;
@@ -5728,6 +5928,7 @@ export function setupSocial(ctx) {
                     </div>
 `}
           </div>
+          <div class="field"><span>${T('Песня профиля')}</span><a class="link" href="#u/${esc(pub.username)}">${T('Настроить в обзоре профиля')}</a></div>
           ${prem && buy ? `<div class="field prem-pay-field"><span>${T('Продлить')}</span>${buy}</div>` : ''}
         </div>
       </section>`;
@@ -5919,6 +6120,7 @@ export function setupSocial(ctx) {
   /* ---------- Вход и выход ---------- */
 
   async function onUser(u) {
+    stopProfileSong();
     closeChatListPresence();
     closeRoomTasks();
     closeRoomLive();
@@ -5971,6 +6173,7 @@ export function setupSocial(ctx) {
   }
 
   function render(r) {
+    if (r.name !== 'u') stopProfileSong();
     if (r.name !== 'feed') stopFeedPaging();
     if (r.name !== 'chat') { closeChatListPresence(); messageSelection = null; closeGroupPresence(); stopMsgs?.(); stopMsgs = null; roomId = null; roomMsgs = []; historyWindow = roomSearch = messageJump = null; pendingMsg = ''; closeRoomTasks(); }
     finishRecording(false);
@@ -6003,7 +6206,9 @@ export function setupSocial(ctx) {
       return;
     }
     const d = t.dataset;
-    if (d.playPostVideo) playPostVideo(t);
+    if (d.sSongPlay !== undefined) playProfileSong(t);
+    else if (d.sSongRemove !== undefined) removeProfileSong();
+    else if (d.playPostVideo) playPostVideo(t);
     else if (d.postVideoClear !== undefined) {
       const form = t.closest('form');
       if (form.dataset.postSaving !== undefined) return;
@@ -6141,6 +6346,9 @@ export function setupSocial(ctx) {
   });
 
   view.addEventListener('change', e => {
+    if (e.target.matches('[data-s-song-file]')) {
+      const file = e.target.files[0]; e.target.value = ''; void saveProfileSong(file); return;
+    }
     if (e.target.closest('.r-submit')) syncUpdateCheck(e.target.closest('form')); // тег, выбранный из подсказки
     if (e.target.matches('[data-s-privacy]')) setPrivacy(e.target.dataset.sPrivacy, e.target.value);
     if (e.target.matches('[data-s-pown]')) setPremiumLook('status', e.target.value);
@@ -6333,7 +6541,7 @@ export function setupSocial(ctx) {
   return {
     route,
     render,
-    cancelPendingRender() { seq++; stopFeedPaging(); closeGroupPresence(); closeChatListPresence(); },
+    cancelPendingRender() { seq++; stopProfileSong(); stopFeedPaging(); closeGroupPresence(); closeChatListPresence(); },
     preparePostComposer,
     onUser,
     onSubmit,

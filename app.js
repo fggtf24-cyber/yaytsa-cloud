@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=128';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=144';
+import { EN, TERMS } from './i18n.js?v=129';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=145';
 import { openImage } from './viewer.js?v=2';
 import { setupNewYear, newYearBadge } from './newyear.js?v=1';
 
@@ -2493,6 +2493,7 @@ function giftDialog(name = '') {
 // Нажали на преимущество — окно-листалка с живым примером и кнопкой покупки.
 const PERK_COLORS = ['#A04CFF', '#C24CE0', '#E04CB4', '#F0517E', '#FF6A4C', '#FF8A2E', '#F5A623', '#E8B820'];
 const PERK_ICON = {
+  song: '<path d="M9 18V5l11-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>',
   color: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1 .2-2.2 1.4-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
   frame: '<path d="M12 3c-3.9 0-7 5.2-7 10a7 7 0 0 0 14 0c0-4.8-3.1-10-7-10z"/><path d="M9 9.5c.6-1.2 1.6-2 2.5-2"/>',
   status: '<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.2-5.4 3.2 1.3-6-4.5-4 6-.6z"/>',
@@ -2523,6 +2524,8 @@ function perks() {
       `<div class="perk-skins">${['win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel', 'town'].map(s => `<span class="prem-skin-prev" data-skin="${s}"><b>Aa</b></span>`).join('')}</div>`],
     ['theme', 'Тема профиля', 'Страница профиля в вашем цвете, а в шапке — узор из любимого эмодзи, как в Telegram.',
       `<div class="perk-theme"><div class="r-theme" style="--th:#7a3b52"></div><span class="r-theme-dots">${Array.from({ length: 14 }, (_, i) => `<i style="left:${8 + (i % 7) * 14 + (i > 6 ? 7 : 0)}%;top:${i > 6 ? 70 : 28}%;font-size:${16 + (i % 3) * 3}px;opacity:.3">🦇</i>`).join('')}</span>${egg('#FF6F91')}</div>`],
+    ['song', 'Песня профиля', 'Загрузите MP3 до 15 МБ. Посетители смогут включить его в разделе «Обзор».',
+      `<div class="r-profile-song"><div class="r-profile-song-top"><span class="r-profile-record"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${PERK_ICON.song}</svg></span><div class="r-profile-song-label"><small>${T('Песня профиля')}</small><b>${T('Любимый трек')}</b></div><span class="r-profile-song-play" aria-hidden="true">▶</span></div></div>`],
     ['react', 'Реакции стикерами', 'Ставьте на сообщения не только обычные эмодзи, а 16 стикеров-яиц.',
       bubble(T('Завтра в 9 созвон?'), `<div class="r-reacts">${['egg03', 'egg15', 'egg31'].map((st, i) => `<span class="r-react${i ? '' : ' on'}"><img src="assets/stickers/${st}.webp" alt=""><span>${[3, 2, 1][i]}</span></span>`).join('')}</div>`)],
     ['later', 'Отложенные сообщения и посты', 'Напишите сейчас — уйдёт в нужное время: через час, вечером или завтра утром.',
