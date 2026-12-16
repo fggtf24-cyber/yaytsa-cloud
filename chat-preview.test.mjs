@@ -18,3 +18,16 @@ test('deleted marker has no author unless the live history contains a previous m
   assert.deepEqual(preview({lastFrom:'egor',lastText:'Message deleted',lastAt:3}, {createdAt:2,from:'black',text:'Привет'}), {label:'Блэк 52:',text:'Привет'});
   assert.deepEqual(preview({lastFrom:'egor',lastText:''}), {label:'',text:''});
 });
+
+test('closing a group on mobile keeps its checked last author, but never overrides newer previews', () => {
+  const { remember, lookup, leave } = new Function(
+    'let roomId = "g", roomMsgs = []; const checkedChatPreviews = new Map(); const ms = x => x || 0;\n' +
+    range + '\nreturn {remember:checkChatPreview,lookup:latestForChatPreview,leave:()=>{roomId=null}};'
+  )();
+  const chat = {id:'g',lastAt:3,lastFrom:'egor',lastText:'same'};
+  remember(chat,{from:'black',createdAt:2,text:'same'});
+  leave();
+  assert.equal(lookup(chat).from,'black');
+  assert.equal(lookup({...chat,lastAt:4,lastText:'newer'}),null);
+  assert.equal(lookup({...chat,id:'other'}),null);
+});

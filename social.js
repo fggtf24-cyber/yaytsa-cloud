@@ -1116,6 +1116,7 @@ export function setupSocial(ctx) {
   let following = new Set();   // на кого подписан я
   let followers = new Set();   // кто подписан на меня
   let chats = [];
+  const checkedChatPreviews = new Map();
   let stopChats = null;
   let stopMsgs = null;
   let roomTasks = null;
@@ -3369,6 +3370,7 @@ export function setupSocial(ctx) {
     stopChats = null;
     chats = [];
     chatListReady = false;
+    checkedChatPreviews.clear();
     if (!ctx.user) return;
     stopChats = F().onSnapshot(
       F().query(col('chats'), F().where('members', 'array-contains', me())),
@@ -3384,6 +3386,7 @@ export function setupSocial(ctx) {
             roomGroup = chats.find(c => c.id === roomGroup.id) || roomGroup;
             watchGroupPresence();
           }
+          if (roomMsgs.length) checkChatPreview(chats.find(c => c.id === roomId), roomMsgs.at(-1));
           drawChatList();
           if (!snap.metadata.hasPendingWrites && !chats.some(c => c.id === roomId)) view.querySelector('.r-chat-info')?.close();
           drawMuteBtn();
@@ -3725,6 +3728,22 @@ export function setupSocial(ctx) {
     return { text, label };
   }
 
+  const chatPreviewKey = chat => JSON.stringify([ms(chat.lastAt), chat.lastFrom, chat.lastText]);
+  function checkChatPreview(chat, latest) {
+    if (!chat) return;
+    if (!latest || !latest.from) { checkedChatPreviews.delete(chat.id); return; }
+    const { from, media, sticker, createdAt } = latest;
+    checkedChatPreviews.delete(chat.id);
+    checkedChatPreviews.set(chat.id, {
+      key: chatPreviewKey(chat), latest: { from, media, sticker, createdAt, text: (latest.text || '').slice(0, 200) },
+    });
+    if (checkedChatPreviews.size > 40) checkedChatPreviews.delete(checkedChatPreviews.keys().next().value);
+  }
+  function latestForChatPreview(chat) {
+    const known = checkedChatPreviews.get(chat.id);
+    return chat.id === roomId ? roomMsgs.at(-1) : known?.key === chatPreviewKey(chat) ? known.latest : null;
+  }
+
   function drawChatList() {
     const box = document.getElementById('chat-items');
     if (!box) return;
@@ -3751,7 +3770,7 @@ export function setupSocial(ctx) {
         </a>` : '';
     box.innerHTML = (savedLink + chats.filter(c => c.id !== savedChatId(me()) && (!chatUnreadOnly || unread(c)) && found(c)).map(c => {
       const peer = peerOf(c);
-      const preview = chatPreview(c, c.id === roomId ? roomMsgs.at(-1) : null);
+      const preview = chatPreview(c, latestForChatPreview(c));
       return `
         <a class="r-chat-item${c.id === roomId ? ' active' : ''}${unread(c) ? ' unread' : ''}${isMuted(c) ? ' muted' : ''}" href="${c.group ? `#group/${esc(c.id)}` : handle(peer) ? `#chat/${esc(handle(peer))}` : `#dm/${esc(peer)}`}">
           ${c.group ? groupAva(c, 40) : ava(peer, 40)}
@@ -3937,6 +3956,7 @@ export function setupSocial(ctx) {
         const before = roomMsgs.at(-1);
         roomMsgs = rows(snap);
         const after = roomMsgs.at(-1);
+        checkChatPreview(chats.find(c => c.id === id), after);
         if (before?.id !== after?.id || before?.from !== after?.from || before?.text !== after?.text) {
           drawChatList();
           if (after?.from && !people.has(after.from)) {
