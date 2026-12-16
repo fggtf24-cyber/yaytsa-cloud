@@ -3783,6 +3783,15 @@ export function setupSocial(ctx) {
     for (const media of photos) await sendChat(form, { media });
   }
 
+  function resizeChatInput(input) {
+    input.style.height = '';
+    if (!input.value) {
+      input.scrollTop = 0;
+      return;
+    }
+    input.style.height = `${Math.min(input.scrollHeight, 240)}px`;
+  }
+
   async function sendChat(form, { sticker = '', media = null } = {}) {
     if (needAccount() || !roomId) return;
     if (editingMsg && !sticker && !media) return saveMsgEdit(form);
@@ -3795,7 +3804,7 @@ export function setupSocial(ctx) {
     const text = caption ? input.value.trim() : '';
     if (!text && !extra) return;
     if (text.length > textLimit()) return upsell(T('Сообщение без Prime — до 2000 символов, у вас {n}. С Prime — до 4000.', { n: text.length }));
-    if (caption) { input.value = ''; setDraft(`chat:${roomId}`, null); sendTyping(''); }
+    if (caption) { input.value = ''; resizeChatInput(input); setDraft(`chat:${roomId}`, null); sendTyping(''); }
     try {
       const batch = F().writeBatch(ctx.db);
       const label = sticker ? '[стикер]' : media?.kind === 'voice' ? '[голосовое]' : '[фото]';
@@ -3826,6 +3835,7 @@ export function setupSocial(ctx) {
       if (sender !== me()) return;
       if (caption && !input.value && roomId === targetRoom && form.isConnected) {
         input.value = text;
+        resizeChatInput(input);
         setDraft(`chat:${targetRoom}`, text);
       } else if (caption && !getDraft(`chat:${targetRoom}`)) {
         setDraft(`chat:${targetRoom}`, text);
@@ -4699,7 +4709,8 @@ export function setupSocial(ctx) {
       setDraft(`chat:${roomId}`, e.target.value);
       if (e.isTrusted) sendTyping(e.target.value); // не при подстановке черновика
     }
-    if (e.target.matches('.r-chat-form textarea, .r-composer textarea')) {
+    if (e.target.matches('.r-chat-form textarea')) resizeChatInput(e.target);
+    if (e.target.matches('.r-composer textarea')) {
       e.target.style.height = 'auto';
       e.target.style.height = `${Math.min(e.target.scrollHeight, e.target.closest('[data-s-form^=edit]') ? innerHeight * 0.6 : 240)}px`;
     }
