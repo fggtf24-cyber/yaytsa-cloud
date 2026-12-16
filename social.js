@@ -3811,7 +3811,7 @@ export function setupSocial(ctx) {
       const query = F().query(col('presence'), memberIds);
       current.stops[index] = F().onSnapshot(query, { includeMetadataChanges: true }, snap => {
         if (groupPresence !== current || current.failed || snap.metadata.fromCache) return;
-        current.batches[index] = snap.docs.map(d => d.data());
+        current.batches[index] = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
         drawRoomStatus();
       }, error => {
         if (groupPresence !== current || current.failed) return;
@@ -3864,13 +3864,36 @@ export function setupSocial(ctx) {
     typingUntil = new Map();
     typingSent = 0;
   }
+  function groupOnlineNow(now = Date.now()) {
+    if (!roomGroup || !groupPresence || groupPresence.failed || !groupPresence.batches.every(Boolean)) return null;
+    const ids = new Set(here() ? [me()] : []);
+    let expires = Infinity;
+    for (const batch of groupPresence.batches) for (const seen of batch) {
+      if (!seen.uid || !isOnline(seen.at, false, seen.away)) continue;
+      ids.add(seen.uid);
+      expires = Math.min(expires, ms(seen.at) + 2 * BEAT - now);
+    }
+    return { ids, expires };
+  }
+  function drawGroupMemberOnline(online) {
+    const dialog = view.querySelector('.r-chat-info[open]');
+    if (!dialog || !roomGroup || dialog.dataset.group !== roomGroup.id) return;
+    for (const row of dialog.querySelectorAll('[data-info-member]')) {
+      const badge = row.querySelector('[data-info-online]');
+      const hidden = !online?.ids.has(row.dataset.infoMember);
+      if (badge.hidden !== hidden) badge.hidden = hidden;
+    }
+  }
+
   function drawRoomStatus() {
     clearTimeout(statusTimer);
+    const onlineGroup = groupOnlineNow();
+    drawGroupMemberOnline(onlineGroup);
     const box = view.querySelector('[data-room-status]');
     if (!box || (!groupPresence && (!liveRoom || liveRoom !== roomId))) return;
     const now = Date.now();
     const typers = [...typingUntil].filter(([, until]) => until > now).map(([uid]) => uid);
-    let text = '', cls = '', presenceExpires = Infinity;
+    let text = '', cls = '', presenceExpires = onlineGroup?.expires ?? Infinity;
     if (typers.length) {
       text = roomGroup ? T('{who} печатает…', { who: typers.map(shownName).join(', ') }) : T('печатает…');
       cls = 'typing';
@@ -3878,13 +3901,8 @@ export function setupSocial(ctx) {
       const on = isOnline(peerPresence.at, false, peerPresence.away);
       text = on ? T('в сети') : T('Был(а) в сети {when}', { when: ago(peerPresence.at) });
       cls = on ? 'online' : '';
-    } else if (roomGroup && groupPresence && !groupPresence.failed && groupPresence.batches.every(Boolean)) {
-      let online = Number(here());
-      for (const seen of groupPresence.batches.flat()) {
-        if (!isOnline(seen.at, false, seen.away)) continue;
-        online++;
-        presenceExpires = Math.min(presenceExpires, ms(seen.at) + 2 * BEAT - now);
-      }
+    } else if (onlineGroup) {
+      const online = onlineGroup.ids.size;
       const total = roomGroup.members.length;
       const plural = ctx.lang === 'en' ? total === 1 ? 'one' : 'other' : groupMemberPlural.select(total);
       const members = T(plural === 'one' ? '{count} участник' : plural === 'few' ? '{count} участника' : '{count} участников', { count: total });
@@ -4559,6 +4577,7 @@ export function setupSocial(ctx) {
     if (group && !group.members.includes(uid)) return;
     const dialog = document.createElement('dialog');
     dialog.className = 'r-chat-info';
+    if (group) dialog.dataset.group = group.id;
     dialog.setAttribute('aria-labelledby', 'room-info-title');
     const tabs = [['photos', T('Фото')], ['voice', T('Голосовые')], ['links', T('Ссылки')]];
     dialog.innerHTML = `
@@ -4570,7 +4589,7 @@ export function setupSocial(ctx) {
         <form method="dialog"><button class="r-iconbtn" type="submit" aria-label="${T('Закрыть')}">×</button></form>
       </header>
       ${group ? `<details class="r-chat-info-members"><summary>${T('Участники')}</summary>
-        <div>${group.members.map(member => `<a href="${profileHref(member)}">${ava(member, 24)}<span>${nm(member)}</span></a>`).join('')}</div>
+        <div>${group.members.map(member => `<a href="${profileHref(member)}" data-info-member="${esc(member)}">${ava(member, 24)}<span class="r-chat-info-member-label"><span>${nm(member)}</span><small data-info-online hidden>${T('в сети')}</small></span></a>`).join('')}</div>
       </details>` : ''}
       <div class="r-chat-info-tabs" role="group" aria-label="${T('Медиа и ссылки')}">
         ${tabs.map(([key, title]) => `<button class="r-pill ghost small" type="button" data-info-tab="${key}">${title}</button>`).join('')}
@@ -4653,6 +4672,7 @@ export function setupSocial(ctx) {
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     paint();
     dialog.showModal();
+    if (group) drawGroupMemberOnline(groupOnlineNow());
   }
 
   async function gotoMsg(id) {

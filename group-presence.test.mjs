@@ -9,6 +9,8 @@ let now = 500000, route = { group: 'g' }, focused = true, timer;
 const events = {};
 const subscriptions = [];
 const defaultEl = {};
+const badges = new Map(['me','u1','u2'].map(uid => [uid,{hidden:true}]));
+const dialog = { dataset:{group:'g'}, querySelectorAll:() => [...badges].map(([uid,badge]) => ({dataset:{infoMember:uid},querySelector:()=>badge})) };
 const status = { parentElement: { querySelector: () => defaultEl } };
 const document = { hidden: false, addEventListener: (event, fn) => { events[event] = fn; } };
 const vm = {
@@ -18,7 +20,7 @@ const vm = {
   ms: t => t || 0, isOnline: (at, _, away) => !away && now - (at || 0) < 2 * beat,
   ago: at => String(at), shownName: uid => uid,
   T: (k, vars = {}) => k.replace(/\{(\w+)\}/g, (_, name) => vars[name]),
-  view: { querySelector: () => status }, console: { error() {} },
+  view: { querySelector: selector => selector === '.r-chat-info[open]' ? dialog : status }, console: { error() {} },
   clearTimeout() {}, setTimeout: fn => { timer = fn; },
   col: (...p) => p, ref: (...p) => p,
   F: () => ({
@@ -37,7 +39,7 @@ const to = src.indexOf('  // Своя отметка «печатаю»', from);
 assert(from >= 0 && to > from);
 const live = runInNewContext(`${src.slice(from, to)}\n({ openRoomLive, closeRoomLive, watchGroupPresence })`, vm);
 
-const docs = (entries = [], fromCache = false) => ({ metadata: { fromCache }, docs: entries.map(data => ({ data: () => data })) });
+const docs = (entries = [], fromCache = false) => ({ metadata: { fromCache }, docs: entries.map((data, i) => ({ id: `u${i + 1}`, data: () => data })) });
 live.openRoomLive();
 const [typing, batch1, batch2] = subscriptions;
 assert.equal(subscriptions.length, 3);
@@ -56,11 +58,13 @@ assert.equal(subscriptions.length, 3); // перерисовка/новые со
 const typingChange = type => ({ docChanges: () => [{ type, doc: { id: 'u1', data: () => ({ at: now }) } }] });
 typing.callback(typingChange('added'));
 assert.equal(status.textContent, 'u1 печатает…');
+assert.deepEqual([...badges.values()].map(b => b.hidden), [false, false, true]);
 typing.callback(typingChange('removed'));
 assert.equal(status.textContent, '2 в сети 50 участников');
 now += 2 * beat;
 timer(); // истечение отметки без Firestore
 assert.equal(status.textContent, '1 в сети 50 участников');
+assert.deepEqual([...badges.values()].map(b => b.hidden), [false, true, true]);
 typing.error(new Error('typing denied'));
 assert.equal(status.textContent, '1 в сети 50 участников');
 assert(!batch1.stopped && !batch2.stopped);

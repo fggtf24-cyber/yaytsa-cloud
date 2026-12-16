@@ -3004,7 +3004,9 @@ html[data-ny=on][data-theme=light] .ny-badge {
   padding: 3px 4px; color: var(--text);
 }
 .r-chat-info-members a > .r-ava { flex: 0 0 auto; }
-.r-chat-info-members a > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-chat-info-member-label { min-width: 0; display: grid; gap: 1px; }
+.r-chat-info-member-label > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-chat-info-member-label small { color: var(--link); font-size: 11px; line-height: 1.15; white-space: nowrap; }
 .r-chat-info-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; }
 .r-chat-info-tabs [aria-pressed=true] { background: var(--accent); color: var(--on-accent, #fff); box-shadow: none; }
 .r-chat-info-note { margin: 10px 0; font-size: 12px; color: var(--sub); }
