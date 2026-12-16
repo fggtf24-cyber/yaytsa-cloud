@@ -691,6 +691,23 @@ a.r-stat:hover b { text-decoration: underline; }
 .r-phead-counts { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 5px 0 0; min-width: 0; color: var(--text); font-size: 13px; font-weight: 600; }
 .r-phead-counts a { color: inherit; text-decoration: none; white-space: nowrap; }
 .r-phead-counts a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.r-phead-actions > .r-phead-counts { display: none; }
+@media (max-width: 640px) {
+  .r-own-profile .r-phead-text .r-phead-counts { display: none; }
+  .content .r-profile.r-own-profile .r-phead-actions {
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 8px 12px; align-items: center;
+  }
+  .content .r-own-profile .r-phead-actions > a.r-pill {
+    width: max-content; max-width: 100%; min-width: 0; min-height: 36px; height: auto;
+    padding: 6px 12px; white-space: normal; text-align: center; overflow-wrap: anywhere;
+  }
+  .r-own-profile .r-phead-actions > .r-phead-counts {
+    display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start;
+    gap: 1px; min-width: 0; margin: 0; font-size: 12px; line-height: 1.35;
+  }
+  .r-own-profile .r-phead-actions .r-phead-counts a { white-space: normal; overflow-wrap: anywhere; }
+}
 .content:has(> [data-skin=pixel]) .r-phead-counts { color: #fff; -webkit-text-stroke: 2px #111; paint-order: stroke fill; text-shadow: 1px 1px #111; }
 .content:has(> [data-skin=pixel]) .r-phead-counts b { color: #ffd23f; }
 .content:has(> [data-skin=town]) .r-phead-counts { text-shadow: 0 0 3px #e3fbff; }
