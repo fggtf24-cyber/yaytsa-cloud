@@ -784,6 +784,19 @@ await updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: '#12abEF' });
 await no('цвет ника не hex', updateDoc(doc(bob, 'profiles', 'bob'), { nameColor: 'red; x' }));
 await no('с истёкшим премом рамку нельзя', updateDoc(doc(alice, 'profiles', 'alice'), { frame: 'shell' }));
 
+{
+  const path = (db, id) => doc(db, 'chats', 'alice_bob', 'msgs', id);
+  const rec = { from: 'alice', text: 'Forwarded copy', createdAt: serverTimestamp() };
+  await ok('forward accepts only a neutral true marker', setDoc(path(alice, 'forward-good'), { ...rec, forwarded: true }));
+  await no('forward marker rejects false', setDoc(path(alice, 'forward-false'), { ...rec, forwarded: false }));
+  await no('forward marker rejects string', setDoc(path(alice, 'forward-string'), { ...rec, forwarded: 'true' }));
+  await no('forward marker rejects embedded provenance', setDoc(path(alice, 'forward-map'), { ...rec, forwarded: { room: 'secret' } }));
+  await no('forward cannot attach source identity or path', setDoc(path(alice, 'forward-extra'), { ...rec, forwarded: true, sourceRoom: 'secret' }));
+  await no('forward marker cannot be forged via edit', updateDoc(path(alice, 'forward-good'), { forwarded: deleteField(), text: 'edit', edited: serverTimestamp() }));
+  await no('outsider cannot send a forwarded message', setDoc(path(admin, 'forward-outsider'), { ...rec, from: 'adm', forwarded: true }));
+  await no('forward cannot exceed basic text limit', setDoc(path(alice, 'forward-limit'), { ...rec, text: 'x'.repeat(2001), forwarded: true }));
+  await ok('forwarded text remains editable by sender', updateDoc(path(alice, 'forward-good'), { text: 'edit', edited: serverTimestamp() }));
+}
 await env.cleanup();
 assert.ok(n > 30);
 console.log(`\nвсе проверки прошли: ${n}`);

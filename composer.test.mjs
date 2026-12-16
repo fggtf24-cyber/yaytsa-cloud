@@ -26,12 +26,12 @@ assert.deepEqual(names(''), []);
 roomId = null;
 assert.deepEqual(names(''), []);
 
-let handler, roomSearch = null, suggest = null, picked = 0, closed = 0, submits = 0, changes = 0;
+let handler, messageSelection = null, roomSearch = null, suggest = null, picked = 0, closed = 0, submits = 0, changes = 0;
 const view = { addEventListener(_type, fn) { handler = fn; } };
 const pickSuggest = () => { picked++; };
 const closeSuggest = () => { closed++; suggest = null; };
 const drawSuggest = () => {};
-eval(grab("  view.addEventListener('keydown', e => {\n    if (e.key === 'Escape' && roomSearch", '\n  const readIfActive ='));
+eval(grab("  view.addEventListener('keydown', e => {\n    if (e.key === 'Escape' && messageSelection", '\n  const readIfActive ='));
 const field = selector => ({
   value: 'abc', selectionStart: 2, selectionEnd: 2, maxLength: 4,
   form: { requestSubmit() { submits++; } },

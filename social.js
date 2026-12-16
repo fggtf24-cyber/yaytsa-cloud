@@ -3204,7 +3204,21 @@ export function setupSocial(ctx) {
     aria-expanded="false" aria-controls="room-search" aria-label="${T('Поиск в переписке')}" title="${T('Поиск в переписке')}">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
   </button>`;
+  const canForwardChatMessages = () => CHAT_MESSAGE_WRITES &&
+    typeof CHAT_FORWARD_ENABLED !== 'undefined' && CHAT_FORWARD_ENABLED && typeof openForwardPicker === 'function';
+  const messageSelectToolbar = () => `
+    <div class="r-msg-select-bar" role="group" aria-label="${T('Действия с выбранными сообщениями')}" hidden>
+      <b class="r-msg-selected-count" role="status"></b>
+      <div class="r-msg-select-tools">
+        <button type="button" class="r-pill ghost small" data-s-selection-copy>${T('Копировать текст')}</button>
+        ${canForwardChatMessages() ? `<button type="button" class="r-pill ghost small" data-s-selection-forward>${T('Переслать')}</button>` : ''}
+        <button type="button" class="r-pill ghost small r-selection-delete" data-s-selection-delete>${T('Удалить')}</button>
+        <button type="button" class="r-pill ghost small" data-s-selection-cancel>${T('Снять выделение')}</button>
+      </div>
+      <small class="r-msg-select-note" hidden>${T('Можно удалять только свои сообщения, если вы не владелец группы.')}</small>
+    </div>`;
   const roomToolsHtml = () => `
+    ${messageSelectToolbar()}
     <button type="button" class="r-pill ghost small r-room-latest" data-s-room-latest hidden>${T('К новым сообщениям')}</button>
     <div class="r-room-search" id="room-search" hidden>
       <input type="search" autocomplete="off" maxlength="160" placeholder="${T('Поиск в переписке')}" aria-label="${T('Поиск в переписке')}" data-room-search-query>
@@ -3422,6 +3436,7 @@ export function setupSocial(ctx) {
       roomMsgs = [];
     }
     historyWindow = roomSearch = messageJump = null;
+    messageSelection = null;
     pendingMsg = MSG_ID.test(message) ? message : '';
     if (roomId !== nextRoom) { latestStart = null; latestCount = 0; }
     roomId = nextRoom;
@@ -4065,6 +4080,73 @@ export function setupSocial(ctx) {
     finally { pinBusy = false; drawRoomPin(); }
   }
 
+  const MAX_MESSAGE_SELECTION = 20;
+  let messageSelection = null;
+  let confirmingMessageDelete = false;
+
+  function canDeleteChatMessage(message, uid = me(), group = roomGroup) {
+    return !!(CHAT_MESSAGE_WRITES && uid && message && (message.from === uid || group?.owner === uid));
+  }
+
+  function selectedChatMessages(state = messageSelection) {
+    if (!state || state.room !== roomId || state.uid !== me()) return [];
+    // Снимок уже упорядочен по времени: порядок кликов не влияет на копирование.
+    return visibleRoomMsgs().filter(m => state.ids.has(m.id) && MSG_ID.test(m.id));
+  }
+
+  function drawMessageSelection() {
+    const room = view.querySelector('.r-room');
+    const bar = room?.querySelector('.r-msg-select-bar');
+    if (!bar) return;
+    const state = messageSelection;
+    const active = !!state && state.room === roomId && state.uid === me();
+    room.classList.toggle('r-msg-selecting', active);
+    bar.hidden = !active;
+    const messages = selectedChatMessages();
+    const ids = new Set(messages.map(m => m.id));
+    if (active) state.ids = ids;
+    bar.querySelector('.r-msg-selected-count').textContent = T('Выбрано: {n}', { n: ids.size });
+    const copy = bar.querySelector('[data-s-selection-copy]');
+    const del = bar.querySelector('[data-s-selection-delete]');
+    const forward = bar.querySelector('[data-s-selection-forward]');
+    copy.disabled = !messages.some(m => !!m.text);
+    const deletable = messages.every(m => canDeleteChatMessage(m));
+    del.disabled = confirmingMessageDelete || !messages.length || !deletable;
+    bar.querySelector('.r-msg-select-note').hidden = deletable;
+    if (forward) forward.disabled = !messages.length;
+    for (const button of room.querySelectorAll('[data-s-msg-check]')) {
+      const checked = ids.has(button.dataset.sMsgCheck);
+      button.setAttribute('aria-pressed', String(checked));
+      button.setAttribute('aria-label', T(checked ? 'Снять выделение сообщения' : 'Выбрать сообщение'));
+      button.closest('.r-msg').classList.toggle('r-msg-selected', checked);
+    }
+  }
+
+  function toggleMessageSelection(id) {
+    if (!roomId || !me() || !MSG_ID.test(id) || !visibleRoomMsgs().some(m => m.id === id)) return;
+    if (!messageSelection || messageSelection.room !== roomId || messageSelection.uid !== me()) {
+      messageSelection = { room: roomId, uid: me(), ids: new Set() };
+      getSelection()?.removeAllRanges();
+    }
+    const ids = messageSelection.ids;
+    if (ids.has(id)) ids.delete(id);
+    else if (ids.size >= MAX_MESSAGE_SELECTION) return ctx.toast(T('Можно выбрать не больше {n} сообщений.', { n: MAX_MESSAGE_SELECTION }));
+    else ids.add(id);
+    drawMessageSelection();
+  }
+
+  function cancelMessageSelection() {
+    messageSelection = null;
+    drawMessageSelection();
+  }
+
+  function copyMessageSelection() {
+    const text = selectedChatMessages().map(m => m.text).filter(Boolean).join('\n\n');
+    if (!text) return;
+    if (!navigator.clipboard) return ctx.toast(T('Не получилось скопировать.'));
+    navigator.clipboard.writeText(text).then(() => ctx.toast(T('Текст скопирован.')), () => ctx.toast(T('Не получилось скопировать.')));
+  }
+
   const pendingSentMotion = new Set();
   function drawMsgs() {
     const sentNow = [];
@@ -4100,6 +4182,7 @@ export function setupSocial(ctx) {
             ${roomGroup && !grouped && m.from !== me() ? `<div class="r-meta"><a class="r-user strong" href="${profileHref(m.from)}">${nm(m.from)}</a></div>` : ''}
             <div class="r-bubble${(m.text && !big(m)) || m.media === 'voice' ? '' : ' sticker'}${big(m) ? ` emoji e${big(m)}` : ''}">
               ${replyQuote(m)}
+              ${m.forwarded === true ? `<span class="r-forwarded-label">${T('Пересланное сообщение')}</span>` : ''}
               ${m.media === 'image' ? `<div class="r-media" data-media="${esc(m.id)}" data-chat="${esc(roomId)}" style="aspect-ratio:${Math.min(3, Math.max(0.4, +m.ratio || 1))}"></div>` : ''}
               ${m.text ? `<span class="r-msg-text">${rich(m.text)}</span>` : ''}
               ${stickerTag(m.sticker)}
@@ -4108,10 +4191,14 @@ export function setupSocial(ctx) {
               <span class="r-msg-info">${m.edited ? `${T('изменено')} ` : ''}${time.format(t)}${m.from === me() ? chatReceipt(T, ms(m.createdAt) && ms(m.createdAt) <= peerSeen) : ''}</span>
             </div>
           </div>
+          <button type="button" class="r-msg-check" data-s-msg-check="${esc(m.id)}" aria-pressed="false" aria-label="${T('Выбрать сообщение')}">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3.2 6-6.4"/></svg>
+          </button>
         </div>`;
       prev = m;
     }
     box.innerHTML = html || `<div class="r-room-hello">${roomGroup ? groupAva(roomGroup, 64) : ava(roomPeer, 64)}<b>${roomGroup ? esc(roomGroup.name) : nm(roomPeer)}</b><p class="empty">${T('Это начало вашей переписки.')}</p></div>`;
+    if (messageSelection) drawMessageSelection();
     if (!historyWindow && (stick || !roomMsgs.length)) box.scrollTop = box.scrollHeight;
     if (sentNow.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const id of sentNow) {
@@ -4273,13 +4360,15 @@ export function setupSocial(ctx) {
       </div>
       <div class="r-ctx">
         ${item('data-s-msg-reply', ICON.reply, 'Ответить')}
+        ${canForwardChatMessages() ? item('data-s-msg-forward', ICON.right, 'Переслать') : ''}
+        ${item('data-s-msg-select', ICON.tasks, 'Выбрать сообщение')}
         ${CHAT_MESSAGE_WRITES && roomGroup && roomGroup.owner === me() ? item('data-s-msg-pin', '📌', roomGroup.pin === mid ? 'Открепить сообщение' : 'Закрепить сообщение') : ''}
         ${canCreateTaskFromMessage() ? item('data-s-msg-task', ICON.plus, 'Создать задачу из сообщения') : ''}
         ${m.text ? item('data-s-msg-copy', ICON.copy, 'Копировать текст') : ''}
         ${item('data-s-msg-link', ICON.copy, 'Копировать ссылку на сообщение')}
         ${m.text && !inSavedChat() ? item('data-s-msg-save', ICON.egg, 'Сохранить текст в Избранное') : ''}
         ${mine && m.text ? item('data-s-msg-edit', ICON.edit, 'Изменить') : ''}
-        ${mine || roomGroup?.owner === me() ? item('data-s-msg-del', ICON.trash, 'Удалить', true) : ''}
+        ${canDeleteChatMessage(m) ? item('data-s-msg-del', ICON.trash, 'Удалить', true) : ''}
       </div>`;
     view.append(pick);
     placeChatMenu(pick, at);
@@ -4601,11 +4690,12 @@ export function setupSocial(ctx) {
   document.addEventListener('click', e => { if (!e.target.closest('#react-pick, [data-s-react]')) closePick(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closePick(); });
   document.addEventListener('scroll', e => { if (!e.target.closest?.('#react-pick')) closePick(); }, true);
-  bindChatContextMenu(view, target => target.closest('.r-msg[data-mid]'),
+  bindChatContextMenu(view, target => messageSelection ? null : target.closest('.r-msg[data-mid]'),
     (msg, at) => openReactPicker(at, msg.dataset.mid), target => target.closest('a, .r-media'));
-  bindSwipeReply(view, startReply, () => !!view.querySelector('#react-pick'));
+  bindSwipeReply(view, startReply, () => !!messageSelection || !!view.querySelector('#react-pick'));
   // Двойной клик по сообщению — 👍, как быстрая реакция в Telegram.
   view.addEventListener('dblclick', e => {
+    if (messageSelection) return;
     const msg = e.target.closest('.r-msg');
     const mid = msg?.querySelector('[data-s-react]')?.dataset.sReact;
     if (mid && e.target.closest('.r-bubble')) { getSelection()?.removeAllRanges(); react(mid, '👍'); }
@@ -4650,6 +4740,151 @@ export function setupSocial(ctx) {
     }, { merge: true });
     batch.set(F().doc(col('chats', saved, 'msgs')), { from: uid, text: m.text, createdAt: F().serverTimestamp() });
     try { await batch.commit(); ctx.toast(T('Сохранено в Избранное')); } catch (e) { fail(e); }
+  }
+
+  const CHAT_FORWARD_ENABLED = true;
+  const MAX_FORWARDED = 20;
+  const MAX_FORWARD_DATA = 8 * 1024 * 1024; // Суммарный объём уже закодированных вложений за одну операцию.
+  const forwardTargets = uid => [
+    { id: savedChatId(uid), label: T('Избранное'), saved: true },
+    ...chats.filter(c => c.id !== savedChatId(uid) && c.members.includes(uid) && (c.group || allows(peerOf(c), 'dm')))
+      .map(c => {
+        const peer = peerOf(c), username = handle(peer);
+        return { id: c.id, label: c.group ? c.name : `${shownName(peer)}${username ? ` (@${username})` : ''}`, saved: false };
+      }),
+  ];
+
+  async function prepareForward(source, message) {
+    const text = message.text || '';
+    if (!MSG_ID.test(message.id) || text.length > textLimit()) throw new Error('limit-text');
+    const sticker = message.sticker;
+    if (sticker && !stickerSrc(sticker)) throw new Error('asset');
+    const record = { text, forwarded: true, ...(sticker ? { sticker } : {}) };
+    const chunks = [];
+    if (message.media) {
+      const voice = message.media === 'voice';
+      const count = voice ? (message.parts ?? 1) : 1;
+      if ((!voice && message.media !== 'image') || !Number.isInteger(count) || count < 1 || count > 4
+        || (voice && (!Number.isFinite(message.secs) || message.secs < 1 || message.secs > 600))) throw new Error('asset');
+      const docs = await Promise.all(Array.from({ length: count }, (_, i) =>
+        F().getDoc(ref('chats', source, 'media', i ? `${message.id}_${i}` : message.id))));
+      for (const doc of docs) {
+        const data = doc.data()?.data;
+        if (typeof data !== 'string' || !data.length || data.length > 800000) throw new Error('asset');
+        chunks.push(data);
+      }
+      const payload = chunks.join('');
+      if (voice ? payload.length > VOICE_MAX || !AUDIO_DATA.test(payload) : !DATA_IMAGE.test(payload)) throw new Error('asset');
+      if (voice) Object.assign(record, { media: 'voice', secs: message.secs, parts: count });
+      else Object.assign(record, { media: 'image', ratio: Math.min(3, Math.max(.4, Number(message.ratio) || 1)) });
+    }
+    if (!text && !sticker && !chunks.length) throw new Error('asset');
+    return { record, chunks, summary: summary(message) };
+  }
+
+  async function commitForward(target, sender, item, prefix, index) {
+    const f = F();
+    const batch = f.writeBatch(ctx.db);
+    const chat = ref('chats', target.id);
+    const stamp = f.serverTimestamp();
+    const last = { lastText: item.summary, lastFrom: sender, lastAt: stamp };
+    if (target.saved) batch.set(chat, { members: [sender], ...last, seen: { [sender]: stamp } }, { merge: true });
+    else batch.update(chat, { ...last, [`seen.${sender}`]: stamp });
+    const mRef = ref('chats', target.id, 'msgs', `${prefix}_${String(index).padStart(2, '0')}`);
+    batch.set(mRef, { ...item.record, from: sender, createdAt: stamp });
+    item.chunks.forEach((data, i) => batch.set(
+      ref('chats', target.id, 'media', i ? `${mRef.id}_${i}` : mRef.id), { from: sender, data },
+    ));
+    await batch.commit();
+  }
+
+  function openForwardPicker(ids) {
+    if (!CHAT_FORWARD_ENABLED || !CHAT_MESSAGE_WRITES || !roomId || needAccount() || view.querySelector('.r-forward-dialog')) return;
+    if (!Array.isArray(ids)) return;
+    const source = roomId, sender = me(), selected = new Set(ids);
+    if (!selected.size) return;
+    if (selected.size > MAX_FORWARDED) return ctx.toast(T('За раз можно переслать до 20 сообщений.'));
+    const found = visibleRoomMsgs().filter(m => selected.has(m.id));
+    if (found.length !== selected.size) return ctx.toast(T('Некоторые сообщения больше недоступны.'));
+    const ordered = found.map(m => m.id);
+    const dlg = document.createElement('dialog');
+    dlg.className = 'r-crop r-ask r-forward-dialog';
+    dlg.setAttribute('aria-labelledby', 'r-forward-heading');
+    dlg.innerHTML = `
+      <form class="r-crop-box">
+        <h2 id="r-forward-heading">${T('Куда переслать?')}</h2>
+        <p class="empty">${T('Выбрано сообщений: {count}', { count: ordered.length })}</p>
+        <label class="field">${T('Чат')}<select name="target" autofocus required></select></label>
+        <p class="empty" role="status" hidden></p>
+        <div class="r-crop-bar">
+          <button type="button" class="btn">${T('Отмена')}</button>
+          <button type="submit" class="btn primary">${T('Переслать')}</button>
+        </div>
+      </form>`;
+    const form = dlg.querySelector('form'), select = form.elements.target;
+    const status = dlg.querySelector('[role=status]'), submit = form.querySelector('[type=submit]');
+    const cancel = form.querySelector('[type=button]');
+    select.add(new Option(T('Выберите чат'), '', true, true));
+    select.options[0].disabled = true;
+    for (const target of forwardTargets(sender)) select.add(new Option(target.label, target.id));
+    const prefix = F().doc(col('chats', source, 'msgs')).id;
+    let prepared = null, sent = 0, busy = false;
+    const active = () => dlg.isConnected && roomId === source && me() === sender;
+    cancel.onclick = () => dlg.close();
+    dlg.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+    dlg.addEventListener('close', () => { prepared = null; dlg.remove(); });
+    form.onsubmit = async e => {
+      e.preventDefault();
+      if (busy || !active()) return;
+      const target = forwardTargets(sender).find(t => t.id === select.value);
+      if (!target) {
+        status.textContent = T('Этот чат больше недоступен.');
+        status.hidden = false;
+        return;
+      }
+      busy = submit.disabled = select.disabled = cancel.disabled = true;
+      status.textContent = T('Пересылаем сообщения…');
+      status.hidden = false;
+      const start = sent;
+      try {
+        if (!prepared) {
+          const fresh = new Map(visibleRoomMsgs().map(m => [m.id, m]));
+          const items = [];
+          let bytes = 0;
+          for (const id of ordered) {
+            if (!active()) return;
+            if (!fresh.has(id)) throw new Error('asset');
+            const item = await prepareForward(source, fresh.get(id));
+            bytes += item.chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+            if (bytes > MAX_FORWARD_DATA) throw new Error('limit-attachments');
+            items.push(item);
+          }
+          prepared = items;
+        }
+        // По одному сообщению: каждая запись атомарна с её частями и заголовком чата.
+        // В случае ошибки повторяем с первого неотправленного сообщения.
+        while (sent < prepared.length) {
+          if (!active()) return;
+          await commitForward(target, sender, prepared[sent], prefix, sent);
+          sent++;
+        }
+        dlg.close();
+        ctx.toast(T('Переслано сообщений: {count}', { count: sent }));
+      } catch (error) {
+        console.error(error);
+        const info = error.message === 'limit-text' ? 'Одно из сообщений превышает ваш лимит текста.'
+          : error.message === 'limit-attachments' ? 'Слишком большой объём вложений. Выберите меньше сообщений.'
+            : error.message === 'asset' ? 'Не удалось прочитать одно из сообщений или вложений.'
+              : 'Не удалось завершить пересылку.';
+        status.textContent = T(info) + (sent ? ` ${T('Уже переслано: {count}. Повтор продолжит с оставшихся.', { count: sent })}` : '');
+      } finally {
+        if (sent > start && me() === sender && !target.saved) ctx.push?.('chat', target.id);
+        busy = submit.disabled = cancel.disabled = false;
+        select.disabled = sent > 0;
+      }
+    };
+    view.append(dlg);
+    dlg.showModal();
   }
 
   function resizeChatInput(input) {
@@ -4762,19 +4997,62 @@ export function setupSocial(ctx) {
     } catch (e) { fail(e); }
   }
 
-  async function deleteMsg(id) {
-    const m = visibleRoomMsgs().find(x => x.id === id);
-    if (!m || !await askDialog(T, { title: T('Удалить сообщение?'), text: T('Оно пропадёт у всех участников чата.'), ok: 'Удалить', danger: true })) return;
+  async function deleteChatMessages(ids, state = null) {
+    if (confirmingMessageDelete || !roomId || !me()) return;
+    const room = roomId, uid = me(), group = roomGroup;
+    const roomElement = view.querySelector('.r-room');
+    const requested = new Set(ids);
+    const candidates = visibleRoomMsgs().filter(m => requested.has(m.id) && MSG_ID.test(m.id) && canDeleteChatMessage(m, uid, group));
+    if (!candidates.length || candidates.length !== requested.size || candidates.length > MAX_MESSAGE_SELECTION) return;
+    const writes = candidates.reduce((n, m) => n + 1 + (m.media ? m.parts || 1 : 0), 1);
+    if (writes > 500) return;
+    const removed = new Set(candidates.map(m => m.id));
+    const stillHere = () => roomElement?.isConnected && roomId === room && me() === uid && (!state || state === messageSelection);
+    confirmingMessageDelete = true;
+    drawMessageSelection();
     try {
-      const batch = F().writeBatch(ctx.db);
-      batch.delete(ref('chats', roomId, 'msgs', id));
-      // Фото и голосовые лежат отдельно; у длинного голосового несколько частей.
-      if (m.media) for (let i = 0; i < (m.parts || 1); i++) batch.delete(ref('chats', roomId, 'media', i ? `${id}_${i}` : id));
-      if (roomMsgs.at(-1)?.id === id) batch.update(ref('chats', roomId), { lastText: summary(roomMsgs.at(-2)) || T('Сообщение удалено') });
-      await batch.commit();
-      if (historyWindow?.includes(m)) { historyWindow = historyWindow.filter(x => x.id !== id); drawMsgs(); }
-      if (editingMsg === id) stopMsgEdit();
-    } catch (e) { fail(e); }
+      const yes = await askDialog(T, state ? {
+        title: T('Удалить выбранные сообщения?'),
+        text: T('Будут удалены у всех участников чата. Количество: {n}.', { n: candidates.length }),
+        ok: 'Удалить', danger: true,
+      } : {
+        title: T('Удалить сообщение?'), text: T('Оно пропадёт у всех участников чата.'), ok: 'Удалить', danger: true,
+      });
+      if (!yes || !stillHere()) return;
+      const current = new Map(visibleRoomMsgs().map(m => [m.id, m]));
+      if (candidates.some(m => !canDeleteChatMessage(current.get(m.id)))) {
+        ctx.toast(T('Список сообщений изменился. Выберите их ещё раз.'));
+        return;
+      }
+      const latest = roomMsgs.at(-1), previous = roomMsgs.findLast(m => !removed.has(m.id));
+      const roomRef = ref('chats', room);
+      await F().runTransaction(ctx.db, async tx => {
+        if (!stillHere()) throw new Error('Chat changed');
+        const chat = (await tx.get(roomRef)).data();
+        if (!stillHere() || !chat?.members.includes(uid) || candidates.some(m => !canDeleteChatMessage(m, uid, chat.group ? chat : null))) {
+          throw new Error('Chat or membership changed');
+        }
+        for (const m of candidates) {
+          tx.delete(ref('chats', room, 'msgs', m.id));
+          // Фото и голосовые лежат отдельно; у длинного голосового несколько частей.
+          if (m.media) for (let i = 0; i < (m.parts || 1); i++) tx.delete(ref('chats', room, 'media', i ? `${m.id}_${i}` : m.id));
+        }
+        // Не перетирать предпросмотр нового сообщения, пришедшего во время удаления.
+        if (latest && removed.has(latest.id) && latest.from === chat.lastFrom && chat.lastAt?.isEqual(latest.createdAt)) {
+          tx.update(roomRef, { lastText: summary(previous) || T('Сообщение удалено') });
+        }
+      });
+      if (!stillHere()) return;
+      if (historyWindow) historyWindow = historyWindow.filter(m => !removed.has(m.id));
+      if (state) {
+        for (const id of removed) state.ids.delete(id);
+        if (!state.ids.size) messageSelection = null;
+      }
+      drawMessageSelection();
+      if (historyWindow) drawMsgs();
+      if (removed.has(editingMsg)) stopMsgEdit();
+    } catch (e) { if (stillHere()) fail(e); }
+    finally { confirmingMessageDelete = false; drawMessageSelection(); }
   }
 
   /* ---------- Модерация ---------- */
@@ -5395,7 +5673,7 @@ export function setupSocial(ctx) {
   }
 
   function render(r) {
-    if (r.name !== 'chat') { closeGroupPresence(); stopMsgs?.(); stopMsgs = null; roomId = null; roomMsgs = []; historyWindow = roomSearch = messageJump = null; pendingMsg = ''; closeRoomTasks(); }
+    if (r.name !== 'chat') { messageSelection = null; closeGroupPresence(); stopMsgs?.(); stopMsgs = null; roomId = null; roomMsgs = []; historyWindow = roomSearch = messageJump = null; pendingMsg = ''; closeRoomTasks(); }
     finishRecording(false);
     playing?.audio.pause();
     playing = null;
@@ -5409,6 +5687,12 @@ export function setupSocial(ctx) {
   }
 
   view.addEventListener('click', e => {
+    const row = messageSelection && e.target.closest('.r-msg[data-mid]');
+    if (row) {
+      e.preventDefault();
+      toggleMessageSelection(row.dataset.mid);
+      return;
+    }
     if (e.target.closest('video')) return;
     const picture = viewable(e.target);
     if (picture) return openImage(picture);
@@ -5502,7 +5786,17 @@ export function setupSocial(ctx) {
     else if (d.sMsgTask) { closePick(); createTaskFromMessage(d.sMsgTask); }
     else if (d.sMsgSave) { closePick(); saveMessageText(d.sMsgSave); }
     else if (d.sMsgEdit) { closePick(); startMsgEdit(d.sMsgEdit); }
-    else if (d.sMsgDel) { closePick(); deleteMsg(d.sMsgDel); }
+    else if (d.sMsgSelect) {
+      closePick();
+      toggleMessageSelection(d.sMsgSelect);
+      document.getElementById(`msg-${d.sMsgSelect}`)?.querySelector('[data-s-msg-check]')?.focus({ preventScroll: true });
+    }
+    else if (d.sMsgForward && canForwardChatMessages()) { closePick(); openForwardPicker([d.sMsgForward]); }
+    else if (d.sSelectionForward !== undefined && canForwardChatMessages()) openForwardPicker(selectedChatMessages().map(m => m.id));
+    else if (d.sSelectionCopy !== undefined) copyMessageSelection();
+    else if (d.sSelectionDelete !== undefined) deleteChatMessages(selectedChatMessages().map(m => m.id), messageSelection);
+    else if (d.sSelectionCancel !== undefined) cancelMessageSelection();
+    else if (d.sMsgDel) { closePick(); deleteChatMessages([d.sMsgDel]); }
     else if (d.sMsgCancel !== undefined) stopMsgEdit();
     else if (d.sGroupAdd !== undefined) addToGroup();
     else if (d.sGroupName !== undefined) renameGroup();
@@ -5651,6 +5945,11 @@ export function setupSocial(ctx) {
   });
 
   view.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && messageSelection && !e.target.closest('dialog')) {
+      e.preventDefault();
+      cancelMessageSelection();
+      return;
+    }
     if (e.key === 'Escape' && roomSearch && e.target.closest('#room-search')) {
       e.preventDefault();
       toggleRoomSearch(false);
