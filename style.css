@@ -1654,14 +1654,32 @@ html { -webkit-tap-highlight-color: transparent; }
 .r-chat-form.recording > .r-iconbtn { margin-bottom: 0; }
 .r-chat-form.recording textarea, .r-chat-form.recording .emoji, .r-chat-form.recording .r-chat-photo, .r-chat-form.recording .r-mic { display: none; }
 .r-bubble .r-media { width: 300px; max-width: 100%; margin: 0; }
-.r-voice { display: flex; align-items: center; gap: 10px; width: 230px; max-width: 100%; padding: 2px 0; border: 0; background: none; color: inherit; }
-.r-voice-btn { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; }
+.r-voice {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: 24px 16px; column-gap: 10px; row-gap: 4px;
+  align-items: center; width: 376px; max-width: 100%; padding: 3px 0;
+  border: 0; background: none; color: inherit; text-align: start; cursor: pointer;
+}
+.r-voice-btn {
+  grid-area: 1 / 1 / 3 / 2; width: 44px; height: 44px; border-radius: 50%;
+  background: color-mix(in srgb, var(--link) 68%, var(--sub)); color: #fff;
+  display: grid; place-items: center;
+}
+.r-voice-btn svg { width: 22px; height: 22px; }
 .r-msg.mine .r-voice-btn { background: #fff; color: var(--accent); }
-.r-voice-wave { display: block; flex: 1 1 0; width: 100%; min-width: 0; height: 24px; color: var(--accent); }
+.r-voice-wave { grid-area: 1 / 2; display: block; width: 100%; min-width: 0; height: 22px; color: var(--sub); }
 .r-msg.mine .r-voice-wave { color: #fff; }
-.r-voice-wave path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: .46; }
-.r-voice-wave .r-voice-played { opacity: 1; clip-path: inset(0 var(--voice-unplayed, 100%) 0 0); }
-.r-voice-time { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.r-voice-wave path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .48; }
+.r-voice-wave .r-voice-played { stroke: var(--link); opacity: 1; clip-path: inset(0 var(--voice-unplayed, 100%) 0 0); }
+.r-msg.mine .r-voice-wave .r-voice-played { stroke: #fff; }
+.r-voice-time { grid-area: 2 / 2; color: var(--sub); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
+.r-msg.mine .r-voice-time { color: rgba(255, 255, 255, .8); }
+.r-bubble:has(> .r-voice) > .r-quote { width: 100%; min-width: 0; }
+.r-bubble:has(> .r-voice) > .r-quote span { max-width: 100%; }
+.r-bubble:has(> .r-voice):not(:has(> .r-reacts)) { position: relative; }
+.r-bubble:has(> .r-voice):not(:has(> .r-reacts)) > .r-msg-info {
+  position: absolute; inset-inline-end: 10px; bottom: 10px; float: none; margin: 0;
+}
 
 /* ---------- Телефон с крупным системным шрифтом: ничего не вылезает за экран ---------- */
 .card-foot { flex-wrap: wrap; row-gap: 10px; }
