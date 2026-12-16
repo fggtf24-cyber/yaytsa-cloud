@@ -36,8 +36,8 @@ const cards = (section = 'all', order = 'default', filter = 'all', query = '') =
 
 test('Recommended: standalone apps first, stable order within each tier, promotion unchanged', () => {
   assert.deepEqual(cards(), [
-    'promo', 'voicetype', 'yaitserez', 'prompter', 'sfx-library', 'database-app',
-    'yaytsegate-118', 'yaytsegate', 'smooth-cursor', 'yaytsechist', 'fig2ae',
+    'promo', 'smooth-cursor', 'voicetype', 'yaitserez', 'prompter', 'sfx-library', 'database-app',
+    'yaytsegate-118', 'yaytsegate', 'yaytsechist', 'fig2ae',
     'yaytsa-timer', 'forma', 'clean-voice', 'database-utility',
   ]);
 });

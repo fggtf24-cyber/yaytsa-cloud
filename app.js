@@ -1277,7 +1277,7 @@ const promo = () => {
 };
 
 // Категория описывает назначение, а не зависимость от сторонней программы.
-const catalogAddons = new Set(['smooth-cursor', 'fig2ae', 'clean-voice']);
+const catalogAddons = new Set(['fig2ae', 'clean-voice']);
 const recommendationTier = a => Number(catsOf(a).includes('Утилиты') || catalogAddons.has(a.id));
 
 function renderApps() {
