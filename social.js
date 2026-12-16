@@ -2956,11 +2956,6 @@ export function setupSocial(ctx) {
     } finally { button.disabled = false; }
   }
 
-  const narrowProfile = matchMedia('(max-width: 640px)');
-  narrowProfile.addEventListener('change', () => {
-    const r = ctx.route();
-    if (r.name === 'u') renderProfile(r.handle, '');
-  });
   async function renderProfile(name, tab) {
     stopProfileSong();
     if (notReady()) return;
@@ -3010,7 +3005,6 @@ export function setupSocial(ctx) {
 
     const p = people.get(uid);
     if (!p) return note(T('Пользователь @{name} не найден.', { name: esc(name) }));
-    if (!tab && !narrowProfile.matches) tab = 'posts';
     const isMe = uid === me();
     document.title = `${p.name || p.username} (@${p.username}) — ${T('Яйца Cloud')}`;
 
