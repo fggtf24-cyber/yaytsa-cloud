@@ -44,7 +44,7 @@ assert.equal(subscriptions.length, 3);
 assert.equal(batch1.query.p[1][2].length, 30);
 assert.equal(batch2.query.p[1][2].length, 19);
 assert(!batch1.query.p[1][2].includes('me'));
-assert.equal(batch1.query.p[2][2].getTime(), now - 2 * beat);
+assert.equal(batch1.query.p.length, 2); // только uid, без составного индекса
 batch1.callback(docs([{ at: now - 1 }, { at: now, away: true }, { at: 1 }]));
 batch2.callback(docs([], true));
 assert(status.hidden); // ждать ответа сервера от всех частей
@@ -61,6 +61,9 @@ assert.equal(status.textContent, '2 в сети · 50 участников');
 now += 2 * beat;
 timer(); // истечение отметки без Firestore
 assert.equal(status.textContent, '1 в сети · 50 участников');
+typing.error(new Error('typing denied'));
+assert.equal(status.textContent, '1 в сети · 50 участников');
+assert(!batch1.stopped && !batch2.stopped);
 focused = false;
 events.blur();
 assert.equal(status.textContent, '0 в сети · 50 участников');
@@ -80,15 +83,11 @@ assert(subscriptions[3].stopped && subscriptions[4].stopped);
 vm.roomGroup = { id: 'g', members: ['me', 'else'] };
 live.watchGroupPresence();
 assert.equal(subscriptions.length, 6);
-subscriptions[5].error({ code: 'failed-precondition' });
-assert(subscriptions[5].stopped);
-assert.equal(subscriptions.length, 7);
-assert.equal(subscriptions[6].query.p.length, 2); // запасной запрос ограничен только uid участников
-subscriptions[6].callback(docs([{ at: now - 2 * beat }, { at: now, away: true }]));
+subscriptions[5].callback(docs([{ at: now - 2 * beat }, { at: now, away: true }]));
 assert.equal(status.textContent, '0 в сети · 2 участника');
 route = {};
 live.watchGroupPresence();
-assert(subscriptions[6].stopped);
+assert(subscriptions[5].stopped);
 live.closeRoomLive();
 assert(typing.stopped);
 console.log('ok: group presence');

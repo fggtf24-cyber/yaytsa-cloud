@@ -3759,7 +3759,7 @@ export function setupSocial(ctx) {
   function watchGroupPresence() {
     const group = roomGroup;
     const route = ctx.route();
-    if (!group || !group.members.includes(me()) || liveRoom !== group.id || route.group !== group.id || document.hidden) {
+    if (!group || !group.members.includes(me()) || roomId !== group.id || route.group !== group.id || document.hidden) {
       if (groupPresence) {
         closeGroupPresence();
         drawRoomStatus();
@@ -3770,32 +3770,24 @@ export function setupSocial(ctx) {
     const key = JSON.stringify([group.id, ids]);
     if (groupPresence?.key === key) return;
     closeGroupPresence();
-    // В группе до 50 человек. Слушаем только видимую группу, двумя запросами максимум:
-    // старые отметки не загружаются, а свежие истекают на клиенте без запросов по таймеру.
-    const cutoff = new Date(Date.now() - 2 * BEAT);
+    // Читаем только участников открытой группы (до 49 чужих статусов), в два запроса максимум.
+    // Фильтруем away и срок свежести на клиенте: составной индекс не нужен.
     const current = groupPresence = { key, stops: [], batches: Array(Math.ceil(ids.length / 30)).fill(null) };
     for (let offset = 0; offset < ids.length; offset += 30) {
       const index = offset / 30;
       const memberIds = F().where(F().documentId(), 'in', ids.slice(offset, offset + 30));
-      const subscribe = withCutoff => {
-        const filters = withCutoff ? [memberIds, F().where('at', '>', cutoff)] : [memberIds];
-        const query = F().query(col('presence'), ...filters);
-        current.stops[index] = F().onSnapshot(query, { includeMetadataChanges: true }, snap => {
-          if (groupPresence !== current || current.failed || snap.metadata.fromCache) return;
-          current.batches[index] = snap.docs.map(d => d.data());
-          drawRoomStatus();
-        }, error => {
-          if (groupPresence !== current || current.failed) return;
-          current.stops[index]?.();
-          // Запасной вариант без составного индекса: читаем только участников этой группы.
-          if (withCutoff && error.code === 'failed-precondition') return subscribe(false);
-          current.failed = true;
-          current.stops.forEach(stop => stop());
-          drawRoomStatus();
-          console.error(error);
-        });
-      };
-      subscribe(true);
+      const query = F().query(col('presence'), memberIds);
+      current.stops[index] = F().onSnapshot(query, { includeMetadataChanges: true }, snap => {
+        if (groupPresence !== current || current.failed || snap.metadata.fromCache) return;
+        current.batches[index] = snap.docs.map(d => d.data());
+        drawRoomStatus();
+      }, error => {
+        if (groupPresence !== current || current.failed) return;
+        current.failed = true;
+        current.stops.forEach(stop => stop());
+        drawRoomStatus();
+        console.error(error);
+      });
     }
     drawRoomStatus();
   }
@@ -3808,7 +3800,8 @@ export function setupSocial(ctx) {
       watchGroupPresence();
       return drawRoomStatus();
     }
-    closeRoomLive();
+    if (roomGroup && groupPresence && roomId === roomGroup.id) stopLive?.();
+    else closeRoomLive();
     if (!roomId || inSavedChat()) return;
     const id = liveRoom = roomId;
     const stops = [F().onSnapshot(col('chats', id, 'typing'), snap => {
@@ -3820,7 +3813,12 @@ export function setupSocial(ctx) {
         else typingUntil.set(ch.doc.id, Date.now() + 6000);
       });
       drawRoomStatus();
-    }, () => { if (liveRoom === id) liveRoom = null; })]; // личного чата ещё нет в базе: подпишемся, когда он появится
+    }, () => {
+      if (liveRoom !== id) return;
+      liveRoom = null; // личного чата ещё нет в базе: подпишемся, когда он появится
+      typingUntil.clear();
+      drawRoomStatus();
+    })];
     if (roomPeer) stops.push(F().onSnapshot(ref('presence', roomPeer), d => { peerPresence = d.data() || null; drawRoomStatus(); }, console.error));
     stopLive = () => stops.forEach(stop => stop());
     watchGroupPresence();
@@ -3837,7 +3835,7 @@ export function setupSocial(ctx) {
   function drawRoomStatus() {
     clearTimeout(statusTimer);
     const box = view.querySelector('[data-room-status]');
-    if (!liveRoom || liveRoom !== roomId || !box) return;
+    if (!box || (!groupPresence && (!liveRoom || liveRoom !== roomId))) return;
     const now = Date.now();
     const typers = [...typingUntil].filter(([, until]) => until > now).map(([uid]) => uid);
     let text = '', cls = '', presenceExpires = Infinity;
