@@ -1401,7 +1401,8 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
 .r-tasks-list li:has(input:checked) .r-task-open .r-task-text { text-decoration: line-through; color: var(--sub); }
 .r-task-done-by:not([hidden]) { display: block; color: var(--sub); font-size: 11px; line-height: 1.35; }
 .r-tasks-list li[data-reorder-task] { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.r-task-grip { flex: 0 0 18px; align-self: center; color: var(--sub); cursor: grab; text-align: center; font-size: 18px; }
+.r-tasks-list:has([data-reorder-task] ~ [data-reorder-task]) .r-task-drag-area { touch-action: none; cursor: grab; }
+.r-tasks-list [data-dragging=true] .r-task-drag-area { cursor: grabbing; }
 .r-tasks-list li[data-dragging=true] { opacity: .35; }
 .r-tasks-list li[data-drop]::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; height: 2px; border-radius: 2px; background: var(--accent); pointer-events: none; }
 .r-tasks-list li[data-drop=before]::after { top: -1px; }
@@ -1431,6 +1432,10 @@ html[data-theme=light] .r-proj-badge { color: hsl(var(--h) 65% 38%); }
   line-height: 20px;
   overflow-wrap: anywhere;
 }
+/* Центральная область занимает всю ширину и высоту между кнопками. */
+.r-task-open:has(> .r-task-drag-area) { align-items: stretch; gap: 0; padding: 0; }
+.r-task-drag-area { flex: 1; padding: 9px 5px; }
+.r-task-open:has(> .r-task-drag-area) > svg { align-self: flex-start; margin: 11px 3px 0 0; }
 .r-task-open span { min-width: 0; }
 .r-task-open svg { flex: none; margin-top: 2px; color: var(--sub); }
 .r-task-detail .r-tasks-head { margin-bottom: 8px; color: var(--sub); }

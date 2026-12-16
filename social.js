@@ -676,15 +676,11 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     row.append(label, details);
     if (draggable) {
       row.dataset.reorderTask = task.id;
-      const grip = document.createElement('span');
-      grip.className = 'r-task-grip';
-      grip.setAttribute('aria-hidden', 'true');
-      grip.textContent = '⠿';
-      row.append(grip);
+      details.firstElementChild.classList.add('r-task-drag-area');
     }
     return row;
   };
-  // Удержание не мешает обычной прокрутке: захватываем жест только после паузы.
+  // Тап открывает задачу; движение за её текст начинает перетаскивание без таймера.
   let drag = null;
   let suppressDragClick = false;
   const scrollBody = panel.querySelector('.r-tasks-body');
@@ -732,21 +728,19 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     markDrop(d.y);
     d.frame = requestAnimationFrame(dragFrame);
   };
-  const startDrag = (target, x, y, id, type) => {
-    if (drag || target.closest('label, input') || !reorderTasks) return;
+  const startDrag = (target, x, y, id) => {
+    if (drag || !target.closest('.r-task-drag-area') || !reorderTasks) return;
     const row = target.closest('[data-reorder-task]');
     const tasks = currentTasks();
     const rows = [...list.querySelectorAll('[data-reorder-task]')];
     const from = tasks.findIndex(t => t.id === row?.dataset.reorderTask);
     if (from < 0 || tasks.length < 2 || rows.length !== tasks.length) return;
-    drag = { row, rows, tasks, task: tasks[from], project: current, from, to: from, startX:x, startY:y, y, id, type };
-    drag.timer = setTimeout(activateDrag, 350);
+    drag = { row, rows, tasks, task: tasks[from], project: current, from, to: from, startX:x, startY:y, y, id };
   };
   const finishDrag = (drop = false) => {
     const d = drag;
     if (!d) return;
     drag = null;
-    clearTimeout(d.timer);
     if (!d.proxy) return;
     cancelAnimationFrame(d.frame);
     delete d.row.dataset.dragging;
@@ -754,7 +748,6 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
     d.proxy.remove();
     panel.classList.remove('task-dragging');
     suppressDragClick = true;
-    setTimeout(() => { suppressDragClick = false; }, 250);
     if (!drop || current !== d.project || d.from === d.to) return;
     // Только затронутый диапазон, одной транзакцией. Переменный порядок читается ещё раз внутри неё.
     const lo = Math.min(d.from, d.to), hi = Math.max(d.from, d.to);
@@ -766,8 +759,10 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
   const trackDrag = (event, x, y) => {
     if (!drag) return;
     if (!drag.proxy) {
-      if (Math.hypot(x - drag.startX, y - drag.startY) > 8) finishDrag();
-      return;
+      if (Math.hypot(x - drag.startX, y - drag.startY) < 4) return;
+      drag.y = y;
+      activateDrag();
+      if (!drag.proxy) return;
     }
     if (event.cancelable) event.preventDefault();
     drag.y = y;
@@ -776,37 +771,32 @@ export function bindChatTasks(chat, { T, add, addProject, moveTask, swapTasks, r
   const dragEvents = new AbortController();
   const dragOpts = { signal: dragEvents.signal };
   list.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'touch' && e.button === 0 && e.isPrimary) startDrag(e.target, e.clientX, e.clientY, e.pointerId, 'pointer');
+    if (e.button !== 0 || !e.isPrimary) return;
+    suppressDragClick = false;
+    startDrag(e.target, e.clientX, e.clientY, e.pointerId);
   }, dragOpts);
   document.addEventListener('pointermove', e => {
-    if (drag?.type === 'pointer' && drag.id === e.pointerId) trackDrag(e, e.clientX, e.clientY);
-  }, { ...dragOpts, passive:false });
+    if (drag?.id === e.pointerId) trackDrag(e, e.clientX, e.clientY);
+  }, { ...dragOpts, passive: false });
   document.addEventListener('pointerup', e => {
-    if (drag?.type === 'pointer' && drag.id === e.pointerId) finishDrag(true);
+    if (drag?.id === e.pointerId) {
+      if (drag.proxy) markDrop(e.clientY);
+      finishDrag(true);
+    }
   }, dragOpts);
   document.addEventListener('pointercancel', e => {
-    if (drag?.type === 'pointer' && drag.id === e.pointerId) finishDrag();
+    if (drag?.id === e.pointerId) finishDrag();
   }, dragOpts);
-  list.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1) return finishDrag();
-    const p = e.touches[0];
-    startDrag(e.target, p.clientX, p.clientY, p.identifier, 'touch');
-  }, { ...dragOpts, passive:true });
-  list.addEventListener('touchmove', e => {
-    const p = drag?.type === 'touch' && [...e.touches].find(t => t.identifier === drag.id);
-    if (p) trackDrag(e, p.clientX, p.clientY);
-  }, { ...dragOpts, passive:false });
-  for (const type of ['touchend','touchcancel']) list.addEventListener(type, e => {
-    if (drag?.type !== 'touch' || ![...e.changedTouches].some(t => t.identifier === drag.id)) return;
-    if (drag.proxy && e.cancelable) e.preventDefault();
-    finishDrag(type === 'touchend');
-  }, { ...dragOpts, passive:false });
   list.addEventListener('click', e => {
-    if (suppressDragClick) { e.preventDefault(); e.stopPropagation(); }
-  }, { ...dragOpts, capture:true });
+    if (suppressDragClick && e.detail > 0) {
+      suppressDragClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, { ...dragOpts, capture: true });
   list.addEventListener('contextmenu', e => {
-    if (drag?.proxy || drag?.type === 'touch') { e.preventDefault(); e.stopPropagation(); }
-  }, { ...dragOpts, capture:true });
+    if (drag?.proxy || (drag && e.pointerType === 'touch')) { e.preventDefault(); e.stopPropagation(); }
+  }, { ...dragOpts, capture: true });
   window.addEventListener('blur', () => finishDrag(), dragOpts);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && drag) { e.preventDefault(); e.stopPropagation(); finishDrag(); }
