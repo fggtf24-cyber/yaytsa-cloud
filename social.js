@@ -3127,7 +3127,7 @@ export function setupSocial(ctx) {
       ${roomSearchButton()}
       ${muteBtn()}
       ${chatTasksButton(T)}
-      <details class="r-menu">
+      <details class="r-menu r-group-menu">
         <summary class="r-iconbtn" aria-label="${T('Ещё')}">${ICON.dots}</summary>
         <div class="r-menu-list">
           ${g.owner === me() ? `
@@ -5390,6 +5390,18 @@ export function setupSocial(ctx) {
   const readIfActive = () => { if (ctx.route().name === 'chat') markSeen(); };
   document.addEventListener('visibilitychange', readIfActive);
   window.addEventListener('focus', readIfActive);
+  document.addEventListener('click', e => {
+    const menu = view.querySelector('.r-group-menu[open]');
+    if (menu && !menu.contains(e.target)) menu.open = false;
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const menu = view.querySelector('.r-group-menu[open]');
+    if (!menu) return;
+    const focusInside = menu.contains(document.activeElement);
+    menu.open = false;
+    if (focusInside) menu.querySelector('summary')?.focus({ preventScroll: true });
+  });
   document.addEventListener('click', e => {
     document.querySelectorAll('.emoji[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
   });

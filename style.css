@@ -628,9 +628,16 @@ a.r-stat:hover b { text-decoration: underline; }
 }
 .r-room .r-room-latest { flex: none; align-self: flex-end; margin: 6px 12px; }
 .r-room .r-room-latest, .r-room-search .r-pill { min-height: 32px; }
-.r-room-search { flex: 0 1 auto; min-height: 0; max-height: min(40%, 320px); overflow: auto; padding: 0 12px 8px; border-bottom: 1px solid var(--rule); }
-.r-room-search input { width: 100%; padding: 7px 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; }
-.r-room-search-note { color: var(--sub); margin: 5px 0; font-size: 12px; }
+.r-room-search {
+  flex: 0 1 auto; min-height: 0; max-height: min(40%, 320px); overflow: auto;
+  padding: 10px max(16px, calc((100% - 600px) / 2)); background: var(--card2); border-bottom: 1px solid var(--rule);
+}
+.r-room-search input {
+  display: block; width: 100%; min-height: 38px; padding: 8px 12px;
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 10px;
+}
+.r-room-search input:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.r-room-search-note { color: var(--sub); margin: 7px 2px 3px; font-size: 12px; }
 .r-room-search-results { display: grid; gap: 3px; margin-bottom: 5px; }
 .r-room-search-results button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; text-align: start; padding: 6px 9px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .r-room-search-results button:hover { background: var(--hover); }
@@ -2295,6 +2302,9 @@ html[data-theme=light] .r-prem-egg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
 .content:has(> [data-skin=pixel]) :is(.r-pill, .r-tabs a) { box-shadow: 0 0 0 2px #000, 3px 3px 0 2px #000; color: #111; }
 .content:has(> [data-skin=pixel]) :is(.r-pill, .r-tabs a):active { transform: translate(3px, 3px); box-shadow: 0 0 0 2px #000; }
 .content:has(> [data-skin=pixel]) .r-pill.primary { background: #E63946; color: #FFF; }
+/* Подложка совпадает с небом, но не просвечивает тёмный край при уходе с hover. */
+.content:has(> [data-skin=pixel]) .r-phead-actions .r-pill.ghost { background: var(--panel); transition: none; }
+.content:has(> [data-skin=pixel]) .r-phead-actions .r-pill.ghost:hover { background: var(--pill); }
 .content:has(> [data-skin=pixel]) .r-phead-actions .r-pill.primary[data-s-follow] { background: var(--panel); color: var(--text); }
 .content:has(> [data-skin=pixel]) .r-phead-actions .r-pill.primary[data-s-follow]:hover { background: color-mix(in srgb, var(--panel), #fff 16%); }
 .content:has(> [data-skin=pixel]) :is(.r-phead-text h1, .r-card-title, .r-tabs a, .r-pill) { font-family: "Press Start 2P", monospace; letter-spacing: 0; }
