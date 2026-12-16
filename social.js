@@ -2772,23 +2772,46 @@ export function setupSocial(ctx) {
 
   };
   function profileSongCard(p, uid) {
+    const art = p.song?.cover;
+    const cover = typeof art === 'string' && art.length <= 18000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(art) ? art : '';
     const own = uid === me(), prime = !!premOf(uid), song = validSong(p.song) ? p.song : null;
     if ((!prime || !song) && !(own && (prime || song))) return '';
     return `
       <section class="r-profile-song" aria-label="${T('Песня профиля')}" data-profile-song-card>
         <div class="r-profile-song-top">
-          <span class="r-profile-record">${songOpIcon}</span>
-          <div class="r-profile-song-label"><small>${T('Песня профиля')}</small>
-            <b>${song ? esc(song.title) : T('Добавить песню')}</b></div>
-          ${prime && song ? `<button type="button" class="r-profile-song-play" data-s-song-play aria-label="${T('Слушать песню')}">${ICON.play}</button>` : ''}
+          ${own && song ? `<button type="button" class="r-song-summary" data-s-song-edit aria-haspopup="dialog" aria-label="${T('Изменить песню')}: ${esc(song.title)}">` : '<div class="r-song-summary">'}
+            <span class="r-profile-record">${song && cover ? `<img src="${esc(cover)}" alt="" width="32" height="32">` : songOpIcon}</span>
+            <span class="r-profile-song-label">
+              ${song
+                ? `<small>${T('Песня профиля')}</small><b title="${esc(song.title)}">${esc(song.title)}</b>`
+                : `<b>${T('Песня профиля')}</b><small>${T('MP3 до 15 МБ')}</small>`}
+            </span>
+          ${own && song ? '</button>' : '</div>'}
+          ${prime && song ? `<button type="button" class="r-profile-song-play" data-s-song-play aria-label="${T('Слушать песню')}">${ICON.play}</button>`
+            : own && prime ? `<label class="r-profile-song-play" title="${T('Загрузить MP3')}">${ICON.plus}<input class="sr" type="file" accept=".mp3,audio/mpeg" data-s-song-file aria-label="${T('Загрузить MP3')}"></label>` : ''}
         </div>
         <div data-profile-song-audio hidden></div>
-        ${own ? `<div class="r-profile-song-tools">
-          ${prime ? `<label class="r-pill ghost small">${T(song ? 'Заменить MP3' : 'Загрузить MP3')}<input class="sr" type="file" accept=".mp3,audio/mpeg" data-s-song-file></label>` : ''}
-          ${song ? `<button type="button" class="link linkbtn" data-s-song-remove>${T('Удалить песню')}</button>` : ''}
-          ${prime ? `<small>${T('MP3 до 15 МБ. Файлы больше 5 МБ сжимаются перед загрузкой.')}</small>` : ''}
-        </div>` : ''}
       </section>`;
+  }
+
+  function editProfileSong() {
+    const uid = me(), song = people.get(uid)?.song;
+    if (!uid || shownProfile !== uid || !validSong(song) || view.querySelector('.r-song-manage')) return;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'r-crop r-ask r-song-manage';
+    dlg.setAttribute('aria-labelledby', 'profile-song-edit-title');
+    dlg.innerHTML = `
+      <div class="r-crop-box">
+        <h2 id="profile-song-edit-title">${T('Песня профиля')}</h2>
+        <p class="r-sub r-song-dialog-title">${esc(song.title)}</p>
+        <div class="r-crop-bar">
+          <button type="button" class="btn" data-s-song-cancel>${T('Отмена')}</button>
+          <button type="button" class="btn danger" data-s-song-remove>${T('Удалить песню')}</button>
+          ${premOf(uid) ? `<label class="btn primary r-song-pick">${T('Заменить MP3')}<input class="sr" type="file" accept=".mp3,audio/mpeg" data-s-song-file></label>` : ''}
+        </div>
+      </div>`;
+    dlg.addEventListener('close', () => dlg.remove(), { once: true });
+    view.append(dlg); dlg.showModal();
   }
 
   async function saveProfileSong(file) {
@@ -2812,9 +2835,10 @@ export function setupSocial(ctx) {
           return ctx.toast(T('Не получилось сжать MP3. Попробуйте файл до 5 МБ или песню короче 12 минут.'));
         }
       }
+      const cover = await import('./profile-song-cover.js?v=1').then(m => m.readSongCover(file)).catch(() => '');
       if (me() !== uid) return;
       const f = F(), batch = f.writeBatch(ctx.db);
-      const song = { title, version: crypto.randomUUID().replaceAll('-', ''), bytes: track.size, parts: songPartCount(track.size) };
+      const song = { title, version: crypto.randomUUID().replaceAll('-', ''), bytes: track.size, parts: songPartCount(track.size), ...(cover ? { cover } : {}) };
       for (let i = 0; i < SONG_SLOTS; i++) {
         const part = songChunk(uid, i);
         if (i < song.parts) {
@@ -2919,7 +2943,7 @@ export function setupSocial(ctx) {
     }
     if (button.disabled) return;
     stopProfileSong();
-    const current = profileSongPlayer = { slot, audio: null, url: '' };
+    const current = profileSongPlayer = { uid, version: song.version, slot, audio: null, url: '' };
     const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
     try {
       current.context = AudioCtx ? new AudioCtx() : null;
@@ -2957,7 +2981,6 @@ export function setupSocial(ctx) {
   }
 
   async function renderProfile(name, tab) {
-    stopProfileSong();
     if (notReady()) return;
     const my = ++seq;
     let uid;
@@ -2970,6 +2993,7 @@ export function setupSocial(ctx) {
     }
     if (my !== seq) return;
     if (!uid) return note(T('Пользователь @{name} не найден.', { name: esc(name) }));
+    if (profileSongPlayer && profileSongPlayer.uid !== uid) stopProfileSong();
     shownProfile = uid;
     if (!document.querySelector(`.r-profile[data-uid="${CSS.escape(uid)}"]`)) note(T('Загрузка…'));
 
@@ -3047,7 +3071,7 @@ export function setupSocial(ctx) {
         <h2 class="r-card-title"><span class="r-overview-name">${esc(p.name || p.username)}</span><span class="r-overview-about">${T('О себе')}</span></h2>
         ${p.bio ? `<p class="r-card-text">${rich(p.bio)}</p>` : ''}
         ${birthdayLine(p)}
-        ${!tab ? profileSongCard(p, uid) : ''}
+        ${profileSongCard(p, uid)}
         <div class="r-stats">
           ${stat(ins.length, 'Подписчики', `${base}/followers`)}
           ${stat(outs.length, 'Подписки', `${base}/following`)}
@@ -3089,15 +3113,29 @@ export function setupSocial(ctx) {
       </div>`;
     const skin = skinOf(uid);
     const currentSkin = view.querySelector(':scope > .r-skin');
-    if (currentSkin && currentSkin.dataset.skin === skin && currentSkin.dataset.uid === uid) {
-      // Keep the animated layer connected across profile tab changes.
-      for (const child of [...view.children]) {
-        if (child !== currentSkin) child.remove();
+    const preserveSkin = currentSkin && currentSkin.dataset.skin === skin && currentSkin.dataset.uid === uid;
+    const player = profileSongPlayer;
+    const oldSong = player?.uid === uid && player.version === p.song?.version && premOf(uid)
+      ? player.slot.closest('[data-profile-song-card]') : null;
+    if (player && !oldSong?.isConnected) stopProfileSong();
+    const previousChildren = [...view.children];
+    view.insertAdjacentHTML('beforeend', (preserveSkin ? '' : (skinLayer(uid) || themeLayer(uid))) + page(main, aside));
+    const newPage = view.lastElementChild;
+    const songPlaceholder = newPage.querySelector('[data-profile-song-card]');
+    if (oldSong?.isConnected && songPlaceholder) {
+      // Same track, same audio element, even while switching profile tabs.
+      const wasPlaying = player.audio && !player.audio.paused;
+      if (songPlaceholder.parentNode.moveBefore) {
+        songPlaceholder.parentNode.moveBefore(oldSong, songPlaceholder);
+        songPlaceholder.remove();
+      } else {
+        songPlaceholder.replaceWith(oldSong);
+        if (wasPlaying && player.audio.paused) player.audio.play().catch(() => {});
       }
-      view.insertAdjacentHTML('beforeend', page(main, aside));
-      if (skin === 'glass') currentSkin.style.setProperty('--th', glassTint(p));
-    } else {
-      view.innerHTML = (skinLayer(uid) || themeLayer(uid)) + page(main, aside);
+    }
+    for (const child of previousChildren) if (!preserveSkin || child !== currentSkin) child.remove();
+    if (preserveSkin && skin === 'glass') currentSkin.style.setProperty('--th', glassTint(p));
+    if (!preserveSkin) {
       const nextSkin = view.querySelector(':scope > .r-skin');
       if (nextSkin) nextSkin.dataset.uid = uid;
     }
@@ -6201,7 +6239,9 @@ export function setupSocial(ctx) {
     }
     const d = t.dataset;
     if (d.sSongPlay !== undefined) playProfileSong(t);
-    else if (d.sSongRemove !== undefined) removeProfileSong();
+    else if (d.sSongEdit !== undefined) editProfileSong();
+    else if (d.sSongCancel !== undefined) t.closest('dialog')?.close();
+    else if (d.sSongRemove !== undefined) { t.closest('dialog')?.close(); removeProfileSong(); }
     else if (d.playPostVideo) playPostVideo(t);
     else if (d.postVideoClear !== undefined) {
       const form = t.closest('form');
@@ -6341,7 +6381,9 @@ export function setupSocial(ctx) {
 
   view.addEventListener('change', e => {
     if (e.target.matches('[data-s-song-file]')) {
-      const file = e.target.files[0]; e.target.value = ''; void saveProfileSong(file); return;
+      const file = e.target.files[0]; e.target.value = '';
+      if (file) { e.target.closest('dialog')?.close(); void saveProfileSong(file); }
+      return;
     }
     if (e.target.closest('.r-submit')) syncUpdateCheck(e.target.closest('form')); // тег, выбранный из подсказки
     if (e.target.matches('[data-s-privacy]')) setPrivacy(e.target.dataset.sPrivacy, e.target.value);

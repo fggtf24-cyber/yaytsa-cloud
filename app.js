@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=129';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=147';
+import { EN, TERMS } from './i18n.js?v=130';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=148';
 import { openImage } from './viewer.js?v=2';
 import { setupNewYear, newYearBadge } from './newyear.js?v=1';
 
@@ -2525,7 +2525,7 @@ function perks() {
     ['theme', 'Тема профиля', 'Страница профиля в вашем цвете, а в шапке — узор из любимого эмодзи, как в Telegram.',
       `<div class="perk-theme"><div class="r-theme" style="--th:#7a3b52"></div><span class="r-theme-dots">${Array.from({ length: 14 }, (_, i) => `<i style="left:${8 + (i % 7) * 14 + (i > 6 ? 7 : 0)}%;top:${i > 6 ? 70 : 28}%;font-size:${16 + (i % 3) * 3}px;opacity:.3">🦇</i>`).join('')}</span>${egg('#FF6F91')}</div>`],
     ['song', 'Песня профиля', 'Загрузите MP3 до 15 МБ. Посетители смогут включить его в разделе «Обзор».',
-      `<div class="r-profile-song"><div class="r-profile-song-top"><span class="r-profile-record"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${PERK_ICON.song}</svg></span><div class="r-profile-song-label"><small>${T('Песня профиля')}</small><b>${T('Любимый трек')}</b></div><span class="r-profile-song-play" aria-hidden="true">▶</span></div></div>`],
+      `<div class="r-profile-song"><div class="r-profile-song-top"><div class="r-song-summary"><span class="r-profile-record"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${PERK_ICON.song}</svg></span><div class="r-profile-song-label"><small>${T('Песня профиля')}</small><b>${T('Любимый трек')}</b></div></div><span class="r-profile-song-play" aria-hidden="true">▶</span></div></div>`],
     ['react', 'Реакции стикерами', 'Ставьте на сообщения не только обычные эмодзи, а 16 стикеров-яиц.',
       bubble(T('Завтра в 9 созвон?'), `<div class="r-reacts">${['egg03', 'egg15', 'egg31'].map((st, i) => `<span class="r-react${i ? '' : ' on'}"><img src="assets/stickers/${st}.webp" alt=""><span>${[3, 2, 1][i]}</span></span>`).join('')}</div>`)],
     ['later', 'Отложенные сообщения и посты', 'Напишите сейчас — уйдёт в нужное время: через час, вечером или завтра утром.',

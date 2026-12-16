@@ -1,6 +1,8 @@
 // Английский перевод интерфейса. Ключ — русская строка из кода, поэтому отдельные имена ключей не нужны.
 // {name} и другие метки в фигурных скобках подставляет функция T в app.js.
 export const EN = {
+  'Изменить песню': 'Edit song',
+  'MP3 до 15 МБ': 'MP3 up to 15 MB',
   'Сжимаем MP3 на устройстве…': 'Compressing MP3 on this device…',
   'Не получилось сжать MP3. Попробуйте файл до 5 МБ или песню короче 12 минут.': 'Could not compress the MP3. Try a file under 5 MB or a track shorter than 12 minutes.',
   'Громкость': 'Volume',

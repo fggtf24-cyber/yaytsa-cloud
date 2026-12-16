@@ -332,7 +332,8 @@ service cloud.firestore {
         || (resource != null && (request.resource.data.get(k, '') == resource.data.get(k, '') || premOn(resource.data)));
     }
     function validProfileSong(s) {
-      return s is map && s.keys().hasOnly(['title','version','bytes','parts'])
+      return s is map && s.keys().hasOnly(['title','version','bytes','parts','cover'])
+        && (!('cover' in s) || (str(s.cover, 24, 18000) && s.cover.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
         && str(s.title, 1, 100) && s.version is string && s.version.matches('^[a-f0-9]{32}$')
         && s.bytes is int && s.bytes > 0 && s.bytes <= 5242880
         && s.parts is int && s.parts >= 1 && s.parts <= 8
