@@ -736,7 +736,7 @@ a.r-stat:hover b { text-decoration: underline; }
   text-align: left; font-weight: 600;
 }
 .me-menu a:hover, .me-menu button:hover { background: var(--pill); }
-.search-panel { left: 0; top: calc(100% + 8px); width: min(420px, calc(100vw - 32px)); max-height: min(70vh, 520px); overflow-y: auto; padding: 6px; }
+.search-panel { inset-inline: 0; top: calc(100% + 6px); width: 100%; max-height: min(65dvh, 500px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
 .s-title { margin: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sub); }
 .s-empty { padding: 14px; }
 .s-item {
@@ -828,7 +828,6 @@ form.dropping { outline: 2px dashed var(--accent); outline-offset: 2px; }
   .bell, .theme, .lang { width: 40px; min-width: 40px; height: 40px; }
   .search-wrap { order: 10; flex: 1 1 100%; }
   .search-wrap .search { width: 100%; }
-  .search-panel { position: fixed; left: 16px; right: 16px; top: 116px; width: auto; }
   .sub { flex-direction: column; }
   .cookie { flex-direction: column; align-items: stretch; text-align: left; }
 }
@@ -973,7 +972,6 @@ html { scrollbar-gutter: stable; scroll-padding-top: calc(var(--top-h) + 12px); 
 .rail a { width: 92px; text-align: center; }
 /* Надписи не обрываем: длинное название переносится на вторую строку */
 .s-item b, .s-item small { white-space: normal; overflow-wrap: anywhere; }
-.search-panel { width: min(480px, calc(100vw - 32px)); }
 .card h2 { min-width: 0; overflow-wrap: anywhere; }
 .card-head .tag { flex: none; white-space: nowrap; }
 @media (max-width: 640px) {
@@ -988,7 +986,6 @@ html { scrollbar-gutter: stable; scroll-padding-top: calc(var(--top-h) + 12px); 
   html { scroll-padding-bottom: 84px; }
   .toast, .cookie { bottom: 84px; }
   .edit-bar { bottom: 80px; }
-  .search-panel { top: calc(var(--top-h) + 4px); }
 }
 
 /* Админские разделы: внизу меню, за линией и серым цветом */
