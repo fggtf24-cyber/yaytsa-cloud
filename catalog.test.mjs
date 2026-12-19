@@ -38,21 +38,33 @@ test('Recommended: standalone apps first, stable order within each tier, promoti
   assert.deepEqual(cards(), [
     'promo', 'smooth-cursor', 'voicetype', 'yaitserez', 'prompter', 'sfx-library', 'database-app',
     'yaytsegate-118', 'yaytsegate', 'yaytsechist', 'fig2ae',
-    'yaytsa-timer', 'forma', 'clean-voice', 'database-utility',
+    'keyflip', 'yaytsa-timer', 'forma', 'clean-voice', 'database-utility',
   ]);
 });
 
 test('Recommendation order composes with existing type and text filters', () => {
   assert.deepEqual(cards('all', 'default', 'Видео', 'db'), ['database-app', 'database-utility']);
   assert.deepEqual(cards('all', 'default', 'Утилиты'), [
-    'yaytsegate-118', 'yaytsegate', 'yaytsechist', 'yaytsa-timer', 'forma', 'database-utility',
+    'yaytsegate-118', 'yaytsegate', 'yaytsechist', 'keyflip', 'yaytsa-timer', 'forma', 'database-utility',
   ]);
 });
 
 test('Other sorts and sections preserve their previous order', () => {
-  assert.deepEqual(cards('all', 'new').slice(0, 3), ['promo', 'yaytsegate-118', 'yaytsegate']);
+  assert.deepEqual(cards('all', 'new').slice(0, 3), ['promo', 'keyflip', 'yaytsegate-118']);
   assert.deepEqual(cards('all', 'dl').slice(0, 4), ['promo', 'yaytsegate-118', 'fig2ae', 'voicetype']);
   assert.deepEqual(cards('community', 'new'), ['community-utility', 'community-video']);
   assert.deepEqual(cards('community', 'top'), ['community-video', 'community-utility']);
   assert.deepEqual(cards('projects'), ['project']);
+});
+
+test('keyflip has separate Windows and macOS downloads with safe links', () => {
+  const app = new Function(seed + "\nreturn APPS.find(a => a.id === 'keyflip');")();
+  const helpers = ['safeUrl', 'download', 'macFileButton'].map(name =>
+    src.split('\n').find(line => line.startsWith('const ' + name + ' = '))).join('\n');
+  const buttons = new Function('a', 'const desktop = false, esc = s => s, T = s => s, nm = a => a.name;\n' +
+    helpers + '\nreturn [download(a), macFileButton(a)];');
+  const [win, mac] = buttons(app);
+  assert.match(win, /keyflip-setup\.exe"/);
+  assert.match(mac, /keyflip\.dmg"/);
+  assert.equal(buttons({...app, macFile: 'javascript:void(0)'})[1], '');
 });

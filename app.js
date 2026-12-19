@@ -347,6 +347,35 @@ const APPS = [
     ],
   },
   {
+    id: 'keyflip',
+    added: '2026-12-19T22:54:00Z',
+    cat: 'Утилиты',
+    name: 'keyflip',
+    icon: 'assets/keyflip.png',
+    authorUid: 'qfbepVMklyO9EB81yuOG0iP5gaK2',
+    desc: 'Набрали «ghbdtn»? Нажмите Shift дважды и получите «привет». keyflip исправляет раскладку последних слов или выделенной фразы.',
+    descEn: 'Typed «руддщ» instead of «hello»? Double-tap Shift to fix the last words or a selection. Double-tap again to undo.',
+    file: 'https://github.com/brlk33/keyflip/releases/latest/download/keyflip-setup.exe',
+    macFile: 'https://github.com/brlk33/keyflip/releases/latest/download/keyflip.dmg',
+    repo: 'https://github.com/brlk33/keyflip',
+    size: 'до 2 МБ',
+    sizeEn: 'under 2 MB',
+    features: [
+      'Выделите фразу, чтобы сменить раскладку только у неё',
+      'Повторный двойной Shift отменяет замену без таймера, пока вы не продолжили ввод',
+      'Один щелчок по значку «a» в трее включает или выключает keyflip',
+      'Работает локально, без сети, буфера обмена и записи экрана',
+    ],
+    featuresEn: [
+      'Select text to change just that part',
+      'Double-tap Shift again before typing more to undo, with no timeout',
+      'Click the letter “a” in the tray or menu bar to toggle keyflip',
+      'Offline processing without clipboard access or screen capture',
+    ],
+    needs: ['Windows 10 (1703+) или 11, x64, либо macOS 13+ на Intel или Apple Silicon', 'Русская и английская раскладки. Поле должно поддерживать системное редактирование текста', 'На Mac нужен универсальный доступ. Сборки без издательской подписи, возможны предупреждения системы'],
+    needsEn: ['Windows 10 (1703+) or 11 x64, or macOS 13+ on Intel or Apple Silicon', 'English and Russian keyboard layouts and an accessible text field', 'Mac requires Accessibility access. The builds are not publisher-signed and may trigger system warnings'],
+  },
+  {
     id: 'yaytsa-timer',
     added: '2026-11-06T18:38',
     cat: 'Утилиты',
@@ -835,7 +864,7 @@ const OS_ICON = {
 };
 // Программа только в браузере (webApp без file): работает везде, кнопка одна — «Открыть».
 const webOnly = a => !!a.webApp && !a.file;
-const platform = a => `<span class="platforms">${(webOnly(a) ? ['Windows', 'macOS', 'Linux', 'Android'] : ['Windows', (a.macInstall || a.macZip || a.webApp) && 'macOS', a.linuxFile && 'Linux', a.androidFile && 'Android']).filter(Boolean)
+const platform = a => `<span class="platforms">${(webOnly(a) ? ['Windows', 'macOS', 'Linux', 'Android'] : ['Windows', (a.macInstall || a.macZip || a.macFile || a.webApp) && 'macOS', a.linuxFile && 'Linux', a.androidFile && 'Android']).filter(Boolean)
   .map(os => `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" role="img" aria-label="${os}"><title>${os}</title><path d="${OS_ICON[os]}"/></svg>`).join('')}</span>`;
 const isMac = /Macintosh/.test(navigator.userAgent);
 const isLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
@@ -1139,13 +1168,14 @@ desktop?.addEventListener('message', ({ data }) => {
   else if (data.type === 'picked') view.querySelectorAll('[data-root]').forEach(i => { i.value = data.path; i.dataset.dirty = '1'; });
   else if (data.type === 'need-root') askRoot(data.id);
 });
-const download = (a, cls = 'btn') => desktop && a.id === 'yaytsa-cloud' ? '' : desktop ? desktopButton(a, cls) : `<a class="${cls} dl" data-id="${esc(a.id)}" href="${safeUrl(a.file)}" aria-label="${T('Скачать {name}', { name: esc(nm(a)) })}">${T(a.macInstall || a.linuxFile || a.androidFile ? 'Скачать для Windows' : 'Скачать')}</a>`;
+const download = (a, cls = 'btn') => desktop && a.id === 'yaytsa-cloud' ? '' : desktop ? desktopButton(a, cls) : `<a class="${cls} dl" data-id="${esc(a.id)}" href="${safeUrl(a.file)}" aria-label="${T('Скачать {name}', { name: esc(nm(a)) })}">${T(a.macInstall || a.macFile || a.linuxFile || a.androidFile ? 'Скачать для Windows' : 'Скачать')}</a>`;
 const linuxButton = (a, cls = 'btn') => `<a class="${cls} dl-linux" data-id="${esc(a.id)}" href="${safeUrl(a.linuxFile)}">${T('Скачать для Linux')}</a>`;
 // Внутри Android-приложения само приложение скачивать незачем.
 const androidButton = (a, cls = 'btn') => android && a.id === 'yaytsa-cloud' ? '' : `<a class="${cls} dl-android" data-id="${esc(a.id)}" href="${safeUrl(a.androidFile)}">${T('Скачать для Android')}</a>`;
 const iosButton = (cls = 'btn') => `<button type="button" class="${cls} ios-install">${T('Установить на iPhone')}</button>`;
 // Веб-версия программы на этом же сайте: только свой путь, без внешних ссылок
 const webButton = (a, cls = 'btn') => (/^[a-z-]+\/$/.test(a.webApp || '') ? `<a class="${cls} dl-web" href="${esc(a.webApp)}" target="_blank" rel="noopener">${T(webOnly(a) ? 'Открыть' : 'Открыть веб-версию')}</a>` : '');
+const macFileButton = (a, cls = 'btn') => safeUrl(a.macFile) ? `<a class="${cls} dl-mac-file" data-id="${esc(a.id)}" href="${safeUrl(a.macFile)}">${T('Скачать для Mac')}</a>` : '';
 const macZipButton = (a, cls = 'btn') => a.id === 'yaytsa-timer' ? `<a class="${cls} dl-mac-zip" data-id="yaytsa-timer" href="${esc(a.macZip)}" download>${T('Скачать для Mac')}</a>` : '';
 const macButton = (a, cls = 'btn') => `<button type="button" class="${cls} dl-mac" data-id="${esc(a.id)}">${T('Скачать для Mac')}</button>`;
 const siteLink = a => (safeUrl(a.site) ? `<a class="link" href="${safeUrl(a.site)}" target="_blank" rel="noopener">${T('Сайт')}</a>` : '');
@@ -1210,7 +1240,7 @@ const card = a => {
       ${siteLink(a)}
       ${editLink('apps', a)}
       <div class="card-act">${count ? `<span class="card-dls" role="img" title="${dlText(count)}" aria-label="${dlText(count)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v12M7 12l5 5 5-5M5 20h14"/></svg>${count.toLocaleString(lang === 'en' ? 'en' : 'ru')}</span>` : ''}
-      ${webOnly(a) ? webButton(a) : isAndroid && a.androidFile ? androidButton(a) : isLinux && a.linuxFile ? linuxButton(a) : isMac && a.macZip ? macZipButton(a) : isMac && a.macInstall ? macButton(a) : isMac && a.webApp ? webButton(a) : download(a)}</div>
+      ${webOnly(a) ? webButton(a) : isAndroid && a.androidFile ? androidButton(a) : isLinux && a.linuxFile ? linuxButton(a) : isMac && a.macFile && !isIOS ? macFileButton(a) : isMac && a.macZip ? macZipButton(a) : isMac && a.macInstall ? macButton(a) : isMac && a.webApp ? webButton(a) : download(a)}</div>
     </div>
   </article>`;
 };
@@ -1368,12 +1398,12 @@ function renderApp(a) {
         </div>
         <p class="app-desc">${esc(tr(a, 'desc'))}</p>
         <ul class="app-meta">
-          <li>${webOnly(a) || isWindows || (isMac && (a.macInstall || a.macZip || a.webApp)) || (isLinux && a.linuxFile) || (isAndroid && a.androidFile) || (ios && isIOS) ? `${metaIcon('ok')}${T('Работает на этом устройстве')}` : `${metaIcon('warn')}${T(a.macInstall ? 'Только для Windows и Mac' : a.linuxFile ? 'Только для Windows и Linux' : a.androidFile ? 'Только для Windows и Android' : 'Только для Windows')}`}</li>
+          <li>${webOnly(a) || isWindows || (isMac && (a.macInstall || a.macZip || a.macFile || a.webApp)) || (isLinux && a.linuxFile) || (isAndroid && a.androidFile) || (ios && isIOS) ? `${metaIcon('ok')}${T('Работает на этом устройстве')}` : `${metaIcon('warn')}${T(a.macInstall || a.macFile ? 'Только для Windows и Mac' : a.linuxFile ? 'Только для Windows и Linux' : a.androidFile ? 'Только для Windows и Android' : 'Только для Windows')}`}</li>
           ${size ? `<li>${metaIcon('down')}${T(a.portable ? '{size}, установка не нужна' : '{size} после установки', { size: esc(size) })}</li>` : ''}
           ${authorText(a) ? `<li>${metaIcon('at')}<span>${authorText(a)}</span></li>` : ''}
           ${a.community ? `<li>${metaIcon('warn')}${T('Программу добавил участник. Админ проверил заявку, но файл вы скачиваете на свой риск.')}</li>` : ''}
         </ul>
-        ${webOnly(a) ? webButton(a, 'btn primary') : a.macZip && isMac && !isIOS ? macZipButton(a, 'btn primary') + download(a) + androidButton(a) : ios && isIOS ? iosButton('btn primary') + download(a) + androidButton(a) : (a.androidFile ? (isAndroid ? androidButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + androidButton(a)) : a.linuxFile ? (isLinux ? linuxButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + linuxButton(a)) : !a.macInstall ? download(a, 'btn primary') : isMac ? macButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + macButton(a)) + (ios ? iosButton() : '')}
+        ${webOnly(a) ? webButton(a, 'btn primary') : a.macFile ? (isMac && !isIOS ? macFileButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + macFileButton(a)) : a.macZip && isMac && !isIOS ? macZipButton(a, 'btn primary') + download(a) + androidButton(a) : ios && isIOS ? iosButton('btn primary') + download(a) + androidButton(a) : (a.androidFile ? (isAndroid ? androidButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + androidButton(a)) : a.linuxFile ? (isLinux ? linuxButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + linuxButton(a)) : !a.macInstall ? download(a, 'btn primary') : isMac ? macButton(a, 'btn primary') + download(a) : download(a, 'btn primary') + macButton(a)) + (ios ? iosButton() : '')}
         ${a.macZip && (!isMac || isIOS) ? macZipButton(a) : ''}
         ${a.webApp && !webOnly(a) ? webButton(a, isMac && !a.macZip ? 'btn primary' : 'btn') : ''}
         ${desktop ? removeButton(a) : ''}
@@ -3749,6 +3779,7 @@ view.addEventListener('click', e => {
     toast(T('Скачивание началось. Откройте файл, Android попросит разрешить установку.'));
   }
   else if (t.classList.contains('ios-install')) iosInstallDialog();
+  else if (t.classList.contains('dl-mac-file')) count(`dl_${t.dataset.id}`);
   else if (t.classList.contains('dl-mac-zip')) count('dl_yaytsa-timer');
   else if (t.classList.contains('dl-mac')) {
     count(`dl_${t.dataset.id}`);
