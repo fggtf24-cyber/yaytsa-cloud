@@ -1,7 +1,7 @@
 import { EN, TERMS } from './i18n.js?v=131';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=149';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=150';
 import { openImage } from './viewer.js?v=2';
-import { setupNewYear, newYearBadge } from './newyear.js?v=1';
+import { setupNewYear, newYearBadge } from './newyear.js?v=2';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
 // file — прямая ссылка на .exe. Для GitHub-релиза: .../releases/latest/download/<имя>.exe (всегда свежая версия).
@@ -737,6 +737,9 @@ const bell = document.getElementById('bell');
 const bellCount = document.getElementById('bell-count');
 const bellPanel = document.getElementById('bell-panel');
 const meMenu = document.getElementById('me-menu');
+const rail = document.querySelector('.rail');
+const railBottom = rail.querySelector('.rail-bottom');
+const mobileRail = matchMedia('(max-width: 640px)');
 const cookieBar = document.getElementById('cookie');
 
 // Язык: сохранённый выбор, иначе язык браузера.
@@ -832,7 +835,7 @@ const icon = a => (/^data:image\/(png|jpeg|webp);base64,/.test(a.icon || '') ? e
 
 // Профили, посты, подписки и чаты живут в social.js. Модулю отдаём доступ к общему состоянию через геттеры.
 const social = setupSocial({
-  T, esc, view, nm, icon,
+  T, esc, view, nm, icon, profileNav,
   starsRow: (...a) => starsRow(...a), // те же кнопки звёзд Telegram, что на странице Prime
   get fs() { return fs; },
   get db() { return db; },
@@ -2882,6 +2885,14 @@ async function checkAdmin(u) {
 
 /* ---------- Аккаунт ---------- */
 
+// Общие ссылки для своего профиля и страницы аккаунта. #settings есть только в приложении Windows.
+function profileNav() {
+  return `<span class="profile-nav">
+    <a class="link" href="#premium">Prime</a>
+    ${desktop ? `<a class="link" href="#settings">${T('Настройки')}</a>` : ''}
+  </span>`;
+}
+
 function renderAccount() {
   if (authState !== 'ready') {
     view.innerHTML = `<section class="section panel"><h1>${T('Аккаунт')}</h1><p class="empty">${
@@ -2894,6 +2905,7 @@ function renderAccount() {
         <header class="edit-top">
           <h1>${T('Редактирование профиля')}</h1>
           ${social.accountNote()}
+          ${profileNav()}
         </header>
         <div class="edit-profile">
           ${social.bannerField()}
@@ -2967,6 +2979,7 @@ function renderAccount() {
       </form>
       ${reg ? '' : `<button type="button" class="link linkbtn" id="reset">${T('Забыли пароль?')}</button>`}
       <p class="r-hint">${T('Входя на сайт, вы принимаете')} <a class="link" href="#terms">${T('пользовательское соглашение')}</a>.</p>
+      ${profileNav()}
       <p id="msg" class="msg" role="alert"></p>
     </section>`;
 }
@@ -3249,7 +3262,21 @@ function watchMessages(u) {
   drawInboxCount();
 }
 
-// «Профиль» в левом меню ведёт на свою публичную страницу, если @имя уже выбрано.
+// На телефоне переносим сами ссылки вместе с правами, переводами и счётчиком заявок.
+function layoutRail() {
+  toggleMeMenu(false);
+  if (mobileRail.matches) document.getElementById('me-controls').before(railBottom);
+  else rail.append(railBottom);
+  railBottom.querySelectorAll('a').forEach(a => {
+    if (mobileRail.matches) a.setAttribute('role', 'menuitem');
+    else a.removeAttribute('role');
+  });
+  const label = document.querySelector('#rail-inbox [data-t]');
+  label.dataset.t = mobileRail.matches ? 'Чаты' : 'Сообщения';
+  label.textContent = T(label.dataset.t);
+}
+
+// «Профиль» ведёт на свою публичную страницу, если @имя уже выбрано.
 function drawRail() {
   document.getElementById('rail-profile').href = user ? social.myHref() : '#account';
   document.getElementById('rail-admin-group').hidden = !isAdmin;
@@ -3259,15 +3286,18 @@ function toggleMeMenu(open) {
   meMenu.hidden = !open;
   avatar.setAttribute('aria-expanded', open);
   if (!open) return;
-  meMenu.innerHTML = `
+  meMenu.scrollTop = 0;
+  document.getElementById('me-links').innerHTML = user ? `
     <a role="menuitem" href="${esc(social.myHref())}">${T('Перейти на страницу')}</a>
-    <a role="menuitem" href="#account">${T('Редактировать профиль')}</a>
+    <a role="menuitem" href="#account">${T('Редактировать профиль')}</a>`
+    : `<a role="menuitem" href="#account">${T('Войти')}</a>`;
+  document.getElementById('me-controls').innerHTML = user ? `
     ${realAdmin ? `<button type="button" role="menuitem" id="view-mode">${T(isAdmin ? 'Вид пользователя' : 'Вид админа')}</button>` : ''}
     <label class="me-volume" title="${T('Громкость уведомлений')}">
       <span>${T('Громкость уведомлений')} <output id="sound-out">${notifyVolume()}%</output></span>
       <input type="range" id="sound-volume" min="0" max="100" step="5" value="${notifyVolume()}" aria-label="${T('Громкость уведомлений')}">
     </label>
-    <button type="button" role="menuitem" id="me-logout">${T('Выйти')}</button>`;
+    <button type="button" role="menuitem" id="me-logout">${T('Выйти')}</button>` : '';
 }
 
 // Настоящие права остаются в правилах базы: переключатель только прячет админские кнопки.
@@ -3584,13 +3614,19 @@ function route() {
 
 const RAIL = { 'timer-login': 'account', 'app-login': 'account', feed: 'feed', post: 'feed', submit: 'feed', u: 'account', uid: 'account', chat: 'inbox', inbox: 'inbox', account: 'account', stats: 'stats', report: 'report', admin: 'admin', settings: 'settings', donate: 'donate', premium: 'premium', offer: 'premium' };
 
-function render() {
-  const r = route();
-  document.querySelectorAll('.rail a').forEach(a => {
-    // Соглашение ни к одному разделу меню не относится, поэтому ничего не подсвечиваем
-    if (r.name !== 'terms' && a.dataset.route === (RAIL[r.name] || 'apps')) a.setAttribute('aria-current', 'page');
+function markRail(name) {
+  // У соглашения нет своего раздела. На телефоне у пунктов меню аккаунта активен «Профиль».
+  const section = name === 'terms' ? '' : RAIL[name] || 'apps';
+  document.querySelectorAll('.rail a, .rail-bottom a').forEach(a => {
+    if (a.dataset.route === section) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  if (meMenu.querySelector('.rail-bottom [aria-current]')) document.getElementById('rail-profile').setAttribute('aria-current', 'page');
+}
+
+function render() {
+  const r = route();
+  markRail(r.name);
   if (social.preparePostComposer(r)) return;
   if (r.social) { social.render(r); return; } // заголовок вкладки social.js ставит сам, когда загрузит данные
   social.cancelPendingRender();
@@ -3889,9 +3925,9 @@ bellPanel.addEventListener('click', e => { if (e.target.closest('a')) toggleBell
 document.addEventListener('click', e => { if (!bellPanel.hidden && !bellWrap.contains(e.target)) toggleBell(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !bellPanel.hidden) toggleBell(false); });
 
-// Без входа аватарка сразу ведёт на вход, после входа открывает меню.
+// На телефоне гостю тоже нужны общедоступные ссылки. «Профиль» по-прежнему ведёт на вход.
 avatar.addEventListener('click', e => {
-  if (!user) return;
+  if (!user && !mobileRail.matches) return;
   e.preventDefault();
   toggleMeMenu(meMenu.hidden);
 });
@@ -4000,6 +4036,12 @@ const topBar = document.querySelector('.top');
 // Точная высота, не округлённая offsetHeight: иначе липкие колонки сдвигаются на доли пикселя.
 new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', `${topBar.getBoundingClientRect().height}px`)).observe(topBar);
 
+// При повороте экрана не перерисовываем страницу и не перезапускаем подписки.
+mobileRail.addEventListener('change', () => {
+  layoutRail();
+  markRail(route().name);
+});
+layoutRail();
 catalogCache();
 applyStaticText();
 drawCookieBar();

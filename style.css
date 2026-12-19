@@ -838,7 +838,6 @@ a.r-stat:hover b { text-decoration: underline; }
   .brand { flex: 1; }
   .top-right { width: 100%; }
   .shell { flex-direction: column; }
-  .rail { flex: none; flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 4px 0; }
   .content { border-top-right-radius: 16px; }
   .tabs { padding: 14px 16px; }
   .section { padding: 20px 16px; }
@@ -1098,27 +1097,40 @@ html:has(#view > .r-chat) { scrollbar-gutter: auto; }
 .card h2 { min-width: 0; overflow-wrap: anywhere; }
 .card-head .tag { flex: none; white-space: nowrap; }
 @media (max-width: 640px) {
-  /* На телефоне меню внизу, как в приложениях: так оно не съедает экран */
+  /* Оставляем место под нижнюю панель вместе с областью системных жестов. */
+  html {
+    --rail-pad: max(4px, env(safe-area-inset-bottom));
+    --rail-h: calc(68px + var(--rail-pad));
+    scroll-padding-bottom: calc(var(--rail-h) + 12px);
+  }
   .rail {
     position: fixed; left: 0; right: 0; top: auto; bottom: 0; z-index: 25; width: 100%; height: auto;
-    flex-direction: row; flex-wrap: nowrap; justify-content: space-around; gap: 0; overflow-x: auto;
-    padding: 4px 0 max(4px, env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line);
+    flex-direction: row; gap: 0; overflow-x: hidden;
+    padding: 4px env(safe-area-inset-right) var(--rail-pad) env(safe-area-inset-left);
+    background: var(--bg); border-top: 1px solid var(--line);
   }
-  .rail a { flex: 1 0 56px; width: auto; padding: 4px 0; font-size: 10px; }
-  .shell { padding-bottom: 72px; }
-  html { scroll-padding-bottom: 84px; }
-  .toast, .cookie { bottom: 84px; }
-  .edit-bar { bottom: 80px; }
+  .rail a { flex: 1 1 0; min-width: 0; width: auto; padding: 4px 0; font-size: 11px; line-height: 15px; }
+  .rail a > span:last-child { max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Скрытый заголовок «Действия» за краем таблицы растягивал страницу и уводил панель за экран. */
+  .admin .table-box .sr { left: 0; }
+  .shell { padding-bottom: var(--rail-h); }
+  .toast, .cookie { bottom: calc(var(--rail-h) + 12px); }
+  .edit-bar { bottom: calc(var(--rail-h) + 8px); }
 }
 
 /* Админские разделы: внизу меню, за линией и серым цветом */
 .rail-bottom { margin-top: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .rail-admin { width: 100%; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.rail-admin a:not([aria-current]) { color: var(--faint); }
-.rail-admin a:not([aria-current]) .rail-ico { opacity: .7; }
+.rail .rail-admin a:not([aria-current]) { color: var(--faint); }
+.rail .rail-admin a:not([aria-current]) .rail-ico { opacity: .7; }
+.profile-nav { display: none; }
 @media (max-width: 640px) {
-  .rail-bottom { display: contents; }
-  .rail-admin { flex: 2 0 112px; width: auto; flex-direction: row; gap: 0; padding: 0; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+  .profile-nav { display: flex; flex-wrap: wrap; gap: 12px; margin-left: auto; }
+  .rail .rail-bottom { display: none; }
+  .me-menu { max-height: calc(100dvh - var(--top-h) - var(--rail-h)); overflow-y: auto; overscroll-behavior: contain; }
+  .me-menu .rail-bottom, .me-menu .rail-admin, .me-menu .rail-ico { display: contents; }
+  .me-menu .rail-ico svg { display: none; }
+  .me-menu .rail-count { position: static; float: right; }
 }
 
 /* ---------- Светлая тема в духе Creative Cloud ---------- */
@@ -1709,7 +1721,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tabs button { flex: none; }
   .sticker-panel { width: min(360px, calc(100vw - 104px)); }
-  .r-chat { height: calc(100dvh - var(--top-h) - 72px); min-height: 0; }
+  .r-chat { height: calc(100dvh - var(--top-h) - var(--rail-h)); min-height: 0; }
   /* Открытая переписка на весь экран, как в мессенджерах: шапка и меню не отнимают место у клавиатуры */
   .r-chat.has-room { position: fixed; inset: 0; z-index: 26; height: 100dvh; background: var(--panel); }
   /* На узком экране значкам остаётся ~110px под текст: с текстом поле уходит на всю ширину строкой выше кнопок. */
@@ -1768,16 +1780,9 @@ html { -webkit-tap-highlight-color: transparent; }
     position: fixed; left: 8px; right: 8px; top: calc(var(--top-h) - 6px); width: auto;
     max-height: calc(100dvh - var(--top-h) - 96px); border-radius: 14px;
   }
-  /* Нижнее меню всегда влезает: подписи в одну строку, лишнее — многоточием */
-  .rail { overflow-x: hidden; }
-  .rail a { flex: 1 1 0; min-width: 0; }
-  .rail a > span:last-child { max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rail-admin { flex: 2 1 0; min-width: 0; }
   /* Значки шапки всегда в строке с логотипом: сжимается название, а не ряд */
   .brand { flex: 1 1 0; min-width: 0; }
   .brand span { overflow: hidden; text-overflow: ellipsis; }
-  /* У админа семь пунктов: только значки, как в Instagram и X; подпись остаётся для экранного диктора */
-  .rail:has(.rail-admin:not([hidden])) a > span:last-child { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }
 }
 
 /* Свои сообщения: «Изменить» и «Удалить» появляются при наведении, рядом с пузырём. */
@@ -3065,6 +3070,8 @@ html[data-ny=on][data-theme=light] .ny-badge {
   .ny-btn { width: 40px; min-width: 40px; height: 40px; }
   .ny-hat { top: -8px; left: -4px; width: 24px; height: 18px; }
   html[data-ny=on] .ny-garland { height: 18px; }
+  /* Над полноэкранным чатом холст виден только на время новогоднего салюта. */
+  html[data-ny=on]:has(.r-chat.has-room) .ny-snow.ny-fireworks { z-index: 27; }
   html[data-ny=on] .tabs { padding-top: 20px; }
 }
 

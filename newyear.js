@@ -29,6 +29,23 @@ export function newYearBadge(T, plural) {
   return `<span class="ny-badge"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1l1.7 4.7L14.5 7.5 9.7 9.3 8 14l-1.7-4.7-4.8-1.8 4.8-1.8z"/></svg><span>${label}</span></span>`;
 }
 
+// Первый видимый заход 1 января по местному времени. В приватном режиме пробуем хранилище вкладки.
+function firstNewYearVisit() {
+  const now = new Date();
+  if (now.getMonth() !== 0 || now.getDate() !== 1) return false;
+  const year = String(now.getFullYear());
+  const key = 'ny-fireworks-year';
+  for (const name of ['localStorage', 'sessionStorage']) {
+    try {
+      const storage = window[name];
+      if (storage.getItem(key) === year) return false;
+      storage.setItem(key, year);
+      return true;
+    } catch { /* хранилище недоступно */ }
+  }
+  return false;
+}
+
 export function setupNewYear({ T, onChange } = {}) {
   const btn = document.getElementById('ny-toggle');
   const topBar = document.querySelector('.top');
@@ -215,9 +232,93 @@ export function setupNewYear({ T, onChange } = {}) {
     }
   };
 
+  // Три ракеты на том же холсте, что и снег. Координаты относительные, чтобы пережить поворот экрана.
+  let welcomePending = isNewYear() && !motion.matches;
+  const fireworks = [];
+  const launchFireworks = (ts) => {
+    canvas.classList.add('ny-fireworks');
+    const palette = getComputedStyle(document.documentElement);
+    const launch = (delay, x, y, size, color) => {
+      const sparks = Array.from({ length: 48 }, (_, i) => {
+        const angle = Math.PI * 2 * (i + rand(-0.3, 0.3)) / 48;
+        const speed = i % 3 ? rand(0.82, 1) : rand(0.38, 0.68);
+        return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: rand(0.85, 1.4) };
+      });
+      fireworks.push({ at: ts + delay, x, y, size, sparks, color: palette.getPropertyValue(color) });
+    };
+    launch(450, 0.26, 0.38, 0.23, '--ny-b2');
+    launch(880, 0.74, 0.42, 0.23, '--ny-b1');
+    launch(1370, 0.50, 0.29, 0.29, '--ny-b0');
+  };
+
+  const drawFireworks = (ts, light) => {
+    ctx.save();
+    ctx.lineCap = 'round';
+    const core = light ? '#D48806' : '#FFF4D5';
+    for (let i = fireworks.length - 1; i >= 0; i--) {
+      const f = fireworks[i];
+      const t = (ts - f.at) / 1000;
+      if (t < -0.45) continue;
+      if (t >= 1.4) { fireworks.splice(i, 1); continue; }
+      const x = f.x * w;
+      const y = f.y * h;
+      const r = f.size * Math.min(w, h, 780);
+      if (t < 0) {
+        // Замедляем подъём перед залпом.
+        const u = -t / 0.45;
+        const px = x + (0.5 - f.x) * r * u;
+        const py = y + (h * 0.8 - y) * u * u;
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = f.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + (0.5 - f.x) * 5, py + 6 + u * 24);
+        ctx.stroke();
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+
+      // Искры расходятся кольцами, теряют скорость и падают под действием тяжести.
+      const tail = Math.max(0, t - 0.085);
+      const headR = r * (1 - Math.exp(-3.2 * t));
+      const tailR = r * (1 - Math.exp(-3.2 * tail));
+      if (t < 0.4) {
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 0.6);
+        glow.addColorStop(0, f.color);
+        glow.addColorStop(1, 'transparent');
+        ctx.globalAlpha = 0.32 * (1 - t / 0.4);
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+      }
+      for (const s of f.sparks) {
+        if (t >= s.life) continue;
+        const px = x + s.vx * headR;
+        const py = y + s.vy * headR + 0.26 * r * t * t;
+        ctx.globalAlpha = Math.min(1, (s.life - t) * 1.5);
+        ctx.strokeStyle = s.life < 1 ? core : f.color;
+        ctx.lineWidth = 2.3 - t;
+        ctx.beginPath();
+        ctx.moveTo(x + s.vx * tailR, y + s.vy * tailR + 0.26 * r * tail * tail);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+        ctx.fillStyle = s.life < 1 ? f.color : core;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.9 - t, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    if (!fireworks.length) canvas.classList.remove('ny-fireworks');
+  };
+
   const frame = (ts) => {
     raf = 0;
-    if (!isNewYear() || document.hidden || motion.matches || !ctx) return;
+    if (!ctx) return;
+    if (!isNewYear() || document.hidden || motion.matches) return stopSnow();
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
     lastTs = ts;
     elapsed += dt;
@@ -261,6 +362,12 @@ export function setupNewYear({ T, onChange } = {}) {
       }
     }
 
+    if (welcomePending) {
+      welcomePending = false;
+      if (firstNewYearVisit()) launchFireworks(ts);
+    }
+    if (fireworks.length) drawFireworks(ts, light);
+
     // Короткий салют из звёздочек при нажатии на снежинку.
     for (let i = sparkles.length - 1; i >= 0; i--) {
       const s = sparkles[i];
@@ -300,6 +407,8 @@ export function setupNewYear({ T, onChange } = {}) {
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (ctx && canvas) ctx.clearRect(0, 0, w, h);
     sparkles.length = 0;
+    fireworks.length = 0;
+    canvas?.classList.remove('ny-fireworks');
   };
 
   const sync = ({ burstFrom = null } = {}) => {

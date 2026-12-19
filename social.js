@@ -3136,7 +3136,7 @@ export function setupSocial(ctx) {
           </div>
           <div class="r-phead-text">
             <h1>${deco(uid, esc(p.name || p.username))}${premTag(uid)}${roleTags(uid)}</h1>
-            <p class="r-sub"><span>@${esc(p.username)}</span>${!isOnline(lastSeen, isMe, seen.away) && ms(lastSeen) ? `<span>${T('Был(а) в сети {when}', { when: ago(lastSeen) })}</span>` : ''}${!isMe && followers.has(uid) ? `<span>${T('подписан(а) на вас')}</span>` : ''}</p>
+            <p class="r-sub"><span>@${esc(p.username)}</span>${isMe ? ctx.profileNav() : ''}${!isOnline(lastSeen, isMe, seen.away) && ms(lastSeen) ? `<span>${T('Был(а) в сети {when}', { when: ago(lastSeen) })}</span>` : ''}${!isMe && followers.has(uid) ? `<span>${T('подписан(а) на вас')}</span>` : ''}</p>
             ${profileCounts}
           </div>
           ${netLinks(uid)}
