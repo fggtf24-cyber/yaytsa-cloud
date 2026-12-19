@@ -20,6 +20,7 @@ export function openImage(list, start, T, { avatar = false } = {}) {
     <button type="button" class="r-view-nav prev" data-view-prev aria-label="${T('Предыдущая')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button type="button" class="r-view-nav next" data-view-next aria-label="${T('Следующая')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
     <div class="r-view-stage"><img alt="" draggable="false"></div>
+    <button type="button" class="r-pill primary" style="position:relative" data-view-retry aria-live="polite" hidden></button>
     <div class="r-view-zoom" role="group" aria-label="${T('Масштаб')}">
       <button type="button" data-view-minus aria-label="${T('Уменьшить фото')}">−</button>
       <button type="button" data-view-reset aria-label="${T('Сбросить масштаб')}">100%</button>
@@ -35,7 +36,7 @@ export function openImage(list, start, T, { avatar = false } = {}) {
   // Аватарка маленькая (256 px): показываем её крупно, а не крошечным квадратом посреди экрана.
   image.classList.toggle('avatar', avatar);
 
-  let s = 1, tx = 0, ty = 0;
+  let s = 1, tx = 0, ty = 0, lastTap = 0;
   const apply = (smooth = false) => {
     image.classList.toggle('smooth', smooth);
     image.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
@@ -53,6 +54,7 @@ export function openImage(list, start, T, { avatar = false } = {}) {
   };
   // Точка экрана (x, y) остаётся под курсором при смене масштаба.
   const zoomAt = (next, x, y, smooth) => {
+    if (image.hidden) return;
     next = Math.min(MAX, Math.max(1, next));
     const r = stage.getBoundingClientRect();
     // Центр изображения смещён от центра stage из-за верхней панели.
@@ -72,24 +74,50 @@ export function openImage(list, start, T, { avatar = false } = {}) {
     zoomAt(next, rect.left + rect.width / 2, rect.top + rect.height / 2, smooth);
   };
 
-  const show = i => {
+  // В галерее поста вместо ещё не загруженного фото передаётся функция загрузки.
+  const retry = dlg.querySelector('[data-view-retry]');
+  const zoom = dlg.querySelector('.r-view-zoom');
+  let revision = 0;
+  const show = async i => {
+    const current = ++revision;
     index = (i + list.length) % list.length;
-    const src = list[index].currentSrc || list[index].src;
-    image.src = src;
-    image.alt = list[index].alt || '';
-    s = 1; tx = ty = 0;
+    s = 1; tx = ty = lastTap = 0;
     apply();
+    const many = list.length > 1;
+    count.hidden = !many;
+    count.textContent = `${index + 1} / ${list.length}`;
+    dlg.querySelectorAll('.r-view-nav').forEach(b => { b.hidden = !many; });
+
+    let photo = list[index];
+    if (typeof photo === 'function') {
+      image.hidden = zoom.hidden = copy.hidden = save.hidden = true;
+      image.removeAttribute('src');
+      retry.hidden = false;
+      retry.disabled = true;
+      retry.textContent = T('Загрузка…');
+      try { photo = await photo(); } catch { photo = null; }
+      // Пока ждали, пользователь мог закрыть просмотр или перелистнуть дальше.
+      if (!dlg.open || current !== revision) return;
+      if (!photo) {
+        retry.textContent = T('Не получилось. Попробуйте ещё раз.');
+        retry.disabled = false;
+        return;
+      }
+      list[index] = photo;
+    }
+    retry.hidden = true;
+    image.hidden = zoom.hidden = false;
+    const src = photo.currentSrc || photo.src;
+    image.src = src;
+    image.alt = photo.alt || '';
     const dataUrl = /^data:image\/(\w+);/.exec(src);
     save.href = src;
     save.download = `yaytsa-cloud.${dataUrl ? dataUrl[1].replace('jpeg', 'jpg') : 'png'}`;
     save.hidden = !dataUrl;
     copy.hidden = !dataUrl;
     copy.textContent = T('Скопировать');
-    const many = list.length > 1;
-    count.hidden = !many;
-    count.textContent = `${index + 1} / ${list.length}`;
-    dlg.querySelectorAll('.r-view-nav').forEach(b => { b.hidden = !many; });
   };
+  retry.addEventListener('click', () => show(index));
 
   copy.addEventListener('click', async () => {
     // В буфер браузеры принимают только PNG. Промис внутри ClipboardItem нужен Safari: иначе он теряет нажатие.
@@ -119,7 +147,7 @@ export function openImage(list, start, T, { avatar = false } = {}) {
 
   // Перетаскивание и щипок двумя пальцами. moved — чтобы отпускание после перетаскивания не закрыло окно.
   const pointers = new Map();
-  let pan = null, pinch = null, moved = false, backdropDown = false, lastTap = 0;
+  let pan = null, pinch = null, moved = false, backdropDown = false;
   stage.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!pointers.size) { moved = false; backdropDown = e.target === stage; }

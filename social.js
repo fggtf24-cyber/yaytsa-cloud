@@ -1,7 +1,7 @@
 import { SONG_MAX, SONG_UPLOAD_MAX, SONG_CHUNK, SONG_SLOTS, songPartCount, songTitle, mp3Header, validSong } from './profile-song.js?v=1';
 // Соцчасть: профили с @именем, посты с ветками комментариев, голоса, подписки, личные чаты.
 // Сервера нет: всё пишет браузер, а честность записей проверяют правила в firestore.rules.
-import { openImage as viewImages } from './viewer.js?v=2';
+import { openImage as viewImages } from './viewer.js?v=3';
 import { decodeVoiceWave, validWave, wavePath } from './voice-wave.js?v=2';
 
 const USERNAME_RE = /^[a-z0-9_]{1,20}$/;
@@ -2060,16 +2060,25 @@ export function setupSocial(ctx) {
   }
 
   const decoded = new Set();
-  async function fillMedia(box) {
-    const { media: id, chat } = box.dataset;
-    let url;
-    if (chat) url = await loadChatFile(chat, id);
-    else {
-      const key = mediaKey(box);
-      if (!mediaFiles.has(key)) mediaFiles.set(key, (await F().getDoc(ref('postimages', id)).catch(() => null))?.data()?.image || '');
-      url = mediaFiles.get(key);
+  // Лента и просмотрщик могут запросить один кадр одновременно.
+  const loadingMedia = new WeakMap();
+  function fillMedia(box) {
+    const ready = box.querySelector('.r-media-img');
+    if (ready) return ready;
+    if (!loadingMedia.has(box)) {
+      loadingMedia.set(box, renderMedia(box).finally(() => loadingMedia.delete(box)));
     }
+    return loadingMedia.get(box);
+  }
+
+  async function renderMedia(box) {
+    const { media: id, chat } = box.dataset;
+    const key = mediaKey(box);
+    let url = mediaFiles.get(key);
+    if (chat) url = await loadChatFile(chat, id);
+    else if (!url) url = (await F().getDoc(ref('postimages', id)).catch(() => null))?.data()?.image;
     if (!DATA_IMAGE.test(url || '')) return;
+    if (!chat) mediaFiles.set(key, url);
     // Раскодируем заранее и вне основного потока, вставляем уже готовую картинку — без рывка при прокрутке.
     // Уже раскодированное (переписка перерисовывается часто) вставляем сразу, иначе фото мигнёт.
     url = blobSrc(url);
@@ -2077,15 +2086,22 @@ export function setupSocial(ctx) {
       const pre = new Image();
       pre.src = url;
       await pre.decode().catch(() => {});
+      if (!chat && !pre.naturalWidth) { mediaFiles.delete(key); return; }
       decoded.add(url);
     }
     box.innerHTML = `<img class="r-media-bg" src="${url}" alt="" decoding="async"><img class="r-media-img" src="${url}" decoding="async" alt="${T(chat ? 'Фото в сообщении' : 'Картинка в посте')}" tabindex="0" role="button">`;
+    return box.querySelector('.r-media-img');
   }
 
-  // Просмотр картинки поверх страницы, как в Telegram (viewer.js). Листать можно все картинки на экране:
-  // в чате — фото переписки, в посте — картинку поста и комментариев. Аватарка в профиле открывается так же.
+  // В галерее листаем снимки одного поста. Для остальных изображений сохраняем прежний порядок.
   const VIEWABLE = '.c-image, .attach-preview img, .r-media-img, .r-pava .r-ava img';
   function openImage(source) {
+    const track = source.closest('.r-gallery-track');
+    if (track) {
+      // Кадры одного поста в исходном порядке, даже если на экране пока только первый.
+      const photos = [...track.children].map(box => box.querySelector('.r-media-img') || (() => fillMedia(box)));
+      return viewImages(photos, source, T);
+    }
     const avatar = !!source.closest('.r-pava');
     const list = avatar ? [source] : [...view.querySelectorAll(VIEWABLE)].filter(img => img.src && img.offsetParent !== null && !img.closest('.r-pava'));
     if (!list.includes(source)) list.unshift(source);
