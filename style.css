@@ -131,6 +131,7 @@ h1, h2, p, ul { margin: 0; }
   padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 152px;
 }
 .card-head { display: flex; align-items: center; gap: 10px; }
+img[src^="assets/keyflip.png"] { filter: var(--icon-filter); }
 .card-head img { width: 30px; height: 30px; border-radius: 7px; flex: none; }
 .card h2 { flex: 1; font-size: 16px; font-weight: 700; }
 .card h2 a:hover { text-decoration: underline; }
