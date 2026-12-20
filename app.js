@@ -351,7 +351,7 @@ const APPS = [
     added: '2026-12-19T22:54:00Z',
     cat: 'Утилиты',
     name: 'keyflip',
-    icon: 'assets/keyflip.png?v=4',
+    icon: 'assets/keyflip.png?v=5',
     authorUid: 'qfbepVMklyO9EB81yuOG0iP5gaK2',
     desc: 'набрали «ghbdtn» вместо «привет»? нажмите shift дважды. ещё два нажатия вернут исходный текст.',
     descEn: 'typed “руддщ” instead of “hello”? tap shift twice to fix it. tap twice again to undo.',
