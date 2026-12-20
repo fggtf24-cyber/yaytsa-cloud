@@ -388,7 +388,7 @@ const APPS = [
     descEn: 'A pomodoro timer that tracks your work hours. Projects with deadlines, Steam-like time in your programs, an activity heatmap and a reminder on top of every window.',
     file: 'https://github.com/brlk33/Yaytsa-Timer/raw/main/YaytsaTimer-Setup.exe',
     androidFile: 'https://github.com/brlk33/Yaytsa-Timer/raw/main/YaytsaTimer.apk',
-    macZip: 'YaytsaTimer-macOS-2.23.1.zip',
+    macZip: 'https://github.com/brlk33/Yaytsa-Timer/releases/latest/download/YaytsaTimer-macOS.zip',
     size: '3 МБ',
     sizeEn: '3 MB',
     repo: 'https://github.com/brlk33/Yaytsa-Timer',
@@ -412,7 +412,7 @@ const APPS = [
       'Обновляется сама: новая версия скачивается в фоне, установка по кнопке «Перезапустить»',
       'Синхронизация ПК и телефона через аккаунт Яйца Cloud: запустили таймер на телефоне — он идёт и на ПК. История, проекты и настройки одинаковые везде',
       'Есть версия для Android, сделанная под большой палец: вкладки-иконки внизу, переход свайпом, крупные кнопки внизу экрана. Обратный отсчёт в шторке, сигнал в конце захода даже при закрытом приложении, свой звук сигнала',
-      'Яйцетаймер 2.23.1 для macOS. Распакуйте ZIP и перенесите приложение в «Программы». Сборка без нотариального заверения Apple, поэтому macOS может заблокировать запуск. Обновления устанавливаются вручную.',
+      'Яйцетаймер для macOS. Распакуйте ZIP и перенесите приложение в «Программы». Сборка без нотариального заверения Apple, поэтому macOS может заблокировать запуск. Обновления устанавливаются вручную.',
     ],
     needs: [
       'Windows 10 или 11, 64-бит',
@@ -441,7 +441,7 @@ const APPS = [
       'Updates itself: the new version downloads in the background and installs with one "Restart" click',
       'Sync between PC and phone with your Яйца Cloud account: start the timer on the phone and it runs on the PC too. History, projects and settings match everywhere',
       'An Android version made for your thumb: icon tabs at the bottom, swipe between them, big buttons low on the screen. A countdown in the notification shade, an alert at the end of a session even when the app is closed, your own alert sound',
-      'Яйцетаймер 2.23.1 for macOS. Extract the ZIP and move the app to Applications. This build is not notarized by Apple, so macOS may block it. Updates are manual.',
+      'Yaytsa Timer for macOS. Extract the ZIP and move the app to Applications. This build is not notarized by Apple, so macOS may block it. Updates are manual.',
     ],
     needsEn: [
       'Windows 10 or 11, 64-bit',
