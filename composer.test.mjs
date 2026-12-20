@@ -1,7 +1,7 @@
 // Проверки подсказок в чатах и клавиатуры композеров: node composer.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const src = readFileSync(new URL('./social.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('./social.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const grab = (start, end) => src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start)));
 const known = new Map([
   ['self', { username: 'black52' }],

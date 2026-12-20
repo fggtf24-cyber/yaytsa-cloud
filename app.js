@@ -1,5 +1,5 @@
-import { EN, TERMS } from './i18n.js?v=131';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=152';
+import { EN, TERMS } from './i18n.js?v=132';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError, stickerSrc } from './social.js?v=153';
 import { openImage } from './viewer.js?v=3';
 import { setupNewYear, newYearBadge } from './newyear.js?v=2';
 
@@ -1804,7 +1804,7 @@ function drawPremBar() {
   const bought = n.from === 'yookassa';
   const term = T(PREM_TEXT[n.text] || '').toLowerCase();
   bar.innerHTML = `
-    <span class="prem-bar-egg" aria-hidden="true"><img src="assets/stickers/egg07.webp" alt=""></span>
+    <span class="prem-bar-egg" aria-hidden="true"><img src="${stickerSrc('egg07')}" alt=""></span>
     <span class="prem-bar-text"><b>${T(bought ? 'Спасибо! Яйца Prime ваш' : 'Вам подарили Яйца Prime!')}</b>
       <small>${bought ? T('Оплата прошла, Prime {term}. Цвет ника, рамка аватарки и статус уже доступны.', { term })
         : T('{name} выдал(а) Prime: {term}. Цвет ника, рамка аватарки и статус уже доступны.', { name: esc(n.fromName), term })}</small></span>
@@ -2556,7 +2556,7 @@ function perks() {
     ['frame', 'Рамки аватарки', 'Скорлупа с бликом и рамки под каждый стиль профиля — видно в ленте, комментариях, чатах и профиле.',
       `<div class="perk-row">${['shell', 'aero', 'neon', 'y2k'].map(f => egg('#FFB347', ` f-${f}`)).join('')}</div>`],
     ['status', 'Статус рядом с именем', 'Эмодзи или один из 51 стикера с яйцами — показывает, чем вы сейчас заняты.',
-      `<div class="perk-col">${['egg07', 'egg12', 'egg23'].map((st, i) => `<b class="r-deco"><span class="r-nm" style="color:${['#FFC531', '#6FA8FF', '#FF6F91'][i]}">${name}</span><img class="r-status" src="assets/stickers/${st}.webp" alt=""></b>`).join('')}</div>`],
+      `<div class="perk-col">${['egg07', 'egg12', 'egg23'].map((st, i) => `<b class="r-deco"><span class="r-nm" style="color:${['#FFC531', '#6FA8FF', '#FF6F91'][i]}">${name}</span><img class="r-status" src="${stickerSrc(st)}" alt=""></b>`).join('')}</div>`],
     ['skin', 'Стили профиля', 'Windows 95, Frutiger Aero, Liquid Glass, терминал, Y2K, неон, пиксели и подводный городок — вся страница профиля в выбранном стиле, с анимациями.',
       `<div class="perk-skins">${['win95', 'aero', 'glass', 'terminal', 'y2k', 'neon', 'pixel', 'town'].map(s => `<span class="prem-skin-prev" data-skin="${s}"><b>Aa</b></span>`).join('')}</div>`],
     ['theme', 'Тема профиля', 'Страница профиля в вашем цвете, а в шапке — узор из любимого эмодзи, как в Telegram.',
@@ -2564,7 +2564,7 @@ function perks() {
     ['song', 'Песня профиля', 'Загрузите MP3 до 15 МБ. Посетители смогут включить его в разделе «Обзор».',
       `<div class="r-profile-song"><div class="r-profile-song-top"><div class="r-song-summary"><span class="r-profile-record"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${PERK_ICON.song}</svg></span><div class="r-profile-song-label"><small>${T('Песня профиля')}</small><b>${T('Любимый трек')}</b></div></div><span class="r-profile-song-play" aria-hidden="true">▶</span></div></div>`],
     ['react', 'Реакции стикерами', 'Ставьте на сообщения не только обычные эмодзи, а 16 стикеров-яиц.',
-      bubble(T('Завтра в 9 созвон?'), `<div class="r-reacts">${['egg03', 'egg15', 'egg31'].map((st, i) => `<span class="r-react${i ? '' : ' on'}"><img src="assets/stickers/${st}.webp" alt=""><span>${[3, 2, 1][i]}</span></span>`).join('')}</div>`)],
+      bubble(T('Завтра в 9 созвон?'), `<div class="r-reacts">${['egg03', 'egg15', 'egg31'].map((st, i) => `<span class="r-react${i ? '' : ' on'}"><img src="${stickerSrc(st)}" alt=""><span>${[3, 2, 1][i]}</span></span>`).join('')}</div>`)],
     ['later', 'Отложенные сообщения и посты', 'Напишите сейчас — уйдёт в нужное время: через час, вечером или завтра утром.',
       bubble(T('С днём рождения! 🎉'), `<small class="perk-note">⏰ ${T('уйдёт завтра в 9:00')}</small>`)],
     ['limits', 'Удвоенные лимиты', 'Больше фото в посте, длиннее голосовые и сообщения, фото в HD.',
@@ -3291,6 +3291,7 @@ function toggleMeMenu(open) {
   meMenu.scrollTop = 0;
   document.getElementById('me-links').innerHTML = user ? `
     <a role="menuitem" href="${esc(social.myHref())}">${T('Перейти на страницу')}</a>
+    <button type="button" role="menuitem" data-recap>${T('Итоги года')}</button>
     <a role="menuitem" href="#account">${T('Редактировать профиль')}</a>`
     : `<a role="menuitem" href="#account">${T('Войти')}</a>`;
   document.getElementById('me-controls').innerHTML = user ? `
@@ -3300,6 +3301,35 @@ function toggleMeMenu(open) {
       <input type="range" id="sound-volume" min="0" max="100" step="5" value="${notifyVolume()}" aria-label="${T('Громкость уведомлений')}">
     </label>
     <button type="button" role="menuitem" id="me-logout">${T('Выйти')}</button>` : '';
+}
+
+let recapSession, recapCache;
+async function openRecap() {
+  if (!user || auth.currentUser !== user || recapSession) return;
+  const session = recapSession = new AbortController();
+  const owner = user;
+  try {
+    const [{ showRecap }] = await Promise.all([import('./recap.js?v=1'), contentReady]);
+    if (session.signal.aborted || owner !== user || auth.currentUser !== owner) return;
+    const handle = social.handleOf(owner.uid);
+    const programs = apps.filter(a => authorUids(a).includes(owner.uid)).map(a => ({
+      id: a.id, name: nm(a), icon: icon(a), team: authorUids(a), primary: a.authorUid === owner.uid,
+      released: addedAt(a), downloads: downloads[a.id] || 0,
+    }));
+    await showRecap({
+      user: owner, projectId: FIREBASE.projectId, T, esc, lang, stickerSrc, android,
+      programs, loadImage: social.recapImage, song: social.recapSong(), pauseMedia: social.pauseForRecap,
+      loadPeople: social.loadPeople, ava: social.ava,
+      avatar: social.isImage(profile.photo) ? profile.photo : '',
+      appIcon: id => { const app = apps.find(a => a.id === id); return app ? icon(app) : ''; },
+      name: handle ? '@' + handle : displayName() || T('Пользователь'), signal: session.signal,
+      cache: recapCache ??= {},
+    });
+  } catch (error) {
+    if (!session.signal.aborted) { console.error(error); toast(T('Не удалось загрузить итоги года.')); }
+  } finally {
+    if (recapSession === session) recapSession = null;
+  }
 }
 
 // Настоящие права остаются в правилах базы: переключатель только прячет админские кнопки.
@@ -3554,6 +3584,8 @@ async function initFirebase() {
       });
     let authRevision = 0;
     fb.onAuthStateChanged(auth, async u => {
+      recapSession?.abort();
+      recapCache = null;
       const revision = ++authRevision;
       const account = await Promise.all([checkAdmin(u), loadProfile(u), u && social.loadRoles([u.uid], true)]);
       if (revision !== authRevision) return;
@@ -3794,6 +3826,7 @@ function toast(text) {
 view.addEventListener('click', e => {
   const t = e.target.closest('button, a');
   if (!t) return;
+  if (t.hasAttribute('data-recap')) return openRecap();
   if (t.dataset.cat) { cat = t.dataset.cat; renderApps(); }
   if (t.dataset.csort) { communitySort = t.dataset.csort; renderApps(); }
   else if (t.dataset.osort) { officialSort = t.dataset.osort; renderApps(); }
@@ -3934,6 +3967,7 @@ avatar.addEventListener('click', e => {
   toggleMeMenu(meMenu.hidden);
 });
 meMenu.addEventListener('click', e => {
+  if (e.target.closest('[data-recap]')) { avatar.focus(); openRecap(); }
   if (e.target.id === 'view-mode') setAdminView(!isAdmin);
   if (e.target.id === 'me-logout') fb.signOut(auth).catch(console.error);
   if (e.target.closest('a, button')) toggleMeMenu(false);
@@ -4026,6 +4060,7 @@ function animateView() {
 
 let shownRoute = route().name;
 addEventListener('hashchange', () => {
+  recapSession?.abort();
   const { name } = route();
   if (name !== shownRoute) animateView();
   shownRoute = name;

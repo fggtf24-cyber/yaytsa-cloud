@@ -3,6 +3,7 @@ import { SONG_MAX, SONG_UPLOAD_MAX, SONG_CHUNK, SONG_SLOTS, songPartCount, songT
 // Сервера нет: всё пишет браузер, а честность записей проверяют правила в firestore.rules.
 import { openImage as viewImages } from './viewer.js?v=3';
 import { decodeVoiceWave, validWave, wavePath } from './voice-wave.js?v=2';
+import { eggIcon } from './egg-icons.js?v=1';
 
 const USERNAME_RE = /^[a-z0-9_]{1,20}$/;
 // Картинки хранятся строкой в базе. Показываем только такие, SVG и прочее сюда не пройдёт.
@@ -48,7 +49,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const SKINS = [['win95', 'Windows 95'], ['aero', 'Frutiger Aero'], ['glass', 'Liquid Glass'], ['terminal', 'Терминал'], ['y2k', 'Y2K'], ['neon', 'Неон'], ['pixel', 'Пиксели'], ['town', 'Подводный городок']];
 // Цвета темы профиля: приглушённые, чтобы текст на них читался и в тёмной, и в светлой теме.
 const THEME_COLORS = ['#7a3b52', '#2f5d8a', '#5b4a9e', '#2e7d6b', '#8a5a2b', '#9e3b3b', '#3d6e2f', '#4a4f5c'];
-const stickerSrc = id => (STICKERS.includes(id) ? `assets/stickers/${id}.webp` : OLD_STICKERS.includes(id) ? `assets/stickers/${id}.svg` : '');
+export const stickerSrc = id => (STICKERS.includes(id) ? eggIcon(id) : OLD_STICKERS.includes(id) ? `assets/stickers/${id}.svg` : '');
 
 // Соцсеть узнаём по самой ссылке.
 const netOf = raw => NETS.find(([, , hosts]) => cleanLink(hosts, raw));
@@ -1262,7 +1263,7 @@ export function setupSocial(ctx) {
     bar.className = 'prem-bar up-bar';
     bar.setAttribute('role', 'status');
     bar.innerHTML = `
-      <span class="prem-bar-egg" aria-hidden="true"><img src="assets/stickers/egg07.webp" alt=""></span>
+      <span class="prem-bar-egg" aria-hidden="true"><img src="${stickerSrc('egg07')}" alt=""></span>
       <span class="prem-bar-text"><b>${T('Нужно больше? Есть Prime')}</b><small>${esc(text)}</small></span>
       <a class="btn primary" href="#premium" data-up-x>${T('Подробнее')}</a>
       <button type="button" class="prem-bar-x" data-up-x aria-label="${T('Закрыть')}">✕</button>`;
@@ -2788,11 +2789,30 @@ export function setupSocial(ctx) {
   let profileSongPlayer = null, profileSongSaving = false;
   const songOpIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/></svg>';
   const songChunk = (uid, part) => ref('profileTracks', uid, 'chunks', String(part));
+  async function songBlob(uid, song) {
+    const docs = await Promise.all(Array.from({ length: song.parts }, (_, i) => F().getDoc(songChunk(uid, i))));
+    const parts = docs.map(d => {
+      const row = d.data();
+      if (row?.version !== song.version || !row.data?.toUint8Array) throw Error('track changed');
+      return row.data.toUint8Array();
+    });
+    const blob = new Blob(parts, { type: 'audio/mpeg' });
+    if (blob.size !== song.bytes) throw Error('track incomplete');
+    return blob;
+  }
+  const androidPlayback = /Android|YaytsaCloudAndroid/i.test(navigator.userAgent);
+  if (androidPlayback) document.addEventListener('visibilitychange', () => {
+    if (document.hidden) profileSongPlayer?.audio?.pause();
+  });
   const stopProfileSong = () => {
     const current = profileSongPlayer;
     profileSongPlayer = null;
     if (!current) return;
-    current.audio?.pause();
+    if (current.audio) {
+      current.audio.pause();
+      current.audio.removeAttribute('src');
+      current.audio.load();
+    }
     if (current.url) URL.revokeObjectURL(current.url);
     current.context?.close().catch(() => {});
 
@@ -3011,7 +3031,8 @@ export function setupSocial(ctx) {
     if (button.disabled) return;
     stopProfileSong();
     const current = profileSongPlayer = { uid, version: song.version, slot, audio: null, url: '' };
-    const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    // В Android отдаём MP3 напрямую медиаплееру WebView. Выход выбирает система.
+    const AudioCtx = !androidPlayback && (globalThis.AudioContext || globalThis.webkitAudioContext);
     try {
       current.context = AudioCtx ? new AudioCtx() : null;
       current.context?.resume().catch(() => {}); // Request unlock inside the user's tap.
@@ -3019,15 +3040,9 @@ export function setupSocial(ctx) {
 
     button.disabled = true;
     try {
-      const docs = await Promise.all(Array.from({ length: song.parts }, (_, i) => F().getDoc(songChunk(uid, i))));
+      const blob = await songBlob(uid, song);
       if (profileSongPlayer !== current || !slot.isConnected || shownProfile !== uid) return;
-      const parts = docs.map(d => {
-        const row = d.data();
-        if (row?.version !== song.version || !row.data?.toUint8Array) throw Error('track changed');
-        return row.data.toUint8Array();
-      });
-      if (parts.reduce((n, bytes) => n + bytes.length, 0) !== song.bytes) throw Error('track incomplete');
-      current.url = URL.createObjectURL(new Blob(parts, { type: 'audio/mpeg' }));
+      current.url = URL.createObjectURL(blob);
       const audio = current.audio = document.createElement('audio');
       audio.hidden = true; audio.preload = 'metadata'; audio.src = current.url;
       audio.setAttribute('aria-label', song.title);
@@ -3041,7 +3056,7 @@ export function setupSocial(ctx) {
       }
       audio.addEventListener('error', () => { if (profileSongPlayer === current) ctx.toast(T('Не получилось воспроизвести песню.')); });
       wireSongControls(slot, button, current);
-      audio.play().catch(() => {}); // If the browser needs a fresh tap, the play button stays available.
+      if (!document.hidden) audio.play().catch(() => {}); // При запрете автозапуска остаётся кнопка.
     } catch (e) {
       if (profileSongPlayer === current) { stopProfileSong(); ctx.toast(T('Не получилось воспроизвести песню.')); }
     } finally { button.disabled = false; }
@@ -3172,6 +3187,10 @@ export function setupSocial(ctx) {
             ? `<a class="r-pill ghost" href="#account">${T('Изменить профиль')}</a>${profileCounts}`
             : `${followBtn(uid, '', false)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Prime')}" aria-label="${T('Подарить Prime')}">🎁</button>${modMenu(uid)}`}
         </div>
+        ${isMe ? `<button type="button" class="recap-entry" data-recap>
+          <img src="${stickerSrc('egg44')}" alt="" width="50" height="50">
+          ${T('Итоги года')}<span aria-hidden="true">↗</span>
+        </button>` : ''}
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
           ${PROFILE_TABS.map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
         </nav>
@@ -6684,6 +6703,26 @@ export function setupSocial(ctx) {
     mirror,
     updatePublic,
     isImage: url => DATA_IMAGE.test(url || ''),
+    async recapImage(id) {
+      const box = document.createElement('div');
+      box.dataset.media = id;
+      return (await fillMedia(box))?.src || '';
+    },
+    recapSong() {
+      const uid = me(), song = people.get(uid)?.song;
+      if (!uid || !validSong(song) || !premOf(uid)) return null;
+      return {
+        title: song.title, cover: DATA_IMAGE.test(song.cover || '') ? song.cover : '',
+        volume: rememberedSongVolume(), load: () => songBlob(uid, song),
+      };
+    },
+    pauseForRecap() {
+      voiceRequest++;
+      if (profileSongPlayer?.audio) profileSongPlayer.audio.pause();
+      else stopProfileSong();
+      playing?.audio.pause();
+      view.querySelectorAll('video').forEach(video => video.pause());
+    },
     attachBar,
     imageTag,
     clearAttach,
