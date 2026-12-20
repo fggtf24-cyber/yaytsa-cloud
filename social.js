@@ -1476,13 +1476,20 @@ export function setupSocial(ctx) {
     try { if (v) localStorage.setItem(draftKey(k), JSON.stringify(v)); else localStorage.removeItem(draftKey(k)); } catch { /* приватный режим */ }
   };
   // ponytail: фото в черновик поста не кладём — они большие, localStorage переполнится.
-  // Галочка «обновление» в новом посте видна, только когда в теге стоит своя программа.
+  // Подсказка и карточка указывают на конкретную программу. У разных программ теги могут совпадать.
+  function postApp(form) {
+    if (form.tagAppId) return ctx.apps.find(a => a.id === form.tagAppId);
+    const tag = form.elements.tag.value.trim().replace(/^#/, '');
+    return tag ? appByTag(appTag(tag)) : null;
+  }
+
   function syncUpdateCheck(form) {
     const box = form.querySelector('.r-update-check');
     if (!box) return;
-    const app = appByTag(appTag(form.elements.tag.value.trim().replace(/^#/, '')));
+    const app = postApp(form);
+    if (app && form.tagAppId) form.elements.tag.value = appTag(ctx.nm(app));
     box.hidden = !isDevPost({ appId: app?.id, uid: me() });
-    if (box.hidden) form.elements.update.checked = false;
+    if (box.hidden && (!form.tagAppId || app)) form.elements.update.checked = false;
   }
   const postDrafts = () => getDraft('posts') || [];
   const pendingDrafts = () => getDraft('postChanges') || [];
@@ -1593,6 +1600,7 @@ export function setupSocial(ctx) {
 
   const postDraftFields = form => ({
     title: form.elements.title.value, body: form.elements.body.value, tag: form.elements.tag.value,
+    ...(form.tagAppId ? { appId: form.tagAppId } : {}),
     update: !!form.elements.update?.checked,
   });
 
@@ -1604,9 +1612,11 @@ export function setupSocial(ctx) {
     if (!form || form.draftOwner !== me()) return false;
     if (postComposerKey(next) === form.draftRoute) {
       // Обновление каталога или сессии не должно сбрасывать ввод и вложения.
-      return form.dataset.postSaving !== undefined
-        || !!form.postVideo || !!form.querySelector('[name=image]')
+      if (form.dataset.postSaving !== undefined) return true;
+      const keep = !!form.postVideo || !!form.querySelector('[name=image]')
         || JSON.stringify(postDraftFields(form)) !== form.draftFields;
+      if (keep) syncUpdateCheck(form);
+      return keep;
     }
     savePostDraft(form);
     return false;
@@ -3234,7 +3244,7 @@ export function setupSocial(ctx) {
         <label class="field r-tagfield"><span class="sr">${T('Программа')}</span>
           <span class="r-at"><span aria-hidden="true">#</span><input name="tag" maxlength="60" autocomplete="off" data-suggest="app" placeholder="${T('Программа, необязательно')}" value="${app ? esc(appTag(ctx.nm(app))) : ''}"></span>
         </label>
-        ${dev ? `<label class="mod-check r-update-check" hidden><input type="checkbox" name="update"><span>${T('Это обновление программы')}</span></label>` : ''}
+        <label class="mod-check r-update-check" hidden><input type="checkbox" name="update"><span>${T('Это обновление программы')}</span></label>
         ${ctx.isAdmin ? `<p class="r-hint">${T('@everyone отметит всех: пост придёт в уведомления.')} ${T('@devs — всех авторов и соавторов программ.')}</p>` : ''}
         <div class="r-submit-bar">
           <button type="button" class="r-pill ghost" data-s-back>${T('Отмена')}</button>
@@ -3259,6 +3269,7 @@ export function setupSocial(ctx) {
     form.draftOwner = me();
     form.draftRoute = postComposerKey({ name: 'submit', appId, draft: openDraft });
     const d = openDraft && postDrafts().find(x => x.id === openDraft);
+    form.tagAppId = appId || d?.appId || '';
     if (d) {
       form.dataset.draftId = d.id;
       form.elements.title.value = d.title || '';
@@ -3281,8 +3292,8 @@ export function setupSocial(ctx) {
     if (!videoBatchFits(stagedVideo, images)) return ctx.toast(T('Для поста с видео уменьшите общий размер вложений до 8 МБ.'));
     const text = `${title}\n${body}`;
     const tagName = tag.trim().replace(/^#/, '');
-    const tagged = tagName ? appByTag(appTag(tagName)) : null;
-    if (tagName && !tagged) return ctx.toast(T('Такой программы нет. Выберите её из списка.'));
+    const tagged = postApp(form);
+    if ((tagName || form.tagAppId) && !tagged) return ctx.toast(T('Такой программы нет. Выберите её из списка.'));
     const update = !!form.elements.update?.checked;
     if (update && !isDevPost({ appId: tagged?.id, uid: me() })) return ctx.toast(T('Обновление — только для своей программы. Укажите её тег.'));
     const button = form.querySelector('button:not([type])');
@@ -3394,7 +3405,7 @@ export function setupSocial(ctx) {
         .slice(0, whole ? Infinity : 6) // в поле «Программа» — все, со скроллом: иначе седьмую и дальше не выбрать
         .map((a, i, all) => ({
           head: !i || !!all[i - 1].community !== !!a.community ? T(a.community ? 'Программы сообщества' : 'Наши программы') : '',
-          insert: appTag(ctx.nm(a)), html: `<img src="${ctx.icon(a)}" alt=""><span><b>${esc(ctx.nm(a))}</b><small>#${esc(appTag(ctx.nm(a)))}</small></span>`,
+          appId: a.id, insert: appTag(ctx.nm(a)), html: `<img src="${ctx.icon(a)}" alt=""><span><b>${esc(ctx.nm(a))}</b><small>#${esc(appTag(ctx.nm(a)))}</small></span>`,
         }));
     } else {
       const found = room ? chatMentionPeople(low) : await findPeople(low).catch(e => { console.error(e); return []; });
@@ -3445,7 +3456,10 @@ export function setupSocial(ctx) {
     input.setSelectionRange(head.length, head.length);
     input.focus();
     if (!whole) input.dispatchEvent(new Event('input', { bubbles: true })); // обновит счётчик символов
-    else if (input.form?.matches('.r-submit')) syncUpdateCheck(input.form); // тег из списка
+    else if (input.form?.matches('.r-submit')) {
+      input.form.tagAppId = items[i].appId;
+      syncUpdateCheck(input.form);
+    }
   }
 
   /* ---------- Поиск в шапке ---------- */
@@ -4874,8 +4888,8 @@ export function setupSocial(ctx) {
     if (form.postVideo) return ctx.toast(T('Пост с видео можно опубликовать сразу.'));
     if (form.querySelector('[name=image]')?.value) return ctx.toast(T('Отложить можно только пост без фото.'));
     const tagName = tag.trim().replace(/^#/, '');
-    const tagged = tagName ? appByTag(appTag(tagName)) : null;
-    if (tagName && !tagged) return ctx.toast(T('Такой программы нет. Выберите её из списка.'));
+    const tagged = postApp(form);
+    if ((tagName || form.tagAppId) && !tagged) return ctx.toast(T('Такой программы нет. Выберите её из списка.'));
     const at = await askWhen();
     if (!at || !form.isConnected || me() !== draftOwner || form.dataset.postSaving !== undefined) return;
     form.dataset.postSaving = '';
@@ -4883,6 +4897,8 @@ export function setupSocial(ctx) {
       await F().addDoc(col('scheduled'), { uid: me(), kind: 'post', title: title.trim(), body: body.trim(), appId: tagged?.id || '', at: F().Timestamp.fromDate(at), createdAt: F().serverTimestamp() });
       if (me() === draftOwner) putPostDraft(form.dataset.draftId, null);
       form.reset();
+      form.tagAppId = ctx.route().appId || '';
+      syncUpdateCheck(form);
       delete form.dataset.draftId;
       form.draftFields = JSON.stringify(postDraftFields(form));
       ctx.toast(T('Пост выйдет {when}.', { when: whenText({ toMillis: () => +at }) }));
@@ -6447,7 +6463,7 @@ export function setupSocial(ctx) {
       if (file) { e.target.closest('dialog')?.close(); void saveProfileSong(file); }
       return;
     }
-    if (e.target.closest('.r-submit')) syncUpdateCheck(e.target.closest('form')); // тег, выбранный из подсказки
+    if (e.target.matches('.r-submit [name=tag]')) syncUpdateCheck(e.target.form);
     if (e.target.matches('[data-s-privacy]')) setPrivacy(e.target.dataset.sPrivacy, e.target.value);
     if (e.target.matches('[data-s-pown]')) setPremiumLook('status', e.target.value);
     if (e.target.matches('[data-s-pcolor]') && HEX.test(e.target.value)) setPremiumLook('nameColor', e.target.value.toLowerCase());
@@ -6513,7 +6529,10 @@ export function setupSocial(ctx) {
       drawRoomSearch();
     }
     if (e.target.matches('[name=net]')) e.target.closest('.net-row').querySelector('img').src = netIcon(e.target.value.trim());
-    if (e.target.closest('.r-submit')) syncUpdateCheck(e.target.closest('form'));
+    if (e.target.matches('.r-submit [name=tag]')) {
+      e.target.form.tagAppId = '';
+      syncUpdateCheck(e.target.form);
+    }
     if (e.target.matches('.r-chat-form textarea') && roomId && !editingMsg) {
       setDraft(`chat:${roomId}`, e.target.value);
       if (e.isTrusted) sendTyping(e.target.value); // не при подстановке черновика

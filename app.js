@@ -1,5 +1,5 @@
 import { EN, TERMS } from './i18n.js?v=131';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=151';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError } from './social.js?v=152';
 import { openImage } from './viewer.js?v=3';
 import { setupNewYear, newYearBadge } from './newyear.js?v=2';
 

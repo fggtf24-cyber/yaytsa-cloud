@@ -11,7 +11,7 @@ const run = () => {
   const form = { elements: editors, dataset: {}, draftOwner: 'a', querySelector: () => null };
   let uid = 'a';
   const context = vm.createContext({ view:{ querySelector:()=>form }, me:()=>uid, putPostDraft:(id,data,create)=>writes.push({id,data,create}),
-    crypto:{randomUUID:()=> 'first'}, addEventListener:(name, cb)=>{events[name]=cb;}, form });
+    syncUpdateCheck: () => {}, crypto:{randomUUID:()=> 'first'}, addEventListener:(name, cb)=>{events[name]=cb;}, form });
   vm.runInContext(code + `\nform.draftFields=JSON.stringify(postDraftFields(form)); form.draftRoute=postComposerKey({name:'submit'}); this.before=preparePostComposer;`, context);
   return { editors, form, writes, leave:r=>context.before(r), pagehide:events.pagehide, changeUser:u=>{uid=u;} };
 };
@@ -51,4 +51,40 @@ test('same route re-render retains images and video, auth and router use transit
   assert.match(app, /social\.preparePostComposer\(r\)/);
   assert.match(app, /social\.preparePostComposer\(null\);\s*user = u;/);
   assert.equal(social.match(/savePostDraft\(/g).length, 3);
+});
+
+test('late catalog refresh keeps the post and reveals the update option for the selected app only', () => {
+  const part = (from, to) => social.slice(social.indexOf(from), social.indexOf(to, social.indexOf(from)));
+  const ctx = { apps: [], nm: a => a.name };
+  const box = { hidden: true };
+  const form = {
+    dataset: {}, draftOwner: 'me', tagAppId: 'mine',
+    elements: { title: { value: '' }, body: { value: '' }, tag: { value: '' }, update: { checked: false } },
+    querySelector: s => s === '.r-update-check' ? box : null,
+  };
+  const runtime = vm.createContext({ ctx, form, addEventListener() {}, me: () => 'me', view: { querySelector: () => form } });
+  vm.runInContext([
+    part('const appTag =', '\n'), part('  const appByTag =', '\n'),
+    part('  const isDevPost =', '  const isUpdatePost ='),
+    part('  function postApp(form)', '  const postDrafts ='), code,
+    "form.draftRoute = postComposerKey({ name: 'submit', appId: 'mine' });",
+    "form.draftFields = JSON.stringify(postDraftFields(form));",
+    'this.refresh = () => preparePostComposer({ name: "submit", appId: "mine" });',
+    'this.fields = () => postDraftFields(form);',
+  ].join('\n'), runtime);
+  form.elements.body.value = 'in progress';
+  assert.equal(runtime.refresh(), true);
+  assert.equal(box.hidden, true);
+  ctx.apps.push({ id: 'other', name: 'TestApp', authorUid: 'other' },
+    { id: 'mine', name: 'Test App', authorUid: 'another', coauthors: ['me'] });
+  assert.equal(runtime.refresh(), true);
+  assert.equal(box.hidden, false);
+  assert.equal(form.elements.tag.value, 'TestApp');
+  assert.equal(form.elements.body.value, 'in progress');
+  form.elements.update.checked = true;
+  assert.equal(runtime.fields().appId, 'mine');
+  form.tagAppId = 'other';
+  runtime.refresh();
+  assert.equal(box.hidden, true);
+  assert.equal(form.elements.update.checked, false);
 });
