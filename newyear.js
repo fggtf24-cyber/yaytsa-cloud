@@ -8,6 +8,13 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const isLight = () => document.documentElement.dataset.theme === 'light';
 export const isNewYear = () => document.documentElement.dataset.ny === 'on';
 
+// Итоги доступны весь декабрь и первые два дня января, даже если снег выключен.
+export function recapSeason(now = new Date()) {
+  if (now.getMonth() === 11) return now.getFullYear();
+  if (now.getMonth() === 0 && now.getDate() <= 2) return now.getFullYear() - 1;
+  return null;
+}
+
 // Ненавязчивая плашка рядом с заголовком каталога: отсчёт дней в декабре и поздравление в январе.
 export function newYearBadge(T, plural) {
   const now = new Date();

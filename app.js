@@ -1,7 +1,7 @@
 import { EN, TERMS } from './i18n.js?v=132';
-import { setupSocial, cropImage, askDialog, readImage, micStream, micError, stickerSrc } from './social.js?v=153';
+import { setupSocial, cropImage, askDialog, readImage, micStream, micError, stickerSrc } from './social.js?v=154';
 import { openImage } from './viewer.js?v=3';
-import { setupNewYear, newYearBadge } from './newyear.js?v=2';
+import { setupNewYear, newYearBadge, recapSeason } from './newyear.js?v=3';
 
 // Программы добавляют админы прямо на сайте. APPS — стартовый список.
 // file — прямая ссылка на .exe. Для GitHub-релиза: .../releases/latest/download/<имя>.exe (всегда свежая версия).
@@ -835,7 +835,7 @@ const icon = a => (/^data:image\/(png|jpeg|webp);base64,/.test(a.icon || '') ? e
 
 // Профили, посты, подписки и чаты живут в social.js. Модулю отдаём доступ к общему состоянию через геттеры.
 const social = setupSocial({
-  T, esc, view, nm, icon,
+  T, esc, view, nm, icon, recapEntry,
   // На телефоне Prime уже есть в меню аккаунта и редакторе профиля.
   profileNav: () => desktop ? profileNav() : '',
   starsRow: (...a) => starsRow(...a), // те же кнопки звёзд Telegram, что на странице Prime
@@ -3291,7 +3291,7 @@ function toggleMeMenu(open) {
   meMenu.scrollTop = 0;
   document.getElementById('me-links').innerHTML = user ? `
     <a role="menuitem" href="${esc(social.myHref())}">${T('Перейти на страницу')}</a>
-    <button type="button" role="menuitem" data-recap>${T('Итоги года')}</button>
+    ${recapSeason() ? `<button type="button" role="menuitem" data-recap>${T('Итоги года')}</button>` : ''}
     <a role="menuitem" href="#account">${T('Редактировать профиль')}</a>`
     : `<a role="menuitem" href="#account">${T('Войти')}</a>`;
   document.getElementById('me-controls').innerHTML = user ? `
@@ -3303,14 +3303,62 @@ function toggleMeMenu(open) {
     <button type="button" role="menuitem" id="me-logout">${T('Выйти')}</button>` : '';
 }
 
-let recapSession, recapCache;
+function recapEntry() {
+  return `<button type="button" class="recap-entry" data-recap aria-haspopup="dialog">
+    <img src="${stickerSrc('egg44')}" alt="" width="46" height="46">
+    <span data-t="Итоги года">${T('Итоги года')}</span><span aria-hidden="true">↗</span>
+  </button>`;
+}
+
+const recapBanner = document.getElementById('recap-banner');
+const dismissedRecaps = new Set();
+let recapSession, recapCache, recapTimer;
+function updateRecapBanner() {
+  const now = new Date(), season = recapSeason(now);
+  clearTimeout(recapTimer);
+  if (user) {
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    recapTimer = setTimeout(updateRecapBanner, midnight - now);
+  }
+  if (!season || !user) {
+    recapBanner.hidden = true;
+    document.body.removeAttribute('data-recap-active');
+    recapSession?.abort();
+    return;
+  }
+  document.body.setAttribute('data-recap-active', '');
+  const key = `recap-${season}-${user.uid}`;
+  try { if (localStorage.getItem(key)) dismissedRecaps.add(key); } catch { /* приватный режим */ }
+  if (!dismissedRecaps.has(key) && !recapBanner.querySelector('[data-recap]')) {
+    recapBanner.insertAdjacentHTML('afterbegin', recapEntry());
+  }
+  recapBanner.hidden = dismissedRecaps.has(key);
+}
+function dismissRecapBanner() {
+  if (!user || !recapSeason() || recapBanner.hidden) return;
+  const key = `recap-${recapSeason()}-${user.uid}`;
+  dismissedRecaps.add(key);
+  try { localStorage.setItem(key, '1'); } catch { /* до закрытия вкладки */ }
+  recapBanner.hidden = true;
+}
+recapBanner.addEventListener('click', e => {
+  if (e.target.closest('.recap-dismiss')) dismissRecapBanner();
+  else if (e.target.closest('[data-recap]')) openRecap();
+});
+window.addEventListener('storage', e => {
+  if (e.key?.startsWith('recap-')) updateRecapBanner();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) updateRecapBanner();
+});
+
 async function openRecap() {
-  if (!user || auth.currentUser !== user || recapSession) return;
+  if (!user || auth.currentUser !== user || recapSession || !recapSeason()) return;
   const session = recapSession = new AbortController();
   const owner = user;
   try {
-    const [{ showRecap }] = await Promise.all([import('./recap.js?v=1'), contentReady]);
-    if (session.signal.aborted || owner !== user || auth.currentUser !== owner) return;
+    const [{ showRecap }] = await Promise.all([import('./recap.js?v=2'), contentReady]);
+    if (session.signal.aborted || owner !== user || auth.currentUser !== owner || !recapSeason()) return;
     const handle = social.handleOf(owner.uid);
     const programs = apps.filter(a => authorUids(a).includes(owner.uid)).map(a => ({
       id: a.id, name: nm(a), icon: icon(a), team: authorUids(a), primary: a.authorUid === owner.uid,
@@ -3323,7 +3371,7 @@ async function openRecap() {
       avatar: social.isImage(profile.photo) ? profile.photo : '',
       appIcon: id => { const app = apps.find(a => a.id === id); return app ? icon(app) : ''; },
       name: handle ? '@' + handle : displayName() || T('Пользователь'), signal: session.signal,
-      cache: recapCache ??= {},
+      cache: recapCache ??= {}, onOpen: dismissRecapBanner,
     });
   } catch (error) {
     if (!session.signal.aborted) { console.error(error); toast(T('Не удалось загрузить итоги года.')); }
@@ -3595,6 +3643,7 @@ async function initFirebase() {
       isAdmin = realAdmin && savedAdminView();
       if (user?.uid !== u?.uid) social.preparePostComposer(null);
       user = u;
+      updateRecapBanner();
       latestChatTime = 0;
       heard.bell = heard.inbox = 0;
       quietUntil = Date.now() + 4000;

@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { authorRecap, loadRecap, recapYear, record, summarize } from './recap-data.js';
 import { stickerSrc } from './social.js';
+import { recapSeason } from './newyear.js';
+
+test('плашка и профиль доступны с декабря по 2 января включительно по местному времени', () => {
+  assert.equal(recapSeason(new Date(2026, 10, 30, 23, 59, 59)), null);
+  assert.equal(recapSeason(new Date(2026, 11, 1)), 2026);
+  assert.equal(recapSeason(new Date(2027, 0, 2, 23, 59, 59)), 2026);
+  assert.equal(recapSeason(new Date(2027, 0, 3)), null);
+  assert.equal(recapSeason(new Date(2027, 11, 1)), 2027);
+});
 
 const date = (year, month, day, extra = {}) => ({
   createdAt: { timestampValue: new Date(year, month - 1, day, 12).toISOString() }, ...extra,

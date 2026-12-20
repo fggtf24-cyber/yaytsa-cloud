@@ -3187,10 +3187,7 @@ export function setupSocial(ctx) {
             ? `<a class="r-pill ghost" href="#account">${T('Изменить профиль')}</a>${profileCounts}`
             : `${followBtn(uid, '', false)}${writeBtn(uid, p)}<button type="button" class="r-pill ghost" data-gift="${esc(p.username)}" title="${T('Подарить Prime')}" aria-label="${T('Подарить Prime')}">🎁</button>${modMenu(uid)}`}
         </div>
-        ${isMe ? `<button type="button" class="recap-entry" data-recap>
-          <img src="${stickerSrc('egg44')}" alt="" width="50" height="50">
-          ${T('Итоги года')}<span aria-hidden="true">↗</span>
-        </button>` : ''}
+        ${isMe ? ctx.recapEntry() : ''}
         <nav class="r-tabs" aria-label="${T('Разделы профиля')}">
           ${PROFILE_TABS.map(([id, label]) => `<a href="${base}${id ? `/${id}` : ''}" aria-current="${id === tab ? 'page' : 'false'}">${T(label)}</a>`).join('')}
         </nav>

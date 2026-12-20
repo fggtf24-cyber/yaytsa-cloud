@@ -52,7 +52,7 @@ function stories(stats, { T, esc, lang, name, stickerSrc, user, programs, appIco
     const icons = programs.filter(a => !a.released || new Date(a.released).getFullYear() <= year)
       .sort((a, b) => b.downloads - a.downloads).slice(0, 3)
       .map(a => `<img src="${a.icon}" alt="${esc(a.name)}">`).join('');
-    add('lime', `<h2>${T('Твои программы')}</h2><div class="yr-icons">${icons}</div>
+    add('ice', `<h2>${T('Твои программы')}</h2><div class="yr-icons">${icons}</div>
       ${line('В каталоге', count)}${line('Новые релизы', releases)}
       ${line('Посты об обновлениях', stats.updates)}
       ${line('Комментарии пользователей', stats.reviews)}`);
@@ -81,7 +81,7 @@ function stories(stats, { T, esc, lang, name, stickerSrc, user, programs, appIco
   }
   if (discussed?.count && discussed.id !== top?.id) highlight(discussed, 'Больше всего обсуждали', 'pink');
   if (posts || comments) {
-    add('lime', `${art('egg07')}<h2>${T('Твой голос')}</h2>${line('Посты', posts)}${line('Комментарии', comments)}`);
+    add('ice', `${art('egg07')}<h2>${T('Твой голос')}</h2>${line('Посты', posts)}${line('Комментарии', comments)}`);
   }
   if (messages) {
     const bubbles = ['egg04', 'egg36', stickerSrc(favorite) ? favorite : 'egg19']
@@ -121,24 +121,24 @@ async function drawCard(canvas, slide, name, year) {
   await Promise.all([egg.decode().catch(() => {}), document.fonts.ready]);
   if (!canvas.isConnected) return;
   const c = canvas.getContext('2d');
-  const ink = '#11132c', blue = '#293bee';
+  const ink = '#0c1422', blue = '#1063c8';
   function label(text, x, y, size, color = ink, align = 'left', max = 940) {
     c.fillStyle = color;
     c.font = `800 ${size}px Onest, system-ui, sans-serif`;
     c.textAlign = align;
     c.fillText(text, x, y, max);
   }
-  c.fillStyle = '#fff8e4';
+  c.fillStyle = '#f2f6fc';
   c.fillRect(0, 0, 1080, 1350);
   const sky = c.createLinearGradient(0, 0, 1080, 520);
-  sky.addColorStop(0, '#ff7825');
-  sky.addColorStop(.31, '#fa145f');
-  sky.addColorStop(.68, '#a211d5');
-  sky.addColorStop(1, '#2837e8');
+  sky.addColorStop(0, '#080e18');
+  sky.addColorStop(.31, '#163967');
+  sky.addColorStop(.68, '#1473e6');
+  sky.addColorStop(1, '#101927');
   c.fillStyle = sky;
   c.fillRect(0, 0, 1080, 545);
   label('Яйца Cloud', 65, 87, 48, 'white');
-  label(String(year), 1010, 88, 52, '#ffe950', 'right');
+  label(String(year), 1010, 88, 52, '#ffd166', 'right');
   c.strokeStyle = '#ffffffab';
   c.lineWidth = 6;
   for (let i = 0; i < 7; i++) {
@@ -433,6 +433,7 @@ export async function showRecap(options) {
   };
   document.body.append(dialog);
   dialog.showModal();
+  options.onOpen?.();
   options.pauseMedia();
   music = soundtrack(dialog, options, controller.signal);
   load();
