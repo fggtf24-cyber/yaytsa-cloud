@@ -412,7 +412,7 @@ const APPS = [
       'Обновляется сама: новая версия скачивается в фоне, установка по кнопке «Перезапустить»',
       'Синхронизация ПК и телефона через аккаунт Яйца Cloud: запустили таймер на телефоне — он идёт и на ПК. История, проекты и настройки одинаковые везде',
       'Есть версия для Android, сделанная под большой палец: вкладки-иконки внизу, переход свайпом, крупные кнопки внизу экрана. Обратный отсчёт в шторке, сигнал в конце захода даже при закрытом приложении, свой звук сигнала',
-      'Яйцетаймер для macOS. Распакуйте ZIP и перенесите приложение в «Программы». Сборка без нотариального заверения Apple, поэтому macOS может заблокировать запуск. Обновления устанавливаются вручную.',
+      'Яйцетаймер для macOS. Распакуйте ZIP и перенесите приложение в «Программы». Сборка без нотариального заверения Apple, поэтому macOS может заблокировать запуск. Начиная с 2.24.1 приложение само проверяет обновления: нажмите «Обновить», когда появится предложение.',
     ],
     needs: [
       'Windows 10 или 11, 64-бит',
@@ -441,7 +441,7 @@ const APPS = [
       'Updates itself: the new version downloads in the background and installs with one "Restart" click',
       'Sync between PC and phone with your Яйца Cloud account: start the timer on the phone and it runs on the PC too. History, projects and settings match everywhere',
       'An Android version made for your thumb: icon tabs at the bottom, swipe between them, big buttons low on the screen. A countdown in the notification shade, an alert at the end of a session even when the app is closed, your own alert sound',
-      'Yaytsa Timer for macOS. Extract the ZIP and move the app to Applications. This build is not notarized by Apple, so macOS may block it. Updates are manual.',
+      'Yaytsa Timer for macOS. Extract the ZIP and move the app to Applications. This build is not notarized by Apple, so macOS may block it. Starting with 2.24.1, the app checks for new versions. Click Update when prompted.',
     ],
     needsEn: [
       'Windows 10 or 11, 64-bit',
