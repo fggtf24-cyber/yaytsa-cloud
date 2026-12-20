@@ -835,7 +835,9 @@ const icon = a => (/^data:image\/(png|jpeg|webp);base64,/.test(a.icon || '') ? e
 
 // Профили, посты, подписки и чаты живут в social.js. Модулю отдаём доступ к общему состоянию через геттеры.
 const social = setupSocial({
-  T, esc, view, nm, icon, profileNav,
+  T, esc, view, nm, icon,
+  // На телефоне Prime уже есть в меню аккаунта и редакторе профиля.
+  profileNav: () => desktop ? profileNav() : '',
   starsRow: (...a) => starsRow(...a), // те же кнопки звёзд Telegram, что на странице Prime
   get fs() { return fs; },
   get db() { return db; },
