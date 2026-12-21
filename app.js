@@ -1432,6 +1432,13 @@ function renderApp(a) {
             </div>
             ${demo}
           </div>` : (demo ? `<div class="use">${demo}</div>` : '')}
+        ${a.id === 'yaytsegate-118' ? `
+          <h2>${lang === 'en' ? 'Windows preview: 1.21.2 RC 1' : 'Тестовая версия для Windows: 1.21.2 RC 1'}</h2>
+          <div class="use"><div class="use-text">
+            <p>${lang === 'en' ? 'Optional manual install. No Authenticode signature or automatic updates for this preview. The main download remains the stable version.' : 'Необязательная ручная установка. У этого установщика нет подписи Authenticode, через автообновление он не распространяется. Основная кнопка скачивания по-прежнему ведёт на стабильную версию.'}</p>
+            <p><a class="btn" href="https://github.com/brlk33/yaytsegate/releases/download/yaytsegate-v1.21.2-rc.1/YaytsegateSetup.exe">${lang === 'en' ? 'Download RC for Windows' : 'Скачать RC для Windows'}</a></p>
+            <p><a class="link" href="https://github.com/brlk33/yaytsegate/releases/tag/yaytsegate-v1.21.2-rc.1">${lang === 'en' ? 'Release notes and SHA-256 checksum' : 'Описание выпуска и контрольная сумма SHA-256'}</a></p>
+          </div></div>` : ''}
         ${review(a)}
         ${needs.length ? `<h2>${T('Системные требования')}</h2><div class="use"><div class="use-text">${list(needs)}</div></div>` : ''}
         ${a.id === 'yaitserez' ? `<h2>${T('Стили нарезки')}</h2><div id="cut-styles" class="cut-styles"><p class="empty">${T('Загрузка…')}</p></div>` : ''}
